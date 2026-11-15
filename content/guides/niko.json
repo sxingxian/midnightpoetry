@@ -1,0 +1,1611 @@
+{
+  "product": {
+    "slug": "niko",
+    "name": "Niko",
+    "kind": "Voice assistant for mail and chats",
+    "headline": "Start the morning",
+    "headline_em": "by saying Niko.",
+    "headline_style": "sans",
+    "description": "A voice assistant for your mail, calendars, notes and chat apps. Say its name, hear what needs you, and approve every reply before it goes. Bring your own AI and your own keys. Invite only.",
+    "highlights": [
+      {
+        "label": "Wake word",
+        "value": "“Niko”"
+      },
+      {
+        "label": "Replies",
+        "value": "You approve"
+      },
+      {
+        "label": "AI",
+        "value": "Bring your own"
+      }
+    ],
+    "cta_label": "Open Niko",
+    "cta_url": "https://nikoapp.midnightpoetry.studio/",
+    "site_url": "https://niko.midnightpoetry.studio/",
+    "accent_dark": "#86D9F2",
+    "accent_light": "#17617F",
+    "button_dark": "#B9A2FF",
+    "button_light": "#5A3FC0",
+    "sort_order": 5
+  },
+  "categories": [
+    {
+      "name": "Getting started",
+      "slug": "getting-started"
+    },
+    {
+      "name": "Inbox, calendar and notes",
+      "slug": "inbox-calendar-and-notes"
+    },
+    {
+      "name": "Connections",
+      "slug": "connections"
+    },
+    {
+      "name": "Engine, voice and look",
+      "slug": "engine-voice-and-look"
+    }
+  ],
+  "guides": [
+    {
+      "slug": "get-into-niko",
+      "category": "getting-started",
+      "start_here": true,
+      "title": "Get into Niko: invites, sign-up and sign-in",
+      "standfirst": "Niko is invite only unless your admin opens sign-up. Accept your invite, or request an account, then sign in with a password or a passkey.",
+      "meta_title": "Get into Niko: invites and sign-in | Niko",
+      "meta_description": "Accept a Niko invite, request an account when sign-up is open, choose a password that is accepted, sign in with a passkey and reset a forgotten password.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Open **nikoapp.midnightpoetry.studio**. If you were invited, open the link in your invite email, enter your name and a password and tap **Create account**. Already have an account? Enter your email and password and tap **Sign in**, or tap **Use a passkey**."
+        },
+        {
+          "type": "heading",
+          "text": "Accept an invite"
+        },
+        {
+          "type": "paragraph",
+          "text": "An invite is an email from whoever runs your Niko. Its link works once and expires after 7 days. It opens **Accept your invite**, which says who invited you and shows your email address locked in place: the account is made for the address the invite was sent to."
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "Enter **Your name**.",
+            "Under **Create a password**, type a password. A strength meter shows how it's doing.",
+            "Tap **Create account**. You're signed in and land on Home."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "If you open the page without the link, it says “Open the link from your invite email.” If the link has been used or has expired, ask for a new invite."
+        },
+        {
+          "type": "heading",
+          "text": "No invite? Request an account"
+        },
+        {
+          "type": "paragraph",
+          "text": "Niko accounts are created by invitation by default. On the sign-in page you'll see an **Invite only** tag, and the sign-up page says “Niko accounts are created by invitation. Ask your admin for an invite.”"
+        },
+        {
+          "type": "paragraph",
+          "text": "If your admin has opened registration, the sign-in page shows **Create an account** instead. Enter your name, email and a password and tap **Request account**. The button then reads “Request sent · waiting for admin”: an admin switches new accounts on before your first sign-in, so you can't sign in until they have."
+        },
+        {
+          "type": "heading",
+          "text": "Choose a password"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "12 to 256 characters. A few unrelated words works well.",
+            "Not one of the most common passwords.",
+            "Not containing the first part of your email address (the bit before the @).",
+            "A reasonable mix: at least five different characters."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Sign in"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "**With a password**: enter your email and password and tap **Sign in**.",
+            "**With a passkey**: tap **Use a passkey** and approve it on your device. Add one first; see [Colours, passkeys and your account](/guides/niko/colours-passkeys-and-your-account).",
+            "You stay signed in on a device for up to 30 days. **Sign out** is at the bottom of the Settings sidebar."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Forgot your password?"
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "On the sign-in page, tap **Forgot password**.",
+            "Enter your email and tap **Send reset link**. You'll see “If that email has an account, a reset link is on its way. It expires in 30 minutes.” That message appears whether or not the address has an account.",
+            "Open the email, choose a **New password** and tap **Save and sign in**, then sign in with it."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "If sign-in pauses"
+        },
+        {
+          "type": "paragraph",
+          "text": "After 5 wrong passwords in a row for the same email from the same network, sign-in pauses for a minute. Keep failing and the pause doubles each time (2, 4, 8 minutes and so on), up to an hour. While it's paused even the right password is refused, so wait it out or use **Forgot password**. Unknown emails are counted the same way, so a pause never reveals which accounts exist."
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "I see “Set up Niko” and a Setup token box. What is that?",
+              "a": "That's the first-run page for whoever installs Niko, used to create the owner account with a token from the server. If you were invited, you won't see it; use your invite link instead."
+            },
+            {
+              "q": "The page says Niko can't reach its server.",
+              "a": "Sign-in may not work until it's back. The page keeps checking by itself and carries on when the server answers."
+            },
+            {
+              "q": "Can I change my password from inside the app?",
+              "a": "Not from Settings. Use **Forgot password** on the sign-in page to choose a new one."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Ready to say hello?",
+          "text": "Open Niko and sign in.",
+          "label": "Open Niko",
+          "url": "https://nikoapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "talk-to-niko",
+      "category": "getting-started",
+      "start_here": true,
+      "title": "Talk to Niko: wake word, mic, typing and voice commands",
+      "standfirst": "Say “Niko” and ask, tap the mic, or type. Niko answers aloud, keeps listening for a few seconds, and understands a handful of commands for moving around.",
+      "meta_title": "Talk to Niko: wake word, mic and commands | Niko",
+      "meta_description": "Use Niko's wake word, mic button and typing box, carry on a conversation, end it, and jump between screens by voice. Includes fixes for a silent mic.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Say “Niko, what needs me today?” or tap the big mic and speak. Prefer to type? Tap the keyboard button. Say “that's all” when you're done."
+        },
+        {
+          "type": "heading",
+          "text": "The home screen"
+        },
+        {
+          "type": "paragraph",
+          "text": "A glowing core sits in the middle, with a label under it that changes as you go: **Standing by**, **Listening**, **Thinking** and **Speaking**. A line of text beneath says what's happening."
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "**Top left**: a menu button that shows or hides the navigation buttons (Home, Inbox, Calendar, Notes, Connections and Settings), then the NIKO wordmark.",
+            "**Top right**: an **Engine** chip naming the AI and voice in use. Tap it to open Engine settings.",
+            "**Bottom**: three buttons. The keyboard is **Type instead**, the big one is the mic (**Talk**), and the square is **Stop**."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Three ways to ask"
+        },
+        {
+          "type": "table",
+          "caption": "",
+          "header": [
+            "How",
+            "What to do"
+          ],
+          "rows": [
+            [
+              "Say its name",
+              "With **Wake when I say “Niko”** on, say “Niko, what's on my calendar?” in one go. “Hey Niko” and “OK Niko” work too. Say only the name and Niko replies “Go ahead.”"
+            ],
+            [
+              "Tap the mic",
+              "Tap it and speak. The next thing you say is taken as a command, even without the name."
+            ],
+            [
+              "Type",
+              "Tap the keyboard button and type in the box that says “Ask, or tell me what to do”, then press the arrow."
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "What Niko draws on"
+        },
+        {
+          "type": "paragraph",
+          "text": "Niko answers from your day: today's calendar events, mail that needs a reply, your most recent notes and the latest chat messages, from whatever you've connected (see [Connect your mail](/guides/niko/connect-your-mail)). It's built to be brief, two or three short sentences or a short list. The answer is spoken, and also appears on a card you can close. When a chat message is waiting, a second card, **Waiting for a reply**, offers **Review** and **Reply**."
+        },
+        {
+          "type": "heading",
+          "text": "Carry on, then finish"
+        },
+        {
+          "type": "paragraph",
+          "text": "After Niko speaks it keeps listening for about 9 seconds (“Go on, or say ‘that's all’.”) so you can ask a follow-up without saying its name again. It also remembers your last few exchanges."
+        },
+        {
+          "type": "paragraph",
+          "text": "To end the conversation, say any of: that's all, thanks, thank you Niko, stop, never mind, cancel that, or bye. You can also tap **Stop**, which cuts off speech immediately."
+        },
+        {
+          "type": "heading",
+          "text": "Move around by voice"
+        },
+        {
+          "type": "paragraph",
+          "text": "Start with “open”, “show”, “go”, “go to” or “take me to”, then the place. For example: “Niko, open my inbox.”"
+        },
+        {
+          "type": "table",
+          "caption": "",
+          "header": [
+            "Say",
+            "You go to"
+          ],
+          "rows": [
+            [
+              "inbox, mail or messages",
+              "Inbox"
+            ],
+            [
+              "calendar",
+              "Calendar"
+            ],
+            [
+              "notes",
+              "Notes"
+            ],
+            [
+              "connections",
+              "Connections"
+            ],
+            [
+              "engine",
+              "Engine"
+            ],
+            [
+              "voice or speech",
+              "Voice"
+            ],
+            [
+              "settings, appearance or colours",
+              "Appearance"
+            ],
+            [
+              "account",
+              "Account"
+            ],
+            [
+              "home",
+              "Home"
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "On the Inbox, two more phrases work: “send it” and “cancel”. See [Send a reply by voice or tap](/guides/niko/send-a-reply-by-voice-or-tap)."
+        },
+        {
+          "type": "heading",
+          "text": "If Niko can't hear you"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "**Allow the microphone** when your browser asks. Niko uses your browser's own speech recognition, and only receives the text of what you said.",
+            "**Mic is off**: some browsers, Safari and iPhones in particular, only listen after a tap. Tap the mic once and Niko keeps listening from then on.",
+            "**“This browser cannot listen. Type instead.”**: your browser has no speech recognition. Use the keyboard button.",
+            "Niko switches its own microphone off while it speaks, and ignores its own voice heard late through the speaker, so it doesn't answer itself."
+          ]
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Does Niko listen all the time?",
+              "a": "Only while Niko is open in your browser, you're signed in, and **Wake when I say “Niko”** is on. Switch it off under Settings › Voice and Niko listens only after you tap the mic."
+            },
+            {
+              "q": "Will it answer anyone who says its name?",
+              "a": "Yes. **Respond only to my voice** is shown in Voice settings as not available yet. That's why sending always has a countdown; see [Send a reply by voice or tap](/guides/niko/send-a-reply-by-voice-or-tap)."
+            },
+            {
+              "q": "Why did Niko answer in a different voice?",
+              "a": "If the first voice in your list can't speak, Niko uses the next one, and says so on Home. See [Choose how Niko sounds and listens](/guides/niko/choose-how-niko-sounds-and-listens)."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Say it out loud.",
+          "text": "",
+          "label": "Open Niko",
+          "url": "https://nikoapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "read-your-inbox-calendar-and-notes",
+      "category": "inbox-calendar-and-notes",
+      "title": "Read your Inbox, Calendar and Notes",
+      "standfirst": "Three screens, each reading only its own sources: Inbox for mail and chats, Calendar for today's events, Notes for recent pages. Open any item to read it in full.",
+      "meta_title": "Read your Inbox, Calendar and Notes | Niko",
+      "meta_description": "Read mail and chats in Niko's Inbox, see today's events, open recent notes as plain text, and learn how often each screen refreshes.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Tap **Inbox**, **Calendar** or **Notes** in the navigation, or say “Niko, open my calendar.” The first item opens for you. Tap another to read it."
+        },
+        {
+          "type": "heading",
+          "text": "Moving between screens"
+        },
+        {
+          "type": "paragraph",
+          "text": "The same navigation buttons sit in a rail on the side. At the top you'll see the screen's name and a count, such as 03. The ring and mic stay beside the list, so you can still talk to Niko."
+        },
+        {
+          "type": "paragraph",
+          "text": "Each screen reads only its own sources. Opening Notes doesn't touch your calendar or your mail server."
+        },
+        {
+          "type": "heading",
+          "text": "Inbox"
+        },
+        {
+          "type": "paragraph",
+          "text": "The list shows conversations from your chat apps first, then mail waiting for you, each with the sender and the service it came from. The page is empty-handed only when nothing needs you: “Nothing needs you. Link mail or chat apps in Connections.”"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "**An email** opens with its subject, date, sender and recipient and the message as plain text. **Open in …** takes you to the message in its own service.",
+            "**A chat** shows the latest messages as bubbles. Telegram, Slack and automation messages appear here. While one is open it checks for new messages about every 6 seconds.",
+            "**Mail from app-password connections** isn't marked as read when you open it here."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Under each conversation is a reply box headed **Niko · draft**. With **Draft replies and invites** on, Niko writes a short, friendly reply when you open a conversation, which you can edit freely. Then send it; see [Send a reply by voice or tap](/guides/niko/send-a-reply-by-voice-or-tap)."
+        },
+        {
+          "type": "heading",
+          "text": "Calendar"
+        },
+        {
+          "type": "paragraph",
+          "text": "Calendar lists today's events from all your linked calendars in time order, using your device's time zone: the time, the title and the calendar it came from. Open one to see **When**, **Where**, **With** (the attendees) and the description. With none, you'll see “No events today, or no calendar is linked yet.”"
+        },
+        {
+          "type": "heading",
+          "text": "Notes"
+        },
+        {
+          "type": "paragraph",
+          "text": "Notes lists your most recent pages from Notion and OneNote. A page opens as plain text: headings, lists, to-do items with ticks, quotes, code and page properties. Niko never shows a service's own formatting. It says when a page was last edited, and for a long page, “The page continues; open it to read the rest.” Use **Open in …** for the full page."
+        },
+        {
+          "type": "heading",
+          "text": "How fresh is it?"
+        },
+        {
+          "type": "table",
+          "caption": "",
+          "header": [
+            "What",
+            "How often it refreshes"
+          ],
+          "rows": [
+            [
+              "Chat conversations in the list",
+              "About every 30 seconds while the page is in view"
+            ],
+            [
+              "An open chat",
+              "About every 6 seconds"
+            ],
+            [
+              "Mail, calendars and notes",
+              "At most every 5 minutes, to stay within the services' limits"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "When a source has a problem"
+        },
+        {
+          "type": "paragraph",
+          "text": "A line appears under the screen's title, such as the service's name followed by what went wrong. It only shows on the screen it belongs to, and the other sources keep working."
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Why isn't an email I just received here?",
+              "a": "Mail is re-read at most every 5 minutes, and only unread mail is listed. Once you read a message elsewhere it drops off the list."
+            },
+            {
+              "q": "Does Niko keep a copy of my mail?",
+              "a": "No. Mail, events and notes are fetched from your services when needed. Chat messages that arrive through Telegram, Slack and automations are kept by Niko so the conversation can be shown."
+            },
+            {
+              "q": "Can Niko create or change events and notes?",
+              "a": "No. It reads calendars and notes. The only things it sends are replies you approve."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "See what needs you.",
+          "text": "",
+          "label": "Open Niko",
+          "url": "https://nikoapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "send-a-reply-by-voice-or-tap",
+      "category": "inbox-calendar-and-notes",
+      "title": "Send a reply by voice or tap",
+      "standfirst": "Say “Niko, send it” for a 10-second countdown you can cancel, or tap Send to send straight away. Niko never sends anything on its own.",
+      "meta_title": "Send a reply by voice or tap | Niko",
+      "meta_description": "Send a reply from Niko's Inbox with “Niko, send it” and its 10-second countdown, cancel it, tap Send now, attach a file and fix a send that fails.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Open a conversation in **Inbox**, check the draft, then say “Niko, send it” (10-second countdown, say “cancel” to stop) or tap **Send** (sends straight away)."
+        },
+        {
+          "type": "heading",
+          "text": "Write the reply"
+        },
+        {
+          "type": "paragraph",
+          "text": "Niko drafts a short reply when you open a conversation, as long as **Draft replies and invites** is on in Connections. It's an ordinary text box headed **Niko · draft**: change anything, or write your own. A message can be up to 4,000 characters."
+        },
+        {
+          "type": "heading",
+          "text": "Two ways to send"
+        },
+        {
+          "type": "table",
+          "caption": "",
+          "header": [
+            "Way",
+            "What happens"
+          ],
+          "rows": [
+            [
+              "Voice",
+              "Say “Niko, send it”, or tap the **“Niko, send it”** button. A ring counts down 10 seconds. Say “cancel”, “stop” or “don't send”, or tap **Cancel**, to stop it. **Send now** skips the wait."
+            ],
+            [
+              "Tap",
+              "Tap **Send**. It goes straight away, with no countdown."
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "When it's gone you'll see “Sent” with a tick, and your message appears in the conversation. A moment later an empty reply box returns so you can carry on."
+        },
+        {
+          "type": "heading",
+          "text": "What a voice send will and won't do"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "**Only replies.** A voice send needs a conversation that already has a message from them. Email replies always qualify, because they answer a message you received.",
+            "**New recipients need a tap.** Otherwise you'll see “A new recipient needs a tap to send.”",
+            "**The wait is enforced by the server**, not just the screen. A voice send can't be confirmed before its 10 seconds are up, and it can't go out twice."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Attach a file"
+        },
+        {
+          "type": "paragraph",
+          "text": "In Telegram and Discord conversations a paperclip button attaches an image or file (up to 20 MB). It's passed straight through to the chat app and never stored; Niko only logs its name, size and time. Files you receive on Telegram show as an attachment marked “Not stored” and are fetched when you open them. Turn this off with **Send and receive images and files** in Connections."
+        },
+        {
+          "type": "heading",
+          "text": "If it doesn't send"
+        },
+        {
+          "type": "table",
+          "caption": "",
+          "header": [
+            "You see",
+            "Why"
+          ],
+          "rows": [
+            [
+              "Replying in chat apps is switched off in Connections.",
+              "**Reply in chat apps** is off. Turn it on under Connections › What Niko may do."
+            ],
+            [
+              "Sending files is switched off in Connections.",
+              "**Send and receive images and files** is off."
+            ],
+            [
+              "That file is too large to send (20 MB limit).",
+              "Pick a smaller file."
+            ],
+            [
+              "That message was cancelled, already sent, or its countdown has not finished.",
+              "You cancelled it, it already went, or you tried to confirm early."
+            ],
+            [
+              "A refusal from the service, such as “Telegram refused the message.”",
+              "The service rejected it; check the connection in Connections."
+            ]
+          ]
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Can someone nearby make Niko send?",
+              "a": "Be aware: voice isn't proof of who is speaking. Anyone within earshot could say “Niko, send it” for a reply sitting in an open conversation. The countdown, and your ability to say or tap cancel, are the safeguard, so don't leave a drafted reply sitting open where others can hear."
+            },
+            {
+              "q": "Can Niko send things on its own when I ask a question?",
+              "a": "No. The AI can only write drafts. Every send needs your tap or the 10-second countdown. **Send only after I approve** appears in Connections marked Locked."
+            },
+            {
+              "q": "Which connections can send?",
+              "a": "Gmail, Outlook and other email (as replies), Telegram, Slack and Discord. Calendars, notes and automation tools can't receive replies from Niko."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Reply without lifting a finger.",
+          "text": "",
+          "label": "Open Niko",
+          "url": "https://nikoapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "connect-your-mail",
+      "category": "connections",
+      "title": "Connect your mail",
+      "standfirst": "Link Gmail, Outlook, iCloud, a Synology mail server or any IMAP account so Niko can read what needs a reply and send replies you approve.",
+      "meta_title": "Connect your mail: Gmail, Outlook, iCloud, IMAP | Niko",
+      "meta_description": "Connect Gmail, Outlook, iCloud Mail, Synology or other IMAP email to Niko with sign-in or an app password, and fix the errors you might hit.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Open **Settings › Connections**, find **Mail** and tap **Connect** next to your provider. Gmail and Outlook sign in through an app you register once; iCloud, Synology and other IMAP accounts need an email address and an app password."
+        },
+        {
+          "type": "table",
+          "caption": "",
+          "header": [
+            "Connection",
+            "How it connects"
+          ],
+          "rows": [
+            [
+              "Gmail",
+              "Google sign-in, through your own app keys (see [Register your own Google, Microsoft, Notion or Slack app](/guides/niko/register-your-google-microsoft-notion-or-slack-app))"
+            ],
+            [
+              "Gmail · app password",
+              "Personal Gmail without registering a Google app (IMAP)"
+            ],
+            [
+              "Outlook",
+              "Microsoft sign-in, through your own app keys. Works for Outlook.com and Hotmail as well as work accounts"
+            ],
+            [
+              "iCloud Mail",
+              "App-specific password (IMAP)"
+            ],
+            [
+              "Synology Mail",
+              "Your NAS mail server (IMAP)"
+            ],
+            [
+              "Other email (IMAP)",
+              "Yahoo, Fastmail, Zoho, your own domain, with an app password"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Gmail with an app password"
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "Turn on 2-Step Verification for the Google account, if it isn't on already.",
+            "Create an app password named Niko in your Google account's App passwords page, and copy the 16 letters Google shows. It's shown only once.",
+            "In Niko, paste your Gmail address and the app password under **Connect Gmail · app password**, then tap **Connect**."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "iCloud Mail"
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "Sign in at account.apple.com, open Sign-In and Security › App-Specific Passwords, and create one named Niko.",
+            "Paste your iCloud email address and that password into **Connect iCloud Mail**."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Synology and other IMAP accounts"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "For **Synology Mail**, use the public name of your MailServer, reachable from the internet with a valid certificate. For **Other email (IMAP)**, enter your incoming (IMAP) and outgoing (SMTP) server names from your provider's help pages.",
+            "Ports 993 (IMAP) and 465 (SMTP) are assumed. If yours differ, add :143 or :587 to the name.",
+            "Names only: IP addresses and local names are refused. Connections are always encrypted, and certificates are always checked.",
+            "**Outlook.com, Hotmail and Live addresses can't connect this way.** Microsoft switched off app passwords in 2024. Use the Outlook connection instead."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Your details are checked first"
+        },
+        {
+          "type": "paragraph",
+          "text": "When you tap **Connect** for an IMAP account the button reads “Checking…”. Niko tries to sign in before saving anything, so a wrong password or server name shows up straight away, inside the form, without losing what you typed."
+        },
+        {
+          "type": "heading",
+          "text": "What Niko does with mail"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "It lists unread mail in your Inbox, and opens a message as plain text when you tap it.",
+            "It sends replies you approve, to the person who wrote to you. It doesn't start new conversations.",
+            "Opening a message in Niko doesn't mark it as read on app-password connections."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Change or remove it"
+        },
+        {
+          "type": "paragraph",
+          "text": "A linked row shows **Manage**. Choose **Remove** and its stored credentials are deleted straight away. Passwords and keys are stored encrypted and are never shown again."
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Which password do I use?",
+              "a": "An app password made for Niko, not your normal login password."
+            },
+            {
+              "q": "Can I connect more than one mail account?",
+              "a": "Each connection type holds one account. Linking the same type again replaces the first."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Get your mail talking.",
+          "text": "",
+          "label": "Open Niko",
+          "url": "https://nikoapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "connect-calendars-and-notes",
+      "category": "connections",
+      "title": "Connect calendars and notes",
+      "standfirst": "Read today's events from Google Calendar, Outlook or a private calendar link, and recent pages from Notion or OneNote. A calendar link is the quickest.",
+      "meta_title": "Connect calendars and notes | Niko",
+      "meta_description": "Link Google Calendar, Outlook Calendar or a private iCal link, plus Notion and OneNote, to Niko. Learn what each can do and why Apple Calendar can't be read yet.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Open **Settings › Connections** and use the **Calendar** and **Notes** panels. For calendars, a **Calendar link (iCal)** needs no sign-in or app keys: paste a private address from Google or Outlook."
+        },
+        {
+          "type": "table",
+          "caption": "",
+          "header": [
+            "Connection",
+            "How",
+            "Niko can"
+          ],
+          "rows": [
+            [
+              "Google Calendar",
+              "Google sign-in",
+              "Read today's events"
+            ],
+            [
+              "Outlook Calendar",
+              "Microsoft sign-in",
+              "Read today's events"
+            ],
+            [
+              "Calendar link (iCal)",
+              "Private address, no sign-in",
+              "Read today's events, read-only"
+            ],
+            [
+              "Apple Calendar, Synology Calendar",
+              "Credentials can be saved",
+              "Nothing yet: reading isn't built"
+            ],
+            [
+              "Notion",
+              "Notion sign-in, pages you pick",
+              "Read recent pages"
+            ],
+            [
+              "OneNote",
+              "Microsoft sign-in",
+              "Read recent pages"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Calendar link (the quickest way)"
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "**Google**: on a computer, open Google Calendar › Settings › your calendar › Integrate calendar, and copy the **Secret address in iCal format**. The public address only works for public calendars.",
+            "**Outlook.com**: Settings › Calendar › Shared calendars › Publish a calendar, choose “Can view all details”, publish, and copy the ICS link. The HTML link works too.",
+            "In Niko, tap **Connect** on **Calendar link (iCal)** and paste up to three addresses."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Addresses starting with webcal:// are converted for you, and the address must be public https. Anyone with a private address can see that calendar, so Niko stores it encrypted. If one ever leaks, reset it in Google or Outlook. Links are checked when you save, and new events show within about five minutes."
+        },
+        {
+          "type": "paragraph",
+          "text": "Calendar servers limit how often a feed can be read. If one pushes back, a line on Calendar says so and when Niko will try again, in minutes."
+        },
+        {
+          "type": "heading",
+          "text": "Google Calendar and Outlook Calendar"
+        },
+        {
+          "type": "paragraph",
+          "text": "Tap **Connect**. The first time, Niko asks for your own app keys for Google or Microsoft ([Register your own Google, Microsoft, Notion or Slack app](/guides/niko/register-your-google-microsoft-notion-or-slack-app)), then sends you to the provider's sign-in. You return to Connections with “Linked.” If the sign-in doesn't finish you'll see “That sign-in did not complete. Nothing was linked.”"
+        },
+        {
+          "type": "heading",
+          "text": "Notion"
+        },
+        {
+          "type": "paragraph",
+          "text": "Connect Notion and, on Notion's screen, pick the pages Niko may see. Niko lists your most recently edited pages from those and opens them as plain text. It can't see pages you haven't shared."
+        },
+        {
+          "type": "heading",
+          "text": "OneNote"
+        },
+        {
+          "type": "paragraph",
+          "text": "OneNote uses the same Microsoft sign-in as Outlook. Once linked, recent pages appear on Notes."
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Why is Apple or iCloud Calendar greyed out in practice?",
+              "a": "You can save its details, but Niko doesn't read events from it yet, and the Manage sheet says “Saved, but Niko does not use it yet.” A calendar link from Google or Outlook is the way in."
+            },
+            {
+              "q": "Which day does “today” mean?",
+              "a": "Today in your device's time zone, from midnight to midnight."
+            },
+            {
+              "q": "Can Niko add events or edit notes?",
+              "a": "No. Calendars and notes are read-only."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Connect your day.",
+          "text": "",
+          "label": "Open Niko",
+          "url": "https://nikoapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "connect-chat-apps-and-automations",
+      "category": "connections",
+      "title": "Connect chat apps and automations",
+      "standfirst": "Link a Telegram bot, Slack or Discord so messages land in your Inbox and Niko can reply, and send events in from Make.com, n8n or Power Automate.",
+      "meta_title": "Connect Telegram, Slack, Discord and automations | Niko",
+      "meta_description": "Connect a Telegram bot, Slack and Discord to Niko, understand group privacy, and push signed events in from Make.com, n8n or Power Automate.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Open **Settings › Connections** and use the **Messaging** and **Automation** panels. Telegram and Slack deliver messages to your Inbox and let Niko reply; Discord only sends; automation tools send events in."
+        },
+        {
+          "type": "table",
+          "caption": "",
+          "header": [
+            "Service",
+            "Messages arrive",
+            "Niko can reply",
+            "Files"
+          ],
+          "rows": [
+            [
+              "Telegram bot",
+              "Yes",
+              "Yes",
+              "Send and receive"
+            ],
+            [
+              "Slack",
+              "Yes",
+              "Yes",
+              "Not yet"
+            ],
+            [
+              "Discord",
+              "Not yet",
+              "Yes, to a channel",
+              "Send"
+            ],
+            [
+              "Make.com, n8n, Power Automate",
+              "Yes (events you send in)",
+              "Not yet",
+              "No"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Telegram bot"
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "In Telegram, message **@BotFather**, create a bot and copy its token.",
+            "In Niko, tap **Connect** on **Telegram bot**, paste the **Bot token** and tap **Connect**.",
+            "Message your bot. The chat appears in your Inbox, and you can reply as often as you like."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "If Telegram doesn't accept the token you'll see “Telegram did not accept that bot token.” A linked bot is labelled with its @name."
+        },
+        {
+          "type": "paragraph",
+          "text": "**Group chats**: a bot's group privacy is on by default, so in a group it only sees messages that mention it or reply to it. To see everything, in Telegram open @BotFather › /setprivacy › choose your bot › **Disable**. Then remove the bot from the group, add it again, and tap **Check again** in Niko's **Manage** sheet. A bot can never see messages from before it joined. Adding the bot to a group makes the group appear in your Inbox straight away."
+        },
+        {
+          "type": "paragraph",
+          "text": "**Telegram personal account** is listed as “Later”: only bots are supported."
+        },
+        {
+          "type": "heading",
+          "text": "Slack"
+        },
+        {
+          "type": "paragraph",
+          "text": "Slack needs your own Slack app ([Register your own Google, Microsoft, Notion or Slack app](/guides/niko/register-your-google-microsoft-notion-or-slack-app)). Once linked, plain messages from people in channels the app has joined arrive in your Inbox, each conversation labelled Slack followed by the channel ID, and replies you approve are posted to the channel. Sending files through Slack isn't built."
+        },
+        {
+          "type": "heading",
+          "text": "Discord"
+        },
+        {
+          "type": "paragraph",
+          "text": "Add a **Bot token** and a **Default channel ID**. Niko can send messages and files to the channel, but receiving needs a gateway connection that isn't built, so Discord doesn't deliver messages to your Inbox."
+        },
+        {
+          "type": "heading",
+          "text": "Make.com, n8n and Power Automate"
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "Paste your flow's webhook address (a public https URL) under **Connect Make.com**, **Connect n8n** or **Connect Power Automate**, and tap **Connect**.",
+            "The **Linked** sheet shows a **Niko address** and a **Signing secret**. The secret is shown only this once, so copy it now.",
+            "From your tool, post JSON like {\"title\": \"…\", \"text\": \"…\"} to the Niko address. Sign the exact body with HMAC-SHA256, as hex, using the secret, and send it in an x-niko-signature header."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Signed events show up in your Inbox as a conversation titled with your title. Unsigned or wrongly signed requests are refused, and bodies over about 20,000 characters are rejected. You can't reply to these from Niko yet."
+        },
+        {
+          "type": "heading",
+          "text": "Remove a connection"
+        },
+        {
+          "type": "paragraph",
+          "text": "Tap **Manage**, then **Remove**. Its stored credentials are deleted immediately."
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Why can't I see old messages in a group?",
+              "a": "A Telegram bot only receives messages sent after it joined, and with privacy on only those that mention it."
+            },
+            {
+              "q": "Can I stop Niko replying in chat apps?",
+              "a": "Yes. Turn off **Reply in chat apps** under What Niko may do. See [What Niko may do on its own](/guides/niko/what-niko-may-do-on-its-own)."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Bring your chats to Niko.",
+          "text": "",
+          "label": "Open Niko",
+          "url": "https://nikoapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "register-your-google-microsoft-notion-or-slack-app",
+      "category": "connections",
+      "title": "Register your own Google, Microsoft, Notion or Slack app",
+      "standfirst": "Niko signs in to these services through an app you register yourself, once per service. Here is the step-by-step, and how to fix the usual mistakes.",
+      "meta_title": "Register your Google, Microsoft, Notion or Slack app | Niko",
+      "meta_description": "Create the app keys Niko needs for Gmail, Google Calendar, Outlook, OneNote, Notion and Slack, paste or drop them in, and fix common key mistakes.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "The first time you tap **Connect** on Gmail, Outlook, Notion, Slack or a calendar or notes service that signs in, Niko shows a sheet with the steps. Register an app with the service, then paste its Client ID and secret."
+        },
+        {
+          "type": "paragraph",
+          "text": "Niko signs in to these services through an app that belongs to you, so your data never passes through anyone else's. Your keys are stored encrypted, used only for your own sign-ins, and never shown again. You register once per service: Google covers Gmail and Google Calendar, and Microsoft covers Outlook, Outlook Calendar and OneNote."
+        },
+        {
+          "type": "heading",
+          "text": "Google (about five minutes, free)"
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "Create a project called Niko in Google Cloud.",
+            "Turn on the **Gmail** and **Calendar** APIs for it.",
+            "Set up sign-in: app name Niko, your email, and audience **External**. External is what lets personal Gmail accounts in.",
+            "Under **Audience**, press **Publish app**. Left in Testing, Google signs Niko out every 7 days. When you connect, Google warns once that the app is unverified: choose **Advanced**, then **Go to Niko**.",
+            "Create a client of type **Web application**, and add each address Niko shows you under **Authorised redirect URIs**. Use the Copy buttons.",
+            "On the next screen press **Download JSON** (Google shows the secret only once) and drop the file onto Niko's sheet. Only the client ID and secret are read from it, on your device, and kept when you save."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "No file? Choose **Or paste them** and enter the **Client ID** (ending in .apps.googleusercontent.com) and **Client secret** (usually starting GOCSPX-)."
+        },
+        {
+          "type": "heading",
+          "text": "Microsoft (free)"
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "Registering needs a Microsoft directory. A work or school account already has one. With only Outlook.com or Hotmail, create a free Azure account first, which asks for a card to confirm who you are.",
+            "Create a **New registration** named Niko. For supported accounts choose “Any Entra ID tenant + personal Microsoft accounts”, redirect type **Web**, with the first address Niko shows. Add any others under Authentication.",
+            "Under Certificates & secrets, make a **New client secret** and copy its **Value**, not the Secret ID. It's shown only once.",
+            "From Overview, copy the **Application (client) ID**. Paste both into Niko."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "The **Directory (tenant) ID** is hidden under “Only for one organisation's accounts?” Leave it empty for personal and work accounts."
+        },
+        {
+          "type": "heading",
+          "text": "Notion"
+        },
+        {
+          "type": "paragraph",
+          "text": "Go to notion.so/my-integrations › New integration, make it type **Public**, then paste its **OAuth client ID** and **OAuth client secret**."
+        },
+        {
+          "type": "heading",
+          "text": "Slack"
+        },
+        {
+          "type": "paragraph",
+          "text": "Go to api.slack.com/apps › Create New App › OAuth & Permissions, and paste the **Client ID** and **Client secret**. To receive messages, also paste the **Signing secret** and put the **Event request address** that Niko shows into your Slack app's event settings."
+        },
+        {
+          "type": "heading",
+          "text": "Mistakes Niko catches"
+        },
+        {
+          "type": "table",
+          "caption": "",
+          "header": [
+            "You see",
+            "What to do"
+          ],
+          "rows": [
+            [
+              "A Google client ID ends in .apps.googleusercontent.com.",
+              "That field wants the client ID."
+            ],
+            [
+              "That is the client ID. The client secret usually starts with GOCSPX-.",
+              "You pasted the ID into the secret box."
+            ],
+            [
+              "That key is for a desktop app.",
+              "Create a client of type Web application instead."
+            ],
+            [
+              "That looks like the Secret ID. Copy the Value column instead.",
+              "Microsoft shows the Value only when the secret is made. Make a new one."
+            ],
+            [
+              "The client does not list these addresses yet.",
+              "Add them under Authorised redirect URIs, or sign-in will fail."
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Change or remove your keys"
+        },
+        {
+          "type": "paragraph",
+          "text": "On a linked service, **Manage** has **Change app keys**. Saving new keys removes the links made with the old ones, so connect again afterwards. **Remove your … app keys** removes the keys and every link made with them."
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Google signs me out every week.",
+              "a": "The app is still in Testing. Publish it under Audience; see step 4 above."
+            },
+            {
+              "q": "Do I need to do this for every service?",
+              "a": "Once each for Google, Microsoft, Notion and Slack. Telegram, Discord, mail with an app password and calendar links don't need any of this."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Keys in hand?",
+          "text": "",
+          "label": "Open Niko",
+          "url": "https://nikoapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "what-niko-may-do-on-its-own",
+      "category": "connections",
+      "title": "What Niko may do on its own",
+      "standfirst": "Niko reads what you connect and writes drafts. It never sends by itself. Here are the switches that limit it, and how your accounts are kept safe.",
+      "meta_title": "What Niko may do on its own | Niko",
+      "meta_description": "Understand the What Niko may do switches, why Niko can never send without approval, what it stores, and how mail and chat content is kept from steering the AI.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Under **Settings › Connections › What Niko may do**, three switches limit drafting, chat replies and files. A fourth, **Send only after I approve**, is locked on."
+        },
+        {
+          "type": "table",
+          "caption": "",
+          "header": [
+            "Setting",
+            "What it controls"
+          ],
+          "rows": [
+            [
+              "Draft replies and invites",
+              "Niko prepares a reply for you to review as soon as you open a conversation. Off, and the reply box stays empty until you write."
+            ],
+            [
+              "Reply in chat apps",
+              "Whether Niko can send replies in Telegram, Slack and Discord."
+            ],
+            [
+              "Send and receive images and files",
+              "Passed straight through, never stored. Only name, size and time are logged."
+            ],
+            [
+              "Send only after I approve",
+              "Locked. Replies: voice with a 10-second countdown. Anything else: a tap."
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "What Niko can do"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "**Read**: unread mail, today's events, recent notes and chat messages, from the connections you've made.",
+            "**Draft**: write replies for you to review and edit.",
+            "**Send**: only a reply you approve, by tapping Send or by voice with the countdown ([Send a reply by voice or tap](/guides/niko/send-a-reply-by-voice-or-tap))."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "What it can't do"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "Send, delete, archive or move anything by itself.",
+            "Create or change calendar events or notes.",
+            "Recognise your voice. **Respond only to my voice** is not built yet, so Niko answers anyone who says its name."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "How your accounts are protected"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "Keys, tokens and passwords are encrypted before they are stored. Removing a connection deletes them straight away.",
+            "Mail, events and notes are turned into plain text on the server. A service's own HTML never reaches your browser, and links out show only for https addresses on that service's own site.",
+            "Content from mail, calendars, notes and chats is given to the AI marked as untrusted, with an instruction never to follow anything inside it. That reduces the risk of someone hiding instructions in an email, but it can't remove it. Your approval before anything is sent is the real safeguard.",
+            "Sign-in has lockouts, and every change to an account is checked against your signed-in session and the address you're using."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "What Niko keeps"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "Your settings: colours, voices, engine, permissions.",
+            "A short record of your recent questions and Niko's answers, so a conversation can carry on.",
+            "Chat messages that arrive through Telegram, Slack and automations, so they can be shown in your Inbox.",
+            "A log of sends and file transfers (what, when and to which service), without file contents."
+          ]
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Can I make Niko stop drafting?",
+              "a": "Yes. Turn off **Draft replies and invites**."
+            },
+            {
+              "q": "Is the AI company seeing my mail?",
+              "a": "Whatever engine you choose receives the text Niko gives it when you ask a question. See [Choose Niko's AI engine](/guides/niko/choose-nikos-ai-engine) for exactly what that includes."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "In control.",
+          "text": "",
+          "label": "Open Niko",
+          "url": "https://nikoapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "choose-nikos-ai-engine",
+      "category": "engine-voice-and-look",
+      "title": "Choose Niko's AI engine",
+      "standfirst": "Niko thinks with Cloudflare's Workers AI by default. You can switch to your own OpenAI, Anthropic or Google key, or to a model you host, and keep a fallback.",
+      "meta_title": "Choose Niko's AI engine | Niko",
+      "meta_description": "Switch Niko between Cloudflare Workers AI, your own AI key (OpenAI, Anthropic, Google or compatible) and a self-hosted model, and test it before relying on it.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Open **Settings › Engine**, choose a brain, fill in its details, tap **Test connection** and then **Save changes**. Leave the fallback ticked so Niko still answers if your choice fails."
+        },
+        {
+          "type": "table",
+          "caption": "",
+          "header": [
+            "Brain",
+            "Good for",
+            "Set up"
+          ],
+          "rows": [
+            [
+              "Cloudflare Workers AI",
+              "Getting started: free up to a daily limit",
+              "None"
+            ],
+            [
+              "Your own AI key",
+              "OpenAI, Anthropic, Google or any OpenAI-compatible service",
+              "Provider, model name and API key"
+            ],
+            [
+              "Self-hosted model",
+              "A model server you run, such as on a NAS",
+              "Public https address, optional model name"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Cloudflare Workers AI"
+        },
+        {
+          "type": "paragraph",
+          "text": "The default. Pick the **Model**: **Recommended · fast chat model** or **Larger · slower, better reasoning**. Tap **Test connection** to check it. A good result reads “Connected. It answered in 1.2 s.”, with your own timing."
+        },
+        {
+          "type": "heading",
+          "text": "Your own AI key"
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "Choose a **Provider**: OpenAI-compatible, Anthropic or Google. The **Base URL** fills itself in, and you can change it for any OpenAI-compatible service.",
+            "Type the **Model name** exactly as your provider lists it.",
+            "Paste your **AI API key** and tap **Save changes**.",
+            "Tap **Test connection**. It's only available once the key is saved."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "The key is encrypted on the server, never stored in your browser, and never shown again. Afterwards the box says “Saved · type to replace.”"
+        },
+        {
+          "type": "heading",
+          "text": "Self-hosted model"
+        },
+        {
+          "type": "paragraph",
+          "text": "Enter the **Server address** of a model server that speaks the OpenAI format, on a public https address. Add a **Model name** if the server needs one, save, then test. Without a server address you'll see “Add your server address first.”"
+        },
+        {
+          "type": "heading",
+          "text": "The fallback"
+        },
+        {
+          "type": "paragraph",
+          "text": "The tick box reads “If the chosen engine fails or reaches its limit, fall back to Workers AI.” With it on, Niko answers from Workers AI when your own engine can't. Without it, or if both fail, Niko says it couldn't reach its AI engine and, for your own engine, suggests checking its address, key and model."
+        },
+        {
+          "type": "heading",
+          "text": "What the engine is given"
+        },
+        {
+          "type": "paragraph",
+          "text": "When you ask Niko something, the engine receives your question, your last few exchanges and a trimmed summary of today's events, mail waiting for a reply, recent notes and latest chat messages. A draft for the Inbox is different: it receives only the message being answered. With your own key or server, that text goes to that provider or server. The engine can't send anything; it only returns text."
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Where do I change Niko's voice?",
+              "a": "On the Voice page, not here. See [Choose how Niko sounds and listens](/guides/niko/choose-how-niko-sounds-and-listens)."
+            },
+            {
+              "q": "Test connection is greyed out.",
+              "a": "Save your details first. The button is enabled once the key or server address has been saved."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Pick the brain.",
+          "text": "",
+          "label": "Open Niko",
+          "url": "https://nikoapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "choose-how-niko-sounds-and-listens",
+      "category": "engine-voice-and-look",
+      "title": "Choose how Niko sounds and listens",
+      "standfirst": "Set an order of voices, from Cloudflare's free voice to on-device speech, your own server or ElevenLabs. Your device's voice is always the last resort.",
+      "meta_title": "Choose how Niko sounds and listens | Niko",
+      "meta_description": "Order Niko's voices, download the on-device voice, use ElevenLabs or your own voice server, preview them, and turn the wake word on or off.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Open **Settings › Voice**. Switch on the voices you want, order them with the arrows, **Preview** them, then tap **Save changes**. Niko tries each in turn and finishes with your device's voice, so it can always speak."
+        },
+        {
+          "type": "table",
+          "caption": "",
+          "header": [
+            "Voice",
+            "Cost",
+            "Notes"
+          ],
+          "rows": [
+            [
+              "Cloudflare voice",
+              "Free",
+              "Made on Cloudflare, nothing to set up. Standard or natural voices"
+            ],
+            [
+              "On-device voice",
+              "Free",
+              "Made on your device, private, works offline once downloaded (about 115 MB)"
+            ],
+            [
+              "Your voice server",
+              "Your server",
+              "An OpenAI-compatible speech server. Can use a cloned voice"
+            ],
+            [
+              "ElevenLabs",
+              "Paid plan",
+              "Natural speech and your ElevenLabs voices"
+            ],
+            [
+              "Device voice",
+              "Free",
+              "Built into your device. Always last"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Set the order"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "Each voice has a switch. Turned-on voices are numbered; use ↑ and ↓ to reorder. Voices not in use are listed underneath.",
+            "Tap a voice's name to open its settings, and **Preview** to hear “Hi, this is how I sound.” with your name.",
+            "If your first voice can't speak, Niko uses the next and a note appears on Home saying why."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Cloudflare voice"
+        },
+        {
+          "type": "paragraph",
+          "text": "Choose **Standard (MeloTTS)** or one of the **Natural** voices (Asteria, Luna, Stella, Hera, Athena, Orion, Arcas, Perseus, Orpheus, Zeus, Helios, Angus). Standard costs almost nothing of Cloudflare's free daily allowance. Natural voices sound better but use far more, about 30 replies, shared with the Workers AI brain. When it runs out, Niko uses the next voice until midnight UTC. Server-made speech is also limited to 150 lines per account every 15 minutes."
+        },
+        {
+          "type": "heading",
+          "text": "On-device voice"
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "Switch it on and open it, then tap **Download to this device · about 115 MB**. A progress bar shows the download.",
+            "When it's done you'll see **Ready on this device**. Choose a voice (Heart, Bella, Nicole, Aoede, Kore, Sarah, Fenrir, Michael, Puck, Emma, Isabella, George or Fable) and **Preview**."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "It downloads once per device and is checked before use; what Niko says never leaves the device. It is skipped on a device until it's downloaded there, and on a device too slow to keep up with its own speech. Quick on laptops; slower, and harder on the battery, on phones. **Remove from this device** deletes it."
+        },
+        {
+          "type": "heading",
+          "text": "ElevenLabs"
+        },
+        {
+          "type": "paragraph",
+          "text": "Paste your **ElevenLabs API key**, then choose a **Voice** from your library, including cloned ones. The key needs Text to Speech and Voices permissions. ElevenLabs' free plan blocks requests from cloud servers such as Niko's, so a paid plan is needed. Niko will tell you if it was refused."
+        },
+        {
+          "type": "heading",
+          "text": "Your own voice server"
+        },
+        {
+          "type": "paragraph",
+          "text": "Enter the **Server address** of an OpenAI-compatible speech server, a **Voice name**, and optionally a **Model** and **API key**. Kokoro-FastAPI works, and so does Chatterbox TTS Server, which can clone a voice from a few seconds of recording. It needs a public https address; Cloudflare Tunnel is a free way to give one to a NAS. Niko doesn't follow redirects, and refuses replies that aren't audio or are over 8 MB."
+        },
+        {
+          "type": "heading",
+          "text": "Listening"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "**Speech in** uses your device's speech recognition, which is free.",
+            "**Wake when I say “Niko”**: the switch for the wake word. Off, Niko listens only after you tap the mic.",
+            "After Niko answers it listens for a few seconds so you can carry on. This is always on.",
+            "**Respond only to my voice** is marked Not available yet."
+          ]
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Why did Niko skip the on-device voice?",
+              "a": "It isn't downloaded on this device yet, or this device is too slow to keep up, or the browser can't run it. The voice's row says which."
+            },
+            {
+              "q": "I switched wake word off but it still listens.",
+              "a": "Tap **Save changes**. The switch applies once it's saved."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Give Niko a voice.",
+          "text": "",
+          "label": "Open Niko",
+          "url": "https://nikoapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "colours-passkeys-and-your-account",
+      "category": "engine-voice-and-look",
+      "title": "Colours, passkeys and your account",
+      "standfirst": "Make Niko's background your own, add a passkey for one-tap sign-in, and see how to sign out. Settings follow your account on every device.",
+      "meta_title": "Colours, passkeys and your account | Niko",
+      "meta_description": "Set Niko's background colours, choose a custom colour, add or remove a passkey, fix passkey errors and sign out.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Open **Settings › Appearance** for colours, and **Settings › Account** for passkeys. Both save to your account and apply on all your devices."
+        },
+        {
+          "type": "heading",
+          "text": "Appearance"
+        },
+        {
+          "type": "paragraph",
+          "text": "Choose how the particles and accents look. Under **Background**:"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "**Shift between colours** cycles through the colours you tick under **Colours in the rotation**. Use **Seconds on each colour** (4 to 30) to set the pace.",
+            "**One colour** holds a single colour you pick."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "The swatches are Cyan, Violet, Rose, Amber, Emerald and Custom. For **Custom colour**, tap the spectrum or step along it with − and +; its hex code shows beside it. The **Preview** cycles faster than the real app so every colour shows quickly. Tap **Save** (it then reads “Saved”). Other people on the same Niko keep their own colours."
+        },
+        {
+          "type": "heading",
+          "text": "Your account"
+        },
+        {
+          "type": "paragraph",
+          "text": "**Settings › Account** shows your name, email and role (admin or member). Your Settings sidebar also shows who you're signed in as, with **Sign out** underneath."
+        },
+        {
+          "type": "heading",
+          "text": "Add a passkey"
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "Under **Passkeys**, tap **Add a passkey for** your Niko address.",
+            "Approve the prompt with your device's screen lock, fingerprint or face.",
+            "You'll see “Passkey added. You can use it next time you sign in on this domain.”"
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "From then on tap **Use a passkey** on the sign-in page. Passkeys are for signing in only. A passkey works on the address you added it on, so add one on each address you use Niko from. **Remove** deletes one."
+        },
+        {
+          "type": "heading",
+          "text": "Passkey problems"
+        },
+        {
+          "type": "table",
+          "caption": "",
+          "header": [
+            "You see",
+            "What to do"
+          ],
+          "rows": [
+            [
+              "Adding the passkey was cancelled or timed out.",
+              "Try again and approve the prompt."
+            ],
+            [
+              "This device already has a passkey for Niko.",
+              "Use that one, or remove it in your password manager first."
+            ],
+            [
+              "Passkeys do not work on this address.",
+              "Open Niko from its usual address and try again."
+            ],
+            [
+              "Your device's passkey service did not answer.",
+              "Check that a screen lock or Windows Hello is set up. On Android, make sure a password manager is chosen under Settings › Passwords & accounts; Google Password Manager is the most reliable."
+            ],
+            [
+              "This browser or device cannot make passkeys.",
+              "Try another browser, or sign in with your password."
+            ]
+          ]
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "How do I change my name or password?",
+              "a": "The Account screen shows your name but doesn't edit it. To change your password, use **Forgot password** on the sign-in page."
+            },
+            {
+              "q": "I lost access to my account.",
+              "a": "Ask your Niko admin. They can reset a password and clear sign-in locks from the server."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Make it yours.",
+          "text": "",
+          "label": "Open Niko",
+          "url": "https://nikoapp.midnightpoetry.studio/"
+        }
+      ]
+    }
+  ]
+}

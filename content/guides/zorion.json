@@ -1,0 +1,596 @@
+{
+  "product": {
+    "slug": "zorion",
+    "name": "Zorion",
+    "kind": "Meetup planner",
+    "headline": "Plan a meetup your crew",
+    "headline_em": "can all walk to.",
+    "headline_style": "serif",
+    "description": "Put food on the ballot, send one link, and let the crew vote. Zorion finds the fair middle and the places around it, so nobody travels the furthest. Guests need no account.",
+    "highlights": [
+      {
+        "label": "Guests",
+        "value": "No account"
+      },
+      {
+        "label": "Vote",
+        "value": "One link"
+      },
+      {
+        "label": "Middle",
+        "value": "Fair to all"
+      }
+    ],
+    "cta_label": "Open Zorion",
+    "cta_url": "https://zorionapp.midnightpoetry.studio/",
+    "site_url": "https://zorion.midnightpoetry.studio/",
+    "accent_dark": "#FF9EC4",
+    "accent_light": "#A3265F",
+    "button_dark": "#FFD27A",
+    "button_light": "#7A1D4B",
+    "sort_order": 6
+  },
+  "categories": [
+    {
+      "name": "Planning",
+      "slug": "planning"
+    },
+    {
+      "name": "Guests",
+      "slug": "guests"
+    },
+    {
+      "name": "Account and plans",
+      "slug": "account-and-plans"
+    }
+  ],
+  "guides": [
+    {
+      "slug": "host-your-first-meetup",
+      "category": "planning",
+      "start_here": true,
+      "title": "Host your first meetup",
+      "standfirst": "Name it, choose a date (or let guests vote on one), put up to six food options on the ballot, add who's invited, and share one link.",
+      "meta_title": "Host your first meetup | Zorion",
+      "meta_description": "Set up a Zorion meetup: name, date or date vote, food ballot, invitee names and how people get there, then share the guest link.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Tap **Host a meetup**, give it a name, set a date, pick the food options, add your guests' names and tap through to **Share the link**. Guests do the rest from that link."
+        },
+        {
+          "type": "heading",
+          "text": "Set it up"
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "**Name**: up to 25 characters.",
+            "**Date and time**: one date, or switch on a date vote and add up to 5 options. With a single option there's nothing to vote on, so Zorion treats it as fixed.",
+            "**Food options**: choose up to 6 for the ballot. Built-ins are Pizza, Ramen, Tacos, Bar, Cocktails and Izakaya. Pro hosts can make their own (name up to 12 characters, plus an icon); see [Free and Pro](/guides/zorion/free-and-pro-what-you-get).",
+            "**Guests**: add each invitee by name, up to 10 characters each. The names become the list guests choose from when they open the link.",
+            "**Getting there**: how trip times are worked out. Walking is always there; Pro adds cycling and transit."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Your meetup then sits on the **Meetups** list. Finished ones move under **Past**."
+        },
+        {
+          "type": "heading",
+          "text": "Share the link"
+        },
+        {
+          "type": "paragraph",
+          "text": "On **Share the link**, send the guest link in your group chat. Guests reply, vote and add where they're starting from, all in one place; they don't need an account. You can also share the finished plan later with **Share the plan**."
+        },
+        {
+          "type": "heading",
+          "text": "What happens next"
+        },
+        {
+          "type": "table",
+          "caption": "",
+          "header": [
+            "Stage",
+            "What's going on"
+          ],
+          "rows": [
+            [
+              "Draft",
+              "You're still setting up."
+            ],
+            [
+              "Date vote",
+              "The link is out and guests are voting on the date and the food."
+            ],
+            [
+              "Food vote",
+              "The date is set and the food ballot is open."
+            ],
+            [
+              "Picking places",
+              "The food is decided and you're shortlisting places."
+            ],
+            [
+              "Place vote",
+              "More than one place is shortlisted, so the crew votes."
+            ],
+            [
+              "Confirmed",
+              "A place is locked in. **It's on.**"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Voting rules at a glance"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "Each guest can pick half the food options, rounded up. On a ballot of 6 that's 3; on a ballot of 1 there's no vote.",
+            "On a date vote, only the people who can make the date you pick have their food votes counted.",
+            "A tie is yours to break: Zorion shows **It's a tie** and lets you choose."
+          ]
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Can I change things after sharing?",
+              "a": "Yes: the meetup's settings let you edit the name and the date and time, and the host can delete a meetup for everyone."
+            },
+            {
+              "q": "How many people can come?",
+              "a": "A Free host can have up to 8 people, host included. Pro allows more; the app shows your limit."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Start planning.",
+          "text": "",
+          "label": "Open Zorion",
+          "url": "https://zorionapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "join-a-meetup-as-a-guest",
+      "category": "guests",
+      "title": "Join a meetup as a guest",
+      "standfirst": "Open the link, pick your name, say if you're coming, tick the dates you can make, add where you're starting from and vote on food. No account needed.",
+      "meta_title": "Join a meetup as a guest | Zorion",
+      "meta_description": "Open a Zorion link, choose your name, keep your 4-character code, reply, vote on dates and food, and change your answers later.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Open the link from the host, **pick your name**, and follow the steps. Save the 4-character code Zorion gives you: it's how you change answers later or join from another device."
+        },
+        {
+          "type": "heading",
+          "text": "Step by step"
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "**Pick your name** from the list the host made. Not there? Ask the host to add you.",
+            "**Keep this code.** You get 4 characters for changes later, or another device. Write it down.",
+            "**Are you coming?** Reply Going, Maybe or No.",
+            "**When works for you?** On a date vote, tick every date you can make, or **None of these work**.",
+            "**Where are you starting from?** Search a station, street or postcode, or tap **Use my location**. See [your start and your privacy](/guides/zorion/your-start-the-crew-map-and-your-privacy).",
+            "**What would you happily eat?** Pick your food options, up to half the ballot."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Coming back later"
+        },
+        {
+          "type": "paragraph",
+          "text": "Choose your name again and tap **I have a code**, then enter your 4 characters. You can change any vote until the host closes it. After the date is set, only your reply can change."
+        },
+        {
+          "type": "heading",
+          "text": "If you get locked out"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "Three wrong codes in a row lock that name for 10 minutes. Wrong guesses across all devices on one meetup are also capped, with the same 10-minute lock.",
+            "Lost your code? Ask the host to use **Reset their code** next to your name."
+          ]
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Do I need to install anything?",
+              "a": "No. It works in the browser. If you want it on your home screen, use the **Add to home screen** prompt."
+            },
+            {
+              "q": "Who sees my start?",
+              "a": "See [your start, the crew map and your privacy](/guides/zorion/your-start-the-crew-map-and-your-privacy). By default others see only a rough area, not your name."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Got a link?",
+          "text": "",
+          "label": "Open Zorion",
+          "url": "https://zorionapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "how-zorion-finds-the-fair-middle",
+      "category": "planning",
+      "title": "How Zorion finds the fair middle",
+      "standfirst": "Zorion takes everyone's start and finds the point that keeps the longest trip as short as possible, then looks for the food you voted for around it.",
+      "meta_title": "How Zorion finds the fair middle | Zorion",
+      "meta_description": "Understand the fair middle, how Zorion shortlists places, how ties and the final place vote work, and why a place might not be found.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "The fair middle is the point that makes the **longest** trip as short as it can be, not the average. Nobody ends up travelling much further than anyone else."
+        },
+        {
+          "type": "heading",
+          "text": "Fair middle, not average"
+        },
+        {
+          "type": "paragraph",
+          "text": "An average can drag the pin towards a cluster of people and leave one person far out. Instead, Zorion works out the smallest circle that covers everyone's start, and uses its centre. The person furthest away gets the shortest trip they possibly can."
+        },
+        {
+          "type": "heading",
+          "text": "From middle to place"
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "**Everyone's starts** are collected. Hosts add their own too.",
+            "**The food is decided** by vote. If two options tie, you break the tie.",
+            "**Places are found** around the middle for the winning food: 5 to 8 shown.",
+            "**The host shortlists** up to half the places shown. One place means no vote.",
+            "**The crew votes** on the shortlist, and the host locks in the winner. The screen reads **It's on**."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Where the data comes from"
+        },
+        {
+          "type": "paragraph",
+          "text": "Places and trip times come from map services, and the screen tells you which: for example Google Maps, OpenStreetMap, or an estimate from distance when routing isn't available. Details can differ from the live world, so check opening hours before you go."
+        },
+        {
+          "type": "heading",
+          "text": "If nothing turns up"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "**No places nearby**: Zorion found too little around the middle. Pick another food option.",
+            "Zorion falls back to a short list (Pizza, Bar, Ramen and Tacos) if a search times out or finds too little.",
+            "A start the map can't place, or one outside Zorion's supported area, is refused when you search for it."
+          ]
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Why didn't it pick the nearest to me?",
+              "a": "The middle is fair to the whole crew, so it favours the person with the longest trip."
+            },
+            {
+              "q": "Can I change the way trips are measured?",
+              "a": "Pro hosts can choose cycling or transit as well as walking when they set up a meetup."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Find your middle.",
+          "text": "",
+          "label": "Open Zorion",
+          "url": "https://zorionapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "your-start-the-crew-map-and-your-privacy",
+      "category": "guests",
+      "title": "Your start, the crew map and your privacy",
+      "standfirst": "Your exact start is private by default. Others see a rough area unless you turn on the crew map, and starts are deleted after the meetup.",
+      "meta_title": "Your start, the crew map and privacy | Zorion",
+      "meta_description": "Add your start, choose whether to appear on the crew map, understand what others see, and learn when Zorion erases locations.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Search for a station, street or postcode or tap **Use my location**. Others see only a rough area, with no name, unless you switch on **Show me on the crew map**."
+        },
+        {
+          "type": "heading",
+          "text": "Add your start"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "**Type a place**: enter a station, street or postcode and pick from **Places that match**. No matches? Try a station or postcode.",
+            "**Use my location**: lets your device share where you are. **Use my location instead** swaps a typed start for it.",
+            "Used to find places fair to everyone. Deleted after the meetup."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "What others see"
+        },
+        {
+          "type": "table",
+          "caption": "",
+          "header": [
+            "Your setting",
+            "Others see"
+          ],
+          "rows": [
+            [
+              "Show me on the crew map: on",
+              "Your pin and name"
+            ],
+            [
+              "Show me on the crew map: off",
+              "A rough area and no name"
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "The host is shown the same way. The map draws a route line from each person to the chosen place, and the middle."
+        },
+        {
+          "type": "heading",
+          "text": "When your start is erased"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "Locations are erased 24 hours after the meetup's start time.",
+            "If a meetup never got a date, they're erased 30 days after its last change.",
+            "The meetup itself is removed 90 days after that.",
+            "The clean-up runs about hourly while Zorion is in use, so it can take a little longer than the exact time."
+          ]
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Can the host see my exact start?",
+              "a": "The host needs starts to work out the middle, so assume the host can. Others only see what your map setting allows."
+            },
+            {
+              "q": "I added the wrong start.",
+              "a": "Open your reply and set it again before the vote closes."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Check your privacy settings.",
+          "text": "",
+          "label": "Open Zorion",
+          "url": "https://zorionapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "sign-in-passwords-and-two-step",
+      "category": "account-and-plans",
+      "title": "Sign in, passwords and two-step",
+      "standfirst": "Hosts sign in with an email code, or an optional password. Add an authenticator for two-step sign-in, and keep your recovery codes safe.",
+      "meta_title": "Sign in, passwords and two-step | Zorion",
+      "meta_description": "Sign in to Zorion with an email code or password, set a password, turn on two-step, use recovery codes, set updates and delete your account.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Tap **Email me a code**, enter the 6-digit code (it lasts 10 minutes), and you're in. A password is optional. Two-step makes sign-in safer."
+        },
+        {
+          "type": "heading",
+          "text": "Email code"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "Enter your email, tap to get a code, then **Enter the code**. Need another? **Send a new code**.",
+            "A code allows 5 tries and lasts 10 minutes.",
+            "Too many failed sign-ins lock for 15 minutes."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Password (optional)"
+        },
+        {
+          "type": "paragraph",
+          "text": "Add one in your account: at least 10 characters. Other devices are signed out when you change it. **Use password** on the sign-in screen swaps the code for it."
+        },
+        {
+          "type": "heading",
+          "text": "Two-step"
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "Open your account and choose to turn on two-step.",
+            "Scan the code with your authenticator app, or tap **Open authenticator app**.",
+            "Enter the code it shows to confirm.",
+            "Keep your recovery codes safe: each signs you in once if you lose your authenticator."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "From then on, sign-in asks for your authenticator as well as your email code or password. Lost your authenticator? Choose **Use a recovery code**."
+        },
+        {
+          "type": "heading",
+          "text": "Updates"
+        },
+        {
+          "type": "paragraph",
+          "text": "Choose email or Telegram updates for a meetup. For Telegram, open Telegram, press Start, and use the link, which works once for 30 minutes. Updates are only for that meetup, and nobody else sees your address."
+        },
+        {
+          "type": "heading",
+          "text": "Delete your account"
+        },
+        {
+          "type": "paragraph",
+          "text": "Deleting removes your account and all your meetups. It can't be undone."
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Do guests need an account?",
+              "a": "No. Only hosts sign in."
+            },
+            {
+              "q": "I didn't get the email code.",
+              "a": "Check spam, then tap **Send a new code**."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Sign in.",
+          "text": "",
+          "label": "Open Zorion",
+          "url": "https://zorionapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "free-and-pro-what-you-get",
+      "category": "account-and-plans",
+      "title": "Free and Pro: what you get",
+      "standfirst": "Free covers a full meetup with ads. Pro adds bigger groups, cycling and transit, your own food options, a gold theme and removes ads.",
+      "meta_title": "Free and Pro: what you get | Zorion",
+      "meta_description": "Compare Zorion's Free and Pro plans: group size, travel modes, own food options, gold theme for you and guests, and ads. Limits can change.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Free is enough to plan a meetup. Pro is for hosts who plan often. The limits below were correct when written, and the admin can change them, so the app is always the source of truth."
+        },
+        {
+          "type": "table",
+          "caption": "",
+          "header": [
+            "Feature",
+            "Free",
+            "Pro"
+          ],
+          "rows": [
+            [
+              "Ads",
+              "Yes",
+              "No"
+            ],
+            [
+              "People per meetup (host included)",
+              "8",
+              "30"
+            ],
+            [
+              "Active meetups at once",
+              "No limit",
+              "No limit"
+            ],
+            [
+              "Getting there",
+              "Walking",
+              "Walking, cycling, transit"
+            ],
+            [
+              "Your own food options",
+              "No",
+              "Yes"
+            ],
+            [
+              "Gold theme for you",
+              "No",
+              "Yes"
+            ],
+            [
+              "Gold theme for guests",
+              "No",
+              "Yes"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Subscribe"
+        },
+        {
+          "type": "paragraph",
+          "text": "Open your account to see the plan. Pro is billed through Stripe, with monthly or yearly options, and you can cancel any time. A new plan may take a moment to show."
+        },
+        {
+          "type": "heading",
+          "text": "Your own food options"
+        },
+        {
+          "type": "paragraph",
+          "text": "Pro hosts can add their own: a name up to 12 characters and an icon, alongside the built-in ones."
+        },
+        {
+          "type": "heading",
+          "text": "Gold theme"
+        },
+        {
+          "type": "paragraph",
+          "text": "Pro hosts can apply the gold theme to their own app and to the guests opening their link, from **Guest theme**."
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "What if I'm over the Free limit?",
+              "a": "You can't add more people past the limit. Upgrade or remove someone."
+            },
+            {
+              "q": "Do guests pay?",
+              "a": "No. Guests never need an account or a plan."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "See your plan.",
+          "text": "",
+          "label": "Open Zorion",
+          "url": "https://zorionapp.midnightpoetry.studio/"
+        }
+      ]
+    }
+  ]
+}
