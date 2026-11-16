@@ -81,11 +81,11 @@ describe("database security", () => {
     await db.exec(`insert into public.guides (product_id, slug, title, status) select id, 'draft-one', 'Draft', 'draft' from public.products where slug = 'zeno'`);
     await as("anon");
     const products = await db.query(`select slug from public.products order by sort_order`);
-    expect((products.rows as { slug: string }[]).map((r) => r.slug)).toEqual(["zyra", "zeno", "zora", "zotikos", "niko", "zorion"]);
+    expect((products.rows as { slug: string }[]).map((r) => r.slug)).toEqual(["zyra", "zeno", "zora", "zotikos", "niko", "zorion", "morpho"]);
     const guides = (await db.query<{ slug: string }>(`select slug from public.guides`)).rows.map((r) => r.slug);
     expect(guides).toContain("split-gst-service-charge");
     expect(guides).not.toContain("draft-one");
-    expect(guides.length).toBe(80); // the shipped studio guides: 12 each for Zyra, Zeno and Zora, 26 for Zotikos, 12 for Niko, 6 for Zorion
+    expect(guides.length).toBe(92); // the shipped studio guides: 12 each for Zyra, Zeno and Zora, 26 for Zotikos, 12 for Niko, 6 for Zorion, 12 for Morpho
   });
 
   it("shows scheduled guides only once they are due", async () => {

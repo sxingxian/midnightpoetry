@@ -19,6 +19,7 @@ export const CONTENT_MIGRATIONS = {
   "supabase/migrations/20261102000300_zotikos_after_app_fixes.sql": { title: "Zotikos (guides after the app fixes: Undo, location messages, map off)", files: ["zotikos.json"], mode: "update" },
   "supabase/migrations/20261115000100_niko_content.sql": { title: "Niko", files: ["niko.json"] },
   "supabase/migrations/20261115000200_zorion_content.sql": { title: "Zorion", files: ["zorion.json"] },
+  "supabase/migrations/20261116000100_morpho_content.sql": { title: "Morpho", files: ["morpho.json"] },
 };
 const q = (s) => {
   const v = String(s);

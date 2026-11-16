@@ -12,6 +12,7 @@ export function SiteFooter({ showCookieChoices = false, className = "" }: { show
         <a href="https://zotikos.midnightpoetry.studio/">Zotikos</a>
         <a href="https://niko.midnightpoetry.studio/">Niko</a>
         <a href="https://zorion.midnightpoetry.studio/">Zorion</a>
+        <a href="https://morpho.midnightpoetry.studio/">Morpho</a>
         <Link href="/guides">Guides</Link>
         <Link href="/about">About</Link>
         <Link href="/contact">Contact</Link>
