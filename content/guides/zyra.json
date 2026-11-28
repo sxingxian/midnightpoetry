@@ -34,18 +34,13 @@
       "category": "getting-started",
       "start_here": true,
       "title": "Getting started: your first space in ten minutes",
-      "standfirst": "Create a space for your team, add a group for each roster, invite people with a code, and put the first sessions on the calendar.",
-      "meta_title": "Getting started with Zyra: your first roster | Zyra",
-      "meta_description": "Create a space, add groups, invite your team with a join code and add your first sessions — a ten-minute set-up for any volunteer or shift team.",
+      "standfirst": "Create a space for your team, add a group for each roster, invite people with a code, choose who can change the roster, and put the first sessions on the calendar.",
+      "meta_title": "Getting started with Zyra: space, invites and roles | Zyra",
+      "meta_description": "Create a space, invite your team with a join code or link, give people the Member, Lead or Owner role, and add your first sessions: a ten-minute set-up.",
       "blocks": [
-        { "type": "callout", "title": "The short version", "text": "Sign up, tap **New space**, invite people from the **People** tab, then add sessions on the **Roster** tab. Everyone sees their sessions as soon as you add them — there's no separate publish step." },
+        { "type": "callout", "title": "The short version", "text": "Sign up, tap **New space**, invite people from the **People** tab, then add sessions on the **Roster** tab. Everyone sees their sessions as soon as you add them — there's no separate publish step. Everyone joins as a Member; promote the people who run the roster to Lead." },
         { "type": "heading", "text": "The words Zyra uses" },
-        { "type": "table", "caption": "A quick map before you start.", "header": ["Word", "What it means"], "rows": [
-          ["Space", "Your organisation — a church, café, club or crew"],
-          ["Group", "A team inside the space, with its own roster, chat, notices and people"],
-          ["Session", "One rostered slot on the calendar"],
-          ["Position", "A role on a session, like Sound, Ushers or Barista"]
-        ] },
+        { "type": "table", "caption": "A quick map before you start.", "header": ["Word", "What it means"], "rows": [["Space", "Your organisation — a church, café, club or crew"], ["Group", "A team inside the space, with its own roster, chat, notices and people"], ["Session", "One rostered slot on the calendar"], ["Position", "A role on a session, like Sound, Ushers or Barista"]] },
         { "type": "heading", "text": "1. Create your account" },
         { "type": "paragraph", "text": "Open Zyra in any phone or computer browser and choose **Create your account**. You'll need a password of at least 12 characters, and you'll confirm your email with a link — open it on the same device." },
         { "type": "heading", "text": "2. Create a space" },
@@ -57,48 +52,28 @@
           "Tap **Create space**."
         ] },
         { "type": "heading", "text": "3. Invite your team" },
-        { "type": "paragraph", "text": "On the **People** tab, tap **Invite** and choose how many people the invite is for. Zyra gives you a six-character join code and a link to send however you like. See [Inviting people and choosing roles](/guides/zyra/inviting-people-and-roles) for the details." },
-        { "type": "heading", "text": "4. Add the first sessions" },
-        { "type": "paragraph", "text": "On the **Roster** tab, tap **Add sessions**, pick the people, the position and the dates, and set it to repeat if it happens every week. [Building a fair roster](/guides/zyra/building-a-fair-roster) walks through it." },
-        { "type": "faq", "items": [
-          { "q": "Is it free?", "a": "Yes for small teams. Each space is free up to a set number of people; larger spaces add seats. See [Plans, seats and Unlimited](/guides/zyra/plans-seats-and-unlimited)." },
-          { "q": "Do people need to install an app?", "a": "No. Zyra works in any phone browser. Adding it to the home screen makes it feel like an app and lets it send notifications." }
-        ] },
-        { "type": "cta", "title": "Every session covered.", "text": "Free for small teams. No card needed.", "label": "Start free", "url": "https://zyraapp.midnightpoetry.studio/sign-up" }
-      ]
-    },
-    {
-      "slug": "inviting-people-and-roles",
-      "category": "getting-started",
-      "title": "Inviting people and choosing roles",
-      "standfirst": "Join codes, invite links, and what Members, Leads and Owners can each do — so the right people can change the roster and everyone else can simply turn up.",
-      "meta_title": "Invite your team and set roles in Zyra | Zyra",
-      "meta_description": "Create a join code or invite link, decide how many people it's for, and give each person the Member, Lead or Owner role.",
-      "blocks": [
-        { "type": "callout", "title": "The short version", "text": "**People** › **Invite** makes a join code and a link that last 7 days. Everyone joins as a Member; promote the people who run the roster to Lead." },
-        { "type": "heading", "text": "Making an invite" },
         { "type": "list", "ordered": true, "items": [
           "Open your space and go to the **People** tab.",
           "Tap **Invite** and choose how many people can use it: one person, up to 10, 50 or 200.",
           "Tap **Create invite link**, then **Copy code**, **Copy link**, **Email invite** or **Share**."
         ] },
         { "type": "paragraph", "text": "The code and link are shown only once, so send them straight away. Links expire after 7 days. Codes are six characters and never use 0, O, 1 or I, so they're easy to read aloud at a meeting." },
-        { "type": "heading", "text": "Joining" },
+        { "type": "heading", "text": "How people join" },
         { "type": "paragraph", "text": "With a link, people tap it and choose **Join space**. With a code, they go to **Spaces**, open **+**, choose **Join with a code** and type it in." },
-        { "type": "heading", "text": "Roles" },
-        { "type": "table", "caption": "Change a role from **People** › the person › Role.", "header": ["Role", "Can"], "rows": [
-          ["Member", "See the roster, book themselves and swap sessions"],
-          ["Lead", "Everything a Member can, plus manage the roster, approve swaps and post notices"],
-          ["Owner", "Everything, including roles for everyone. One owner per space; hand it over when you step back"]
-        ] },
+        { "type": "heading", "text": "4. Add the first sessions" },
+        { "type": "paragraph", "text": "On the **Roster** tab, tap **Add sessions**, pick the people, the position and the dates, and set it to repeat if it happens every week. [Building a fair roster](/guides/zyra/building-a-fair-roster) walks through it." },
+        { "type": "heading", "text": "Roles: who can change what" },
+        { "type": "table", "caption": "Change a role from **People** › the person › Role.", "header": ["Role", "Can"], "rows": [["Member", "See the roster, book themselves and swap sessions"], ["Lead", "Everything a Member can, plus manage the roster, approve swaps and post notices"], ["Owner", "Everything, including roles for everyone. One owner per space; hand it over when you step back"]] },
         { "type": "paragraph", "text": "Owners and leads are in every group. To choose who else is in a group, open the group's people list and use **Add from the space** or **Take out** — taking someone out releases their upcoming sessions in that group." },
         { "type": "heading", "text": "When someone moves on" },
         { "type": "paragraph", "text": "**Remove from space** on their profile cancels their upcoming sessions, so check the roster afterwards. If you're the owner and stepping back yourself, make someone else owner first — you become a lead." },
         { "type": "faq", "items": [
+          { "q": "Is it free?", "a": "Yes for small teams. Each space is free up to a set number of people; larger spaces add seats. See [Plans, seats and Unlimited](/guides/zyra/plans-seats-and-unlimited)." },
+          { "q": "Do people need to install an app?", "a": "No. Zyra works in any phone browser. Adding it to the home screen makes it feel like an app and lets it send notifications." },
           { "q": "Can members invite people too?", "a": "Yes, any active member can create an invite. Leads decide who gets which role." },
           { "q": "What does “This space is full” mean?", "a": "The space has used all its seats. The person can tap **Let them know I'm waiting**, and the owner can add seats in Settings. People on Unlimited can always join." }
         ] },
-        { "type": "cta", "title": "Bring the whole team in.", "text": "", "label": "Open Zyra", "url": "https://zyraapp.midnightpoetry.studio/" }
+        { "type": "cta", "title": "Every session covered.", "text": "Free for small teams. No card needed.", "label": "Start free", "url": "https://zyraapp.midnightpoetry.studio/sign-up" }
       ]
     },
     {
@@ -414,6 +389,62 @@
           { "q": "I didn't get the code.", "a": "Check your spam folder and that the email address is right. Codes expire after 10 minutes, so ask for a new one if it's been a while." }
         ] },
         { "type": "cta", "title": "Safe by default.", "text": "", "label": "Open Zyra", "url": "https://zyraapp.midnightpoetry.studio/" }
+      ]
+    },
+    {
+      "slug": "how-to-build-a-fair-volunteer-roster",
+      "category": "rosters",
+      "start_here": true,
+      "status": "draft",
+      "title": "How to build a fair volunteer roster",
+      "standfirst": "In most volunteer teams a few willing people end up doing most of the work, until they burn out. Here is what fair actually means for a roster, a simple way to measure it, and how to build one that people trust.",
+      "meta_title": "How to build a fair volunteer roster (and keep it fair) | Zyra",
+      "meta_description": "What makes a volunteer or shift roster fair, how to count load over a season, a before-and-after example, and the habits that stop the same few people carrying it.",
+      "blocks": [
+        { "type": "callout", "title": "The short version", "text": "Fair doesn't mean identical. It means nobody quietly does far more than everyone else, the unpopular slots rotate, and people get a say in when. Collect availability first, set limits per person, count sessions over a whole season rather than week by week, and look at the tally before you publish." },
+        { "type": "heading", "text": "What fair means for a roster" },
+        { "type": "paragraph", "text": "Ask a team what a fair roster is and you'll hear four different things. Each one matters, and a roster that ignores any of them will feel unfair even if the numbers look even." },
+        { "type": "list", "ordered": false, "items": [
+          "**Even load.** Over a season, everyone who can serve does roughly the same number of sessions, adjusted for anyone who has asked to do less.",
+          "**Shared bad slots.** The early starts, the holiday weekends and the jobs nobody volunteers for go round, rather than landing on whoever says yes.",
+          "**Respected limits.** People are rostered only when they said they were free, and never more often than they agreed to.",
+          "**A say.** People can see the roster early, swap when life happens, and tell someone when it isn't working."
+        ] },
+        { "type": "heading", "text": "Measure it over a season, not a week" },
+        { "type": "paragraph", "text": "Week by week, almost any roster looks fine. The imbalance only shows when you add it up. Pick a period long enough to matter, a quarter or a term, and count sessions per person." },
+        { "type": "paragraph", "text": "Here is a team of eight covering two positions every Sunday for 13 weeks: 26 sessions, so about 3.25 each." },
+        { "type": "table", "caption": "Sessions per person over 13 weeks, before and after rebalancing.", "header": ["Volunteer", "Before", "After"], "rows": [["Ana", "7", "4"], ["Ben", "6", "3"], ["Cara", "4", "3"], ["Dev", "3", "3"], ["Eli", "2", "3"], ["Fay", "2", "3"], ["Gus", "1", "3"], ["Hana", "1", "4"], ["Total", "26", "26"]] },
+        { "type": "paragraph", "text": "Nobody planned the first column. Ana and Ben simply said yes more often, and the roster filled itself around them. The second column covers exactly the same sessions with nobody above four. The difference is that someone looked at the totals before publishing." },
+        { "type": "heading", "text": "A routine that keeps it fair" },
+        { "type": "list", "ordered": true, "items": [
+          "**Collect availability first.** Ask everyone for their time off for the whole period before you place a single session. Planning around gaps is easier than filling them later.",
+          "**Agree limits up front.** A most-per-week or most-per-month figure, and whether people want to avoid back-to-back weeks. Write it down so it isn't renegotiated every month.",
+          "**Place the hard slots first.** Holiday weekends and early starts, rotated by who did them least recently. The easy slots fill around them.",
+          "**Pair new people with experienced ones.** It spreads skills, so the roster stops depending on the same two people who know the sound desk.",
+          "**Check the tally, then publish.** Look for anyone well above or below the average and move a session or two before people see it.",
+          "**Make swaps easy and visible.** A swap that happens quietly in a group chat is how the totals drift again."
+        ] },
+        { "type": "callout", "title": "A useful test", "text": "If one person dropped out tomorrow, would the roster still work? If the answer is no, the load isn't spread widely enough yet." },
+        { "type": "heading", "text": "Common reasons a roster drifts" },
+        { "type": "table", "caption": "What usually goes wrong, and the fix.", "header": ["What happens", "Why", "Fix"], "rows": [["The same few people are on every week", "They reply first, so they get asked first", "Place sessions from availability, not from replies"], ["New volunteers never get rostered", "Leads stick with people they know", "Pair them with someone experienced for their first few"], ["People burn out after a busy month", "No limit on sessions per week or month", "Agree a limit and stick to it"], ["Last-minute gaps every week", "Time off wasn't collected in advance", "Ask for availability before building the roster"]] },
+        { "type": "heading", "text": "Building it in Zyra" },
+        { "type": "paragraph", "text": "Zyra won't decide what fair means for your team, but it keeps the limits you set and tells you when a session breaks them. Set things up once in **Settings**:" },
+        { "type": "list", "ordered": false, "items": [
+          "**Positions**: the roles on a session, such as Sound, Welcome, Kids or Barista. Members tick the ones they can do under “Your positions”.",
+          "**Rostering limits**: the most sessions per person per day or week, and whether to avoid consecutive days or consecutive weeks.",
+          "**Availability**: ask everyone to add their time off first. See [Asking for availability](/guides/zyra/asking-for-availability)."
+        ] },
+        { "type": "paragraph", "text": "Then add sessions from the **Roster** tab: tap **Add sessions**, choose the group, the people and the position, pick **One day**, **Date range** or **Pick days**, and set a repeat if it's weekly. People see their sessions as soon as you tap **Add session**." },
+        { "type": "table", "caption": "Zyra tells you, but leaves most decisions with you.", "header": ["Situation", "What happens"], "rows": [["Person is on holiday or unavailable", "Warning"], ["Over the most sessions per day or week", "Warning"], ["Consecutive days or weeks", "Warning, if you turned that limit on"], ["Person not set up for the position", "Warning"], ["Same person already booked at that time", "Blocked"]] },
+        { "type": "callout", "title": "Screenshot to add", "text": "The **Roster** tab with a warning showing on a session, for example someone over their weekly limit. Use a demo space with made-up names." },
+        { "type": "paragraph", "text": "Owners and leads can see the whole space on the **Dashboard** tab and export the roster as Excel or PDF, which is the quickest way to run the season tally above." },
+        { "type": "callout", "title": "Screenshot to add", "text": "The **Dashboard** tab for a demo space, showing the overview owners and leads see." },
+        { "type": "faq", "items": [
+          { "q": "How many sessions per person is reasonable?", "a": "It depends on the team and the season. Agreeing a number up front matters more than the number itself, because it gives everyone the same expectation." },
+          { "q": "Can Zyra draft the roster for me?", "a": "Automatic drafting from everyone's availability is coming after launch. For now you place sessions, with Zyra's warnings guiding you." },
+          { "q": "Can I export the roster?", "a": "Owners and leads can export from the Dashboard as Excel or PDF." }
+        ] },
+        { "type": "cta", "title": "A roster people trust.", "text": "Free for small teams.", "label": "Start free", "url": "https://zyraapp.midnightpoetry.studio/sign-up" }
       ]
     }
   ]

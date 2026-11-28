@@ -46,6 +46,8 @@ export type Guide = {
   published_at: string | null;
   ads_enabled: boolean;
   ad_spots: AdSpot[];
+  /** false: noindex, left out of the sitemap, no ads. Visitors can still open it. */
+  search_visible: boolean;
   version: number;
   updated_at: string;
 };

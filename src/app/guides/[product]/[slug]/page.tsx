@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { headers } from "next/headers";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
 import { productTheme } from "@/components/site/productTheme";
 import { BlockRenderer, buildToc } from "@/components/guides/BlockRenderer";
 import { AdSenseScript, AdSlot, adsenseAllowed } from "@/components/guides/Ads";
-import { getAdSettings, getCategories, getGuide, getRunningAds } from "@/lib/content/queries";
+import { getAdSettings, getCategories, getGuide, getGuideRedirect, getRunningAds } from "@/lib/content/queries";
 import { planAds } from "@/lib/ads";
 import { publicEnv } from "@/lib/env";
 import type { Block } from "@/lib/content/blocks";
@@ -26,6 +26,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     title: { absolute: guide.meta_title || `${guide.title} · ${found.product.name}` },
     description: guide.meta_description || guide.standfirst,
     alternates: { canonical: url },
+    ...(guide.search_visible ? {} : { robots: { index: false, follow: true } }),
     openGraph: { type: "article", title: guide.meta_title || guide.title, description: guide.meta_description || guide.standfirst, url },
   };
 }
@@ -47,7 +48,11 @@ const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-
 export default async function GuidePage({ params }: { params: Params }) {
   const { product: productSlug, slug } = await params;
   const found = await getGuide(productSlug, slug);
-  if (!found) notFound();
+  if (!found) {
+    const to = await getGuideRedirect(productSlug, slug);
+    if (to) permanentRedirect(`/guides/${productSlug}/${to}`);
+    notFound();
+  }
   const { guide, product } = found;
   const [settings, ads, categories] = await Promise.all([getAdSettings(), getRunningAds(), getCategories()]);
   const category = categories.find((c) => c.id === guide.category_id);
@@ -56,7 +61,7 @@ export default async function GuidePage({ params }: { params: Params }) {
 
   const words = wordCount(guide.blocks);
   const network = await adsenseAllowed();
-  const plans = planAds({ settings: settings && !network ? { ...settings, network_enabled: false } : settings, ads, spots: guide.ad_spots, categoryId: guide.category_id, guideAdsEnabled: guide.ads_enabled, seed: guide.id, words });
+  const plans = planAds({ settings: settings && !network ? { ...settings, network_enabled: false } : settings, ads, spots: guide.ad_spots, categoryId: guide.category_id, guideAdsEnabled: guide.ads_enabled && guide.search_visible, seed: guide.id, words });
   const bySpot = (s: string) => plans.find((p) => p.spot === s);
   const toc = buildToc(guide.blocks);
   const minutes = Math.max(1, Math.round(words / 220));

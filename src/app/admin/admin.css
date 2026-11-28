@@ -71,6 +71,7 @@
 .a-field { display: flex; flex-direction: column; gap: 6px; }
 .a-field > label, .a-label { font-size: 12px; color: var(--a-muted); }
 .a-help { font-size: 12px; line-height: 1.5; color: var(--a-faint); }
+.a-notice { margin: 0; padding: 12px; border-radius: 8px; border: 1px solid rgba(242, 201, 138, 0.35); background: rgba(242, 201, 138, 0.08); font-size: 12.5px; line-height: 1.5; color: var(--a-ink); }
 .a-input, .a-select, .a-textarea { box-sizing: border-box; width: 100%; min-height: 40px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--a-line2); background: var(--a-panel); color: var(--a-ink); font-size: 14px; }
 .a-textarea { padding: 10px; line-height: 1.5; resize: vertical; min-height: 80px; }
 .a-input.mono { font-family: var(--font-mono); font-size: 13px; }

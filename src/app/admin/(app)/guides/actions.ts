@@ -19,6 +19,7 @@ const guideSchema = z.object({
   meta_description: z.string().trim().max(170, "Search description: 170 characters at most."),
   author_name: z.string().trim().max(80),
   ads_enabled: z.boolean(),
+  search_visible: z.boolean(),
   ad_spots: z.array(z.enum(["inline", "end", "side"])).max(3),
 });
 
@@ -52,6 +53,7 @@ export async function saveGuide(_prev: ActionResult, form: FormData): Promise<Ac
     meta_description: str(form.get("meta_description")),
     author_name: str(form.get("author_name")),
     ads_enabled: form.get("ads_enabled") === "on",
+    search_visible: form.get("search_visible") === "on",
     ad_spots: form.getAll("ad_spots").map(String),
   });
   if (!parsed.success) return { error: describeIssue(parsed.error.issues[0]) };

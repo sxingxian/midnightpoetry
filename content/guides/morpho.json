@@ -140,203 +140,62 @@
     {
       "slug": "connect-telegram",
       "category": "channels",
-      "title": "Connect Telegram",
-      "standfirst": "Create a bot with BotFather, make it an admin of your channel or group, then paste its token and the channel name into Morpho.",
-      "meta_title": "Connect Telegram | Morpho",
-      "meta_description": "Connect a Telegram channel or group to Morpho: create a bot with BotFather, add it as an admin who can post, then paste the token and channel. Fix common errors.",
+      "title": "Connect Telegram, Discord or Slack",
+      "standfirst": "Each chat app connects through a bot you create. Telegram and Discord get native polls; Slack gets button polls that Morpho counts itself, which needs one extra step in your Slack app.",
+      "meta_title": "Connect Telegram, Discord or Slack | Morpho",
+      "meta_description": "Connect Telegram with a BotFather bot, Discord with a bot token and channel ID, or Slack with a bot token, signing secret and interactivity address. Fix common errors.",
       "blocks": [
-        {
-          "type": "callout",
-          "title": "The short version",
-          "text": "Message **@BotFather**, send /newbot and copy the token. Add the bot to your channel or group as an admin who can post. Then in Morpho open **Channels → Telegram** and paste the token and the channel's @username."
-        },
-        {
-          "type": "heading",
-          "text": "Step by step"
-        },
-        {
-          "type": "list",
-          "ordered": true,
-          "items": [
-            "In Telegram, message **@BotFather** and send /newbot. Copy the token it gives you.",
-            "Add the bot to your channel or group as an admin who can post messages.",
-            "In Morpho open **Channels**, choose **Telegram**, and paste the token and the channel's @username (or numeric id).",
-            "Give it a name in Morpho if you like (optional), then connect."
-          ]
-        },
-        {
-          "type": "paragraph",
-          "text": "The token is encrypted as soon as it arrives and is never shown again. Morpho uses it only to send your posts and close your polls."
-        },
-        {
-          "type": "heading",
-          "text": "What Morpho sends to Telegram"
-        },
-        {
-          "type": "list",
-          "ordered": false,
-          "items": [
-            "**Polls and quizzes** as native Telegram polls: options, anonymous or public votes, several answers, and quiz mode with a correct answer.",
-            "**Image posts** as a picture with a caption. A **photo poll** sends the picture, then the poll as a reply.",
-            "**Silent** posts (no sound), and **Stop forwarding and saving**, which is available on Telegram only."
-          ]
-        },
-        {
-          "type": "paragraph",
-          "text": "Captions go out as plain text, so special characters in your text can't break formatting."
-        },
-        {
-          "type": "heading",
-          "text": "Closing polls"
-        },
-        {
-          "type": "paragraph",
-          "text": "Morpho closes a poll itself at the time you chose and keeps the final count, so long-running polls work even though Telegram's own timer is short."
-        },
-        {
-          "type": "heading",
-          "text": "If it won't connect"
-        },
-        {
-          "type": "list",
-          "ordered": false,
-          "items": [
-            "Check that the bot is an admin who can post messages in that channel or group.",
-            "Check the @username (or numeric id) and that you pasted the whole token.",
-            "If your plan's channel limit is reached, Morpho says so: disconnect one first or upgrade; see [Plans, API keys and your account](/guides/morpho/plans-api-keys-and-your-account).",
-            "Posts stopped working later? The bot may have been removed or its token reset. See [When a post fails](/guides/morpho/when-a-post-fails-or-a-channel-disconnects)."
-          ]
-        },
-        {
-          "type": "faq",
-          "items": [
-            {
-              "q": "Can I use one bot for several channels?",
-              "a": "Each channel is connected separately. You can reuse the same bot in each."
-            },
-            {
-              "q": "Can voters see who voted?",
-              "a": "That's the **Anonymous votes** switch on your poll. Turn it off for public votes."
-            }
-          ]
-        },
-        {
-          "type": "cta",
-          "title": "Connect Telegram.",
-          "text": "",
-          "label": "Open Morpho",
-          "url": "https://morphoapp.midnightpoetry.studio/"
-        }
-      ]
-    },
-    {
-      "slug": "connect-discord-and-slack",
-      "category": "channels",
-      "title": "Connect Discord and Slack",
-      "standfirst": "Discord gets native polls from a bot you create; Slack gets button polls that Morpho counts itself, which needs one extra step in your Slack app.",
-      "meta_title": "Connect Discord and Slack | Morpho",
-      "meta_description": "Connect Discord with a bot token and channel ID, or Slack with a bot token, signing secret and interactivity address, and know how votes are counted on each.",
-      "blocks": [
-        {
-          "type": "callout",
-          "title": "The short version",
-          "text": "**Discord**: create a bot, invite it with the right permissions and paste its token and channel ID. **Slack**: create an app, install it, invite it to the channel and finish the **Interactivity** step so votes reach Morpho."
-        },
-        {
-          "type": "heading",
-          "text": "Discord"
-        },
-        {
-          "type": "list",
-          "ordered": true,
-          "items": [
-            "At **discord.com/developers**, create an application → **Bot** → **Reset Token**, and copy it.",
-            "Under **OAuth2 → URL Generator**, choose the scope “bot” and the permissions View Channel, Send Messages, Send Polls and Embed Links. Open the link and add the bot to your server.",
-            "Turn on **Developer Mode** in Discord, then right-click the channel → **Copy Channel ID**.",
-            "In Morpho open **Channels → Discord** and paste the token and channel ID."
-          ]
-        },
-        {
-          "type": "paragraph",
-          "text": "Morpho posts a native Discord poll in a text or announcement channel and ends it at the time you chose, up to Discord's maximum length. Discord counts the votes."
-        },
-        {
-          "type": "heading",
-          "text": "Slack"
-        },
-        {
-          "type": "list",
-          "ordered": true,
-          "items": [
-            "At **api.slack.com/apps**, create an app. Under **OAuth & Permissions** add the bot scopes chat:write and channels:read, then install it.",
-            "Copy the **Bot User OAuth Token** (it starts with xoxb-) and, from **Basic Information**, the **Signing Secret**.",
-            "In Slack, /invite the app to the channel, then copy the channel id from the channel's details.",
-            "In Morpho open **Channels → Slack** and paste the token, the signing secret and the channel id."
-          ]
-        },
-        {
-          "type": "paragraph",
-          "text": "After connecting you'll see **One last step in Slack**: so votes reach Morpho, open your Slack app → **Interactivity & Shortcuts**, switch it on and paste the address Morpho shows."
-        },
-        {
-          "type": "heading",
-          "text": "How Slack votes work"
-        },
-        {
-          "type": "paragraph",
-          "text": "Slack has no poll feature, so Morpho posts **button polls** and counts the votes itself. When the poll closes, Morpho updates the message with the final result."
-        },
-        {
-          "type": "table",
-          "caption": "",
-          "header": [
-            "Feature",
-            "Discord",
-            "Slack"
-          ],
-          "rows": [
-            [
-              "Poll style",
-              "Native poll",
-              "Buttons; Morpho counts the votes"
-            ],
-            [
-              "Quiz mode",
-              "No: a poll, answer revealed when it closes",
-              "No: a poll, answer revealed when it closes"
-            ],
-            [
-              "Silent posts",
-              "Yes",
-              "No: follows each member's settings"
-            ],
-            [
-              "Stop forwarding",
-              "Can't be blocked",
-              "Can't be blocked"
-            ]
-          ]
-        },
-        {
-          "type": "faq",
-          "items": [
-            {
-              "q": "Why don't Slack votes show up?",
-              "a": "The Interactivity step is the usual cause. Check that it's on and the address matches the one Morpho showed you."
-            },
-            {
-              "q": "Which Slack channels work?",
-              "a": "The app must be invited to the channel. Morpho posts with a bot token, not as you."
-            }
-          ]
-        },
-        {
-          "type": "cta",
-          "title": "Connect a channel.",
-          "text": "",
-          "label": "Open Morpho",
-          "url": "https://morphoapp.midnightpoetry.studio/"
-        }
+        { "type": "callout", "title": "The short version", "text": "**Telegram**: make a bot with **@BotFather**, add it to your channel as an admin who can post, and paste its token and the channel's @username. **Discord**: create a bot, invite it with the right permissions, and paste its token and channel ID. **Slack**: create an app, install it, invite it to the channel and finish the **Interactivity** step so votes reach Morpho." },
+        { "type": "heading", "text": "Telegram, step by step" },
+        { "type": "list", "ordered": true, "items": [
+          "In Telegram, message **@BotFather** and send /newbot. Copy the token it gives you.",
+          "Add the bot to your channel or group as an admin who can post messages.",
+          "In Morpho open **Channels**, choose **Telegram**, and paste the token and the channel's @username (or numeric id).",
+          "Give it a name in Morpho if you like (optional), then connect."
+        ] },
+        { "type": "paragraph", "text": "The token is encrypted as soon as it arrives and is never shown again. Morpho uses it only to send your posts and close your polls." },
+        { "type": "heading", "text": "What Morpho sends to Telegram" },
+        { "type": "list", "ordered": false, "items": [
+          "**Polls and quizzes** as native Telegram polls: options, anonymous or public votes, several answers, and quiz mode with a correct answer.",
+          "**Image posts** as a picture with a caption. A **photo poll** sends the picture, then the poll as a reply.",
+          "**Silent** posts (no sound), and **Stop forwarding and saving**, which is available on Telegram only."
+        ] },
+        { "type": "paragraph", "text": "Captions go out as plain text, so special characters in your text can't break formatting." },
+        { "type": "heading", "text": "Closing Telegram polls" },
+        { "type": "paragraph", "text": "Morpho closes a poll itself at the time you chose and keeps the final count, so long-running polls work even though Telegram's own timer is short." },
+        { "type": "heading", "text": "If Telegram won't connect" },
+        { "type": "list", "ordered": false, "items": [
+          "Check that the bot is an admin who can post messages in that channel or group.",
+          "Check the @username (or numeric id) and that you pasted the whole token.",
+          "If your plan's channel limit is reached, Morpho says so: disconnect one first or upgrade; see [Plans, API keys and your account](/guides/morpho/plans-api-keys-and-your-account).",
+          "Posts stopped working later? The bot may have been removed or its token reset. See [When a post fails](/guides/morpho/when-a-post-fails-or-a-channel-disconnects)."
+        ] },
+        { "type": "heading", "text": "Discord" },
+        { "type": "list", "ordered": true, "items": [
+          "At **discord.com/developers**, create an application → **Bot** → **Reset Token**, and copy it.",
+          "Under **OAuth2 → URL Generator**, choose the scope “bot” and the permissions View Channel, Send Messages, Send Polls and Embed Links. Open the link and add the bot to your server.",
+          "Turn on **Developer Mode** in Discord, then right-click the channel → **Copy Channel ID**.",
+          "In Morpho open **Channels → Discord** and paste the token and channel ID."
+        ] },
+        { "type": "paragraph", "text": "Morpho posts a native Discord poll in a text or announcement channel and ends it at the time you chose, up to Discord's maximum length. Discord counts the votes." },
+        { "type": "heading", "text": "Slack" },
+        { "type": "list", "ordered": true, "items": [
+          "At **api.slack.com/apps**, create an app. Under **OAuth & Permissions** add the bot scopes chat:write and channels:read, then install it.",
+          "Copy the **Bot User OAuth Token** (it starts with xoxb-) and, from **Basic Information**, the **Signing Secret**.",
+          "In Slack, /invite the app to the channel, then copy the channel id from the channel's details.",
+          "In Morpho open **Channels → Slack** and paste the token, the signing secret and the channel id."
+        ] },
+        { "type": "paragraph", "text": "After connecting you'll see **One last step in Slack**: so votes reach Morpho, open your Slack app → **Interactivity & Shortcuts**, switch it on and paste the address Morpho shows." },
+        { "type": "heading", "text": "How Slack votes work" },
+        { "type": "paragraph", "text": "Slack has no poll feature, so Morpho posts **button polls** and counts the votes itself. When the poll closes, Morpho updates the message with the final result." },
+        { "type": "table", "caption": "", "header": ["Feature", "Discord", "Slack"], "rows": [["Poll style", "Native poll", "Buttons; Morpho counts the votes"], ["Quiz mode", "No: a poll, answer revealed when it closes", "No: a poll, answer revealed when it closes"], ["Silent posts", "Yes", "No: follows each member's settings"], ["Stop forwarding", "Can't be blocked", "Can't be blocked"]] },
+        { "type": "faq", "items": [
+          { "q": "Can I use one bot for several channels?", "a": "Each channel is connected separately. You can reuse the same bot in each." },
+          { "q": "Can voters see who voted?", "a": "That's the **Anonymous votes** switch on your poll. Turn it off for public votes." },
+          { "q": "Why don't Slack votes show up?", "a": "The Interactivity step is the usual cause. Check that it's on and the address matches the one Morpho showed you." },
+          { "q": "Which Slack channels work?", "a": "The app must be invited to the channel. Morpho posts with a bot token, not as you." }
+        ] },
+        { "type": "cta", "title": "Connect a channel.", "text": "", "label": "Open Morpho", "url": "https://morphoapp.midnightpoetry.studio/" }
       ]
     },
     {
@@ -1128,7 +987,7 @@
           "items": [
             "**Bot removed or not an admin.** Add it back with permission to post.",
             "**Token reset or revoked.** Create a new one and reconnect.",
-            "**Slack votes not counting.** Check the Interactivity step; see [Connect Discord and Slack](/guides/morpho/connect-discord-and-slack).",
+            "**Slack votes not counting.** Check the Interactivity step; see [Connect Discord and Slack](/guides/morpho/connect-telegram).",
             "**Webhook answered 401, 403 or 410.** The channel is marked for reconnecting."
           ]
         },
@@ -1292,6 +1151,55 @@
           "label": "Open Morpho",
           "url": "https://morphoapp.midnightpoetry.studio/"
         }
+      ]
+    },
+    {
+      "slug": "cron-vs-rrule-for-monthly-and-nth-weekday-schedules",
+      "category": "writing-and-scheduling",
+      "start_here": false,
+      "status": "draft",
+      "title": "Cron vs RRULE: scheduling “the second Tuesday of every month”",
+      "standfirst": "Cron is great at “every day at 9”. Ask it for the second Tuesday of the month, or the last day of it, and it gets awkward fast. Here is where cron falls short, how RRULE calendar rules handle the same patterns, and examples you can copy.",
+      "meta_title": "Cron vs RRULE: nth weekday and month-end schedules | Morpho",
+      "meta_description": "Why cron struggles with the second Tuesday or the last day of the month, how RRULE expresses them, copyable examples, and how Morpho previews a rule before it runs.",
+      "blocks": [
+        { "type": "callout", "title": "The short version", "text": "Use cron for fixed minute, hour and day patterns. Use an RRULE for calendar patterns such as the second Tuesday, every other week or the last day of the month: FREQ=MONTHLY;BYDAY=2TU reads almost like the sentence it stands for. Whatever you write, check the next few dates before you trust it." },
+        { "type": "heading", "text": "Two ways to write a schedule" },
+        { "type": "paragraph", "text": "**Cron** describes a schedule with five fields: minute, hour, day of the month, month and day of the week. 0 9 * * 1 means 09:00 every Monday. It has been the standard on servers for decades, and it's compact and precise for clock-style patterns." },
+        { "type": "paragraph", "text": "**RRULE** comes from the iCalendar standard (RFC 5545), the format behind calendar invitations. Instead of fields, it describes a rule in parts: how often (FREQ), every how many (INTERVAL), and which days (BYDAY, BYMONTHDAY and others). Calendar apps use it for “every other Thursday” and “the first Monday of the month”." },
+        { "type": "heading", "text": "The second Tuesday problem" },
+        { "type": "paragraph", "text": "The obvious cron attempt is to limit the day of the month to the 8th–14th, the only week the second Tuesday can fall in, and the day of the week to Tuesday:" },
+        { "type": "paragraph", "text": "0 9 8-14 * 2" },
+        { "type": "paragraph", "text": "In standard cron this doesn't do what it looks like. When both the day-of-month and day-of-week fields are restricted, cron runs when **either** matches: every day from the 8th to the 14th, plus every Tuesday. That's ten or eleven posts a month instead of one. Some cron versions add a special syntax for this, such as 2#2, but it isn't portable." },
+        { "type": "paragraph", "text": "The RRULE version says exactly what you mean:" },
+        { "type": "paragraph", "text": "FREQ=MONTHLY;BYDAY=2TU" },
+        { "type": "heading", "text": "Patterns side by side" },
+        { "type": "table", "caption": "Common schedules in each format.", "header": ["Schedule", "Cron", "RRULE"], "rows": [["Every day at 09:00", "0 9 * * *", "FREQ=DAILY"], ["Every Monday", "0 9 * * 1", "FREQ=WEEKLY;BYDAY=MO"], ["Every other Tuesday", "Not possible in standard cron", "FREQ=WEEKLY;INTERVAL=2;BYDAY=TU"], ["The 15th of each month", "0 9 15 * *", "FREQ=MONTHLY;BYMONTHDAY=15"], ["Second Tuesday of each month", "No reliable standard form (see above)", "FREQ=MONTHLY;BYDAY=2TU"], ["Last Friday of each month", "No standard form", "FREQ=MONTHLY;BYDAY=-1FR"], ["Last day of each month", "No standard form", "FREQ=MONTHLY;BYMONTHDAY=-1"]] },
+        { "type": "paragraph", "text": "Notice that the time of day lives inside a cron expression, while an RRULE describes only which days; the start time comes from the schedule it's attached to." },
+        { "type": "heading", "text": "Edge cases worth knowing" },
+        { "type": "list", "ordered": false, "items": [
+          "**The 31st.** A rule for the 31st simply skips months that don't have one, in both cron and RRULE. For month-end, use the last day of the month instead.",
+          "**Every other week.** An interval of two weeks depends on where weeks start and which week the rule starts in. Check the first few dates.",
+          "**Ending a rule.** Both formats run forever unless you stop them. RRULE can end after a number of occurrences (COUNT) or on a date (UNTIL)."
+        ] },
+        { "type": "callout", "title": "The one habit that prevents mistakes", "text": "Never trust a rule you've only read. Look at the next five dates it produces. Almost every scheduling mistake, cron's either-or rule included, is obvious the moment you see the dates." },
+        { "type": "heading", "text": "Using these in Morpho" },
+        { "type": "paragraph", "text": "Morpho's free plan covers once, daily and weekly posts. Pro adds the calendar patterns from this article as ready-made options, plus your own cron expressions and RRULEs for anything else." },
+        { "type": "table", "caption": "Morpho's Pro schedules.", "header": ["Option", "Good for"], "rows": [["Monthly", "The same date each month. For the 31st and other late dates, check the Preview to see how shorter months are handled."], ["Same weekday each month", "“The second Tuesday”, for example."], ["Last day of month", "Month-end reminders."], ["CRON", "A cron expression for fixed minute, hour and day patterns."], ["Calendar rule (RRULE)", "Rules such as every second Tuesday: FREQ=WEEKLY;INTERVAL=2;BYDAY=TU"]] },
+        { "type": "list", "ordered": false, "items": [
+          "Write the rule, then read the **Preview**. It shows the next send times, and the Checks panel flags a rule Morpho can't read.",
+          "Weeks run Sunday to Saturday in Morpho, which matters for intervals like every 2 weeks.",
+          "Use **After a number of posts** or **On a date** to end a rule that would otherwise run forever."
+        ] },
+        { "type": "callout", "title": "Screenshot to add", "text": "Morpho's schedule panel with **Calendar rule (RRULE)** chosen, FREQ=MONTHLY;BYDAY=2TU typed in, and the **Preview** listing the next send times." },
+        { "type": "paragraph", "text": "On the free plan you'll see “That's a Pro feature” on these options." },
+        { "type": "callout", "title": "Screenshot to add", "text": "The **Same weekday each month** option set to the second Tuesday, with its Preview." },
+        { "type": "faq", "items": [
+          { "q": "Which should I use, cron or RRULE?", "a": "Use cron if you already know it and your pattern is about times of day. RRULE reads more naturally for calendar patterns such as every other Tuesday or the last Friday of the month." },
+          { "q": "Can a rule post on a date that doesn't exist?", "a": "No: a rule for the 31st skips shorter months. Use **Last day of month** for month-end posts, and check the Preview for the dates a rule produces." },
+          { "q": "Why does my cron rule run more often than I expected?", "a": "If you restricted both the day of the month and the day of the week, standard cron runs when either one matches. Use an RRULE or **Same weekday each month** instead." }
+        ] },
+        { "type": "cta", "title": "Build a rule.", "text": "", "label": "Open Morpho", "url": "https://morphoapp.midnightpoetry.studio/" }
       ]
     }
   ]

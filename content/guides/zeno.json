@@ -32,12 +32,12 @@
       "slug": "split-gst-service-charge",
       "category": "fair-splits",
       "start_here": true,
-      "title": "How to split GST and service charge fairly",
-      "standfirst": "An even split overcharges whoever ordered least. Here is the order receipts usually apply charges in, and how to share each one by what people actually ate.",
-      "meta_title": "How to split GST and service charge fairly | Zeno",
-      "meta_description": "Why an even split overcharges the light eater, the order receipts apply discounts, service charge and GST in, and a worked example.",
+      "title": "How to split discounts, service charge and GST fairly",
+      "standfirst": "An even split overcharges whoever ordered least. Here is the order receipts apply discounts, service charge and GST in, how to share each one by what people actually ate, and how Zeno handles vouchers, tips and rounding.",
+      "meta_title": "Split discounts, service charge and GST fairly | Zeno",
+      "meta_description": "Why an even split overcharges the light eater, the order receipts apply discounts, service charge and GST in, a worked example, and how to handle tips and rounding.",
       "blocks": [
-        { "type": "callout", "title": "The short version", "text": "Share every discount, service charge and GST by each person's share of the food, not by headcount. On a typical restaurant receipt, the discount comes off first, service charge is added next, and GST is charged on both." },
+        { "type": "callout", "title": "The short version", "text": "Share every discount, service charge and GST by each person's share of the food, not by headcount. On a typical restaurant receipt, the discount comes off first, service charge is added next, and GST is charged on both. In Zeno, check the **Discounts, service charge and tax** card before you assign anything." },
         { "type": "heading", "text": "Why an even split isn't fair" },
         { "type": "paragraph", "text": "Three friends share a $129.49 dinner. Split evenly, each pays about $43.16. But Ben only had chicken rice, his share of the satay and teh tarik, and half a chendol. By what he actually ordered, he owes $36.51 — so an even split quietly charges him $6.65 for food he never ate." },
         { "type": "heading", "text": "The order charges are applied" },
@@ -49,10 +49,24 @@
         { "type": "heading", "text": "When the cents don't divide" },
         { "type": "paragraph", "text": "A $28.00 platter shared three ways is $9.333… each. Round two shares down and give the leftover cent to the third person, so the total still matches the receipt to the cent." },
         { "type": "heading", "text": "Common questions" },
+        { "type": "heading", "text": "How Zeno reads the charges" },
+        { "type": "table", "caption": "The charges Zeno understands, in the order they are worked out.", "header": ["Charge", "Worked out on"], "rows": [["Discount (% or amount)", "The items, before service charge"], ["Service charge %", "The items after the discount"], ["Tax % (GST, VAT, SST or sales tax)", "The items after the discount, plus service charge"], ["Tip (% or amount)", "The items, after discounts"], ["Another charge or rounding", "Added as a fixed amount"]] },
+        { "type": "paragraph", "text": "Zeno reads these from the receipt when it can. If one is missing or wrong, fill it in on the card — the label shows the right local name for tax." },
+        { "type": "heading", "text": "Discounts on one dish" },
+        { "type": "paragraph", "text": "A discount on the card is shared across the whole bill. If a voucher only applied to one dish, take it off that dish instead: tap the pencil on the line and lower its **Line total**. Then share the dish as usual." },
+        { "type": "heading", "text": "Free items and rounding" },
+        { "type": "list", "ordered": false, "items": [
+          "A free dessert or birthday dish can stay at $0.00 — assign it to whoever had it, or leave it with the birthday person.",
+          "Cash rounding (a few cents up or down) belongs under **+ Another charge or rounding**, so the total matches what you actually paid.",
+          "A delivery or corkage fee is also an extra charge — it is shared by each person's items like the rest."
+        ] },
+        { "type": "heading", "text": "How Zeno shares the total" },
+        { "type": "paragraph", "text": "Zeno works out the final total with every charge included, then shares it by each person's items in one exact step and rounds only once, at the end. That way the shares always add up to the receipt to the cent, however many charges there are." },
         { "type": "faq", "items": [
           { "q": "Is GST charged on the service charge?", "a": "On a typical restaurant bill with GST, yes: GST is worked out on the food plus the service charge, which is why it comes last." },
-          { "q": "What if a discount only applies to one dish?", "a": "Take it off that dish first, then share the dish as usual." },
-          { "q": "Do my friends need Zeno to see the split?", "a": "No. They get a picture of who owes what and why, and settle up however your group usually does." }
+          { "q": "Do my friends need Zeno to see the split?", "a": "No. They get a picture of who owes what and why, and settle up however your group usually does." },
+          { "q": "Can I split the tip evenly but the food by item?", "a": "Not within one bill — every charge follows each person's items. If your group prefers an even tip, settle the tip separately." },
+          { "q": "The receipt total doesn't match. What now?", "a": "The **Check the receipt** screen compares the items and charges with the printed total and tells you the difference. Fix the line or charge that's off, or tap **Use** to accept the total Zeno worked out." }
         ] },
         { "type": "cta", "title": "Let the monkey do the maths.", "text": "No sign-up needed to start.", "label": "Scan a receipt", "url": "https://zenoapp.midnightpoetry.studio/scan" }
       ]
@@ -123,41 +137,6 @@
       ]
     },
     {
-      "slug": "discounts-tips-and-other-charges",
-      "category": "fair-splits",
-      "title": "Discounts, tips and other charges on the receipt",
-      "standfirst": "Vouchers, member discounts, service charge, tax, tips and rounding all change what people owe. Here is how Zeno reads each one and shares it.",
-      "meta_title": "Discounts, tips and charges on a split bill | Zeno",
-      "meta_description": "How Zeno applies discounts, service charge, tax, tips and rounding, and why each person's share follows what they ordered.",
-      "blocks": [
-        { "type": "callout", "title": "The short version", "text": "Check the **Discounts, service charge and tax** card before you assign anything. Every charge on it is shared in proportion to each person's items, so the person with the bigger order carries more of the charges and also gets more of the discount." },
-        { "type": "heading", "text": "What goes on the card" },
-        { "type": "table", "caption": "The charges Zeno understands, in the order they are worked out.", "header": ["Charge", "Worked out on"], "rows": [
-          ["Discount (% or amount)", "The items, before service charge"],
-          ["Service charge %", "The items after the discount"],
-          ["Tax % (GST, VAT, SST or sales tax)", "The items after the discount, plus service charge"],
-          ["Tip (% or amount)", "The items, after discounts"],
-          ["Another charge or rounding", "Added as a fixed amount"]
-        ] },
-        { "type": "paragraph", "text": "Zeno reads these from the receipt when it can. If one is missing or wrong, fill it in on the card — the label shows the right local name for tax." },
-        { "type": "heading", "text": "Discounts on one dish" },
-        { "type": "paragraph", "text": "A discount on the card is shared across the whole bill. If a voucher only applied to one dish, take it off that dish instead: tap the pencil on the line and lower its **Line total**. Then share the dish as usual." },
-        { "type": "heading", "text": "Free items and rounding" },
-        { "type": "list", "ordered": false, "items": [
-          "A free dessert or birthday dish can stay at $0.00 — assign it to whoever had it, or leave it with the birthday person.",
-          "Cash rounding (a few cents up or down) belongs under **+ Another charge or rounding**, so the total matches what you actually paid.",
-          "A delivery or corkage fee is also an extra charge — it is shared by each person's items like the rest."
-        ] },
-        { "type": "heading", "text": "How it is shared" },
-        { "type": "paragraph", "text": "Zeno works out the final total with every charge included, then shares it by each person's items in one exact step and rounds only once, at the end. That way the shares always add up to the receipt to the cent, however many charges there are." },
-        { "type": "faq", "items": [
-          { "q": "Can I split the tip evenly but the food by item?", "a": "Not within one bill — every charge follows each person's items. If your group prefers an even tip, settle the tip separately." },
-          { "q": "The receipt total doesn't match. What now?", "a": "The **Check the receipt** screen compares the items and charges with the printed total and tells you the difference. Fix the line or charge that's off, or tap **Use** to accept the total Zeno worked out." }
-        ] },
-        { "type": "cta", "title": "Every charge, shared fairly.", "text": "", "label": "Scan a receipt", "url": "https://zenoapp.midnightpoetry.studio/scan" }
-      ]
-    },
-    {
       "slug": "settling-up-without-awkward-messages",
       "category": "settling-up",
       "start_here": true,
@@ -191,18 +170,14 @@
     {
       "slug": "adding-people-to-a-bill",
       "category": "settling-up",
-      "title": "Adding people: names, usernames and Zeno friends",
-      "standfirst": "Type a name for anyone, or link people who use Zeno so the bill shows up for them too. Here is the difference.",
-      "meta_title": "Add people to a bill: names, usernames, friends | Zeno",
-      "meta_description": "Add people to a Zeno bill by name, by Zeno username or from your friends, or invite them by email — and what each option means.",
+      "title": "Adding people to a bill, and being added to one",
+      "standfirst": "Type a name for anyone, or link people who use Zeno so the bill shows up for them too. And when a friend adds you, here is what you see and what to tap.",
+      "meta_title": "Add people to a bill, or accept one you're on | Zeno",
+      "meta_description": "Add people by name, Zeno username, friends or email invite. When someone adds you, accept, check your share, mark yourself paid or say it isn't yours.",
       "blocks": [
-        { "type": "callout", "title": "The short version", "text": "Names are quickest and work for everyone. Add someone by **Username** or from **Friends** if they use Zeno and you want the bill to appear in their history too." },
+        { "type": "callout", "title": "The short version", "text": "Names are quickest and work for everyone. Add someone by **Username** or from **Friends** if they use Zeno and you want the bill to appear in their history too. Added by someone else? Open **History**, check **Your share** and tap **Accept**, or **Not me** if it isn't yours." },
         { "type": "heading", "text": "Three ways to add people" },
-        { "type": "table", "caption": "In the **Add people** sheet on **Who had what?**.", "header": ["Tab", "What it does", "Who sees the bill"], "rows": [
-          ["Names", "Type a name and press Enter. Add as many as you like.", "Only you — names are saved on this bill"],
-          ["Username", "Their Zeno username, like @meilin", "They get a request to accept"],
-          ["Friends", "Search people who have accepted a bill from you", "They get a request to accept"]
-        ] },
+        { "type": "table", "caption": "In the **Add people** sheet on **Who had what?**.", "header": ["Tab", "What it does", "Who sees the bill"], "rows": [["Names", "Type a name and press Enter. Add as many as you like.", "Only you — names are saved on this bill"], ["Username", "Their Zeno username, like @meilin", "They get a request to accept"], ["Friends", "Search people who have accepted a bill from you", "They get a request to accept"]] },
         { "type": "paragraph", "text": "Names you've used before appear under **Previously added**, so regulars are one tap away. Requests to linked people are sent when you tap **Done** on the share screen." },
         { "type": "heading", "text": "Inviting someone who isn't on Zeno" },
         { "type": "paragraph", "text": "On the **Friends** tab, choose **Not on Zeno yet? Invite by email**. They get an email with a link that works for 14 days; after they sign in and accept, the bill appears in their history. Zeno never tells you whether an email address already has an account." },
@@ -210,26 +185,9 @@
         { "type": "paragraph", "text": "Started with just a name? Open the saved bill, tap the person and choose **Link Zeno account**, then **Send request**." },
         { "type": "heading", "text": "Paying for the table" },
         { "type": "paragraph", "text": "Tap a person to open their sheet and choose **I paid the bill** (or **{name} paid the bill**). The payer is the one who collects; on an even split, any leftover cent goes to them." },
-        { "type": "faq", "items": [
-          { "q": "I'm using Zeno as a guest. Why can I only add names?", "a": "Usernames, friends and invites need an account so the request can be sent from you. Create a free account to use them." },
-          { "q": "Can I change someone's name or colour?", "a": "Yes — tap the person and edit **Name on the bill** or pick another colour." },
-          { "q": "How many people can be on a bill?", "a": "Up to 30." }
-        ] },
-        { "type": "cta", "title": "Add the table, then tap who had what.", "text": "", "label": "Scan a receipt", "url": "https://zenoapp.midnightpoetry.studio/scan" }
-      ]
-    },
-    {
-      "slug": "when-someone-adds-you-to-a-bill",
-      "category": "settling-up",
-      "title": "When someone adds you to a bill",
-      "standfirst": "A friend split dinner in Zeno and added you. Here is what you can see, what to tap, and how it counts in your own spending.",
-      "meta_title": "Someone added you to a Zeno bill — what now? | Zeno",
-      "meta_description": "Accept a shared bill or say it isn't yours, see exactly what you had, mark yourself paid, and leave a bill you no longer need.",
-      "blocks": [
-        { "type": "callout", "title": "The short version", "text": "Open **History**, find the card “{name} added you to a bill”, check **Your share**, then tap **Accept** — or **Not me** if it isn't yours." },
-        { "type": "heading", "text": "If you got an email" },
+        { "type": "heading", "text": "When someone adds you" },
         { "type": "paragraph", "text": "The link opens “Someone added you to a bill”. Tap **Continue with email** and sign in (or create a free account). The link works for 14 days." },
-        { "type": "heading", "text": "What you can see" },
+        { "type": "heading", "text": "What you can see on their bill" },
         { "type": "paragraph", "text": "Only that bill: its items, who had what, and the totals. You never see the other person's other bills, and they never see yours." },
         { "type": "heading", "text": "After you accept" },
         { "type": "list", "ordered": false, "items": [
@@ -241,21 +199,24 @@
         { "type": "heading", "text": "If it isn't yours" },
         { "type": "paragraph", "text": "Tap **Not me**. The owner sees “Said not me” next to your name and can fix it. Already accepted and don't want it any more? Open the bill and tap **Leave this bill**." },
         { "type": "faq", "items": [
+          { "q": "I'm using Zeno as a guest. Why can I only add names?", "a": "Usernames, friends and invites need an account so the request can be sent from you. Create a free account to use them." },
+          { "q": "Can I change someone's name or colour?", "a": "Yes — tap the person and edit **Name on the bill** or pick another colour." },
+          { "q": "How many people can be on a bill?", "a": "Up to 30." },
           { "q": "Do I have to accept to pay my share?", "a": "No. Accepting just keeps the bill in your history. You can pay your friend however you like either way." },
           { "q": "Can I change what I'm down for?", "a": "Only the bill's owner can edit it. Let them know and your share updates when they do." }
         ] },
-        { "type": "cta", "title": "Your share, and only yours.", "text": "", "label": "Open Zeno", "url": "https://zenoapp.midnightpoetry.studio/" }
+        { "type": "cta", "title": "Add the table, then tap who had what.", "text": "", "label": "Scan a receipt", "url": "https://zenoapp.midnightpoetry.studio/scan" }
       ]
     },
     {
-      "slug": "scanning-long-faded-or-crumpled-receipts",
+      "slug": "fixing-a-misread-line",
       "category": "using-zeno",
-      "title": "Scanning long, faded or crumpled receipts",
-      "standfirst": "Thermal paper fades, long bills curl and restaurant lighting is dim. A few habits get a clean read almost every time.",
-      "meta_title": "Scan long, faded or crumpled receipts | Zeno",
-      "meta_description": "Tips for getting a clean scan of long, faded or crumpled receipts, using Long bill mode, and what to do when a scan fails.",
+      "title": "Scan a receipt cleanly, then fix any misread line",
+      "standfirst": "Thermal paper fades, long bills curl and restaurant lighting is dim. A few habits get a clean read, and when Zeno isn't sure about a line, here is how to correct it and make the total match.",
+      "meta_title": "Scan receipts cleanly and fix misread lines | Zeno",
+      "meta_description": "Tips for scanning long, faded or crumpled receipts, then how to correct lines Zeno flags, add or remove items, and make the total match before you split.",
       "blocks": [
-        { "type": "callout", "title": "The short version", "text": "Flatten the receipt on a dark surface, fill the frame, avoid glare, and use **Long bill** for anything longer than your hand. If a read fails, it doesn't use up a scan." },
+        { "type": "callout", "title": "The short version", "text": "Flatten the receipt on a dark surface, fill the frame and use **Long bill** for anything longer than your hand. Then, on **Check the receipt**, fix any line flagged in amber and look for “Matches the total printed on the receipt” before you tap **Looks right · assign items**." },
         { "type": "heading", "text": "Before you tap the shutter" },
         { "type": "list", "ordered": false, "items": [
           "Smooth it flat on the table — a dark table makes the paper's edges stand out.",
@@ -269,24 +230,8 @@
         { "type": "paragraph", "text": "Tap **Photos** to pick one from your phone. Drag and pinch to fit the receipt in the frame, then tap ✓ — or **Another** to choose a different picture." },
         { "type": "heading", "text": "Faded or crumpled paper" },
         { "type": "paragraph", "text": "Faded thermal paper reads best in bright, even light. If parts are unreadable, Zeno flags the lines it wasn't sure about on the next screen so you can fix them in a few taps." },
-        { "type": "heading", "text": "If the scan fails" },
+        { "type": "heading", "text": "If a scan fails" },
         { "type": "paragraph", "text": "You'll see “Zeno couldn't read that receipt. Try a flatter, brighter photo.” Failed reads don't count towards your scans, so just try again. If the receipt is beyond saving, tap **Type it in** and enter the lines yourself." },
-        { "type": "faq", "items": [
-          { "q": "Does the photo get stored anywhere?", "a": "No. It is resized on your phone with location data removed, read, then deleted." },
-          { "q": "Can I scan from a computer?", "a": "Scanning is on your phone. Plus members can add bills by hand on the desktop dashboard." }
-        ] },
-        { "type": "cta", "title": "Snap it flat, Zeno reads the rest.", "text": "", "label": "Scan a receipt", "url": "https://zenoapp.midnightpoetry.studio/scan" }
-      ]
-    },
-    {
-      "slug": "fixing-a-misread-line",
-      "category": "using-zeno",
-      "title": "Fixing a misread line before you split",
-      "standfirst": "Zeno checks the arithmetic and flags anything it wasn't sure about. Here is how to correct a line, add a missing one and make the total match.",
-      "meta_title": "Fix a misread receipt line before splitting | Zeno",
-      "meta_description": "Correct items Zeno wasn't sure about, add or remove lines, and make the items and charges match the printed total.",
-      "blocks": [
-        { "type": "callout", "title": "The short version", "text": "On **Check the receipt**, tap any line flagged in amber, correct it with the pencil, and look for “Matches the total printed on the receipt” before you tap **Looks right · assign items**." },
         { "type": "heading", "text": "Lines Zeno wasn't sure about" },
         { "type": "paragraph", "text": "A banner such as “2 things to check” sits at the top, and the lines in question are marked in amber. Some ask a direct question — “Price unclear: 8.50 or 6.50?” — so you can answer with a glance at the paper." },
         { "type": "heading", "text": "Editing, adding and removing" },
@@ -302,7 +247,9 @@
         { "type": "paragraph", "text": "The same screen holds the merchant, date, time and a category (Dining, Groceries, Retail, Transport, Travel, Fun or Other), which keep your history tidy. If the photo was hopeless, the camera button **Retake photo** goes back to the scanner." },
         { "type": "faq", "items": [
           { "q": "Can I edit a bill after I've shared it?", "a": "Yes. Open it from **History** and tap the pencil to edit the receipt. People who accepted the bill see their share update." },
-          { "q": "Why does Zeno care if the total matches?", "a": "Because everyone's share is worked out from it. A matching total means nobody pays for a misread line." }
+          { "q": "Why does Zeno care if the total matches?", "a": "Because everyone's share is worked out from it. A matching total means nobody pays for a misread line." },
+          { "q": "Does the photo get stored anywhere?", "a": "No. It is resized on your phone with location data removed, read, then deleted." },
+          { "q": "Can I scan from a computer?", "a": "Scanning is on your phone. Plus members can add bills by hand on the desktop dashboard." }
         ] },
         { "type": "cta", "title": "Check every line. Then split.", "text": "", "label": "Scan a receipt", "url": "https://zenoapp.midnightpoetry.studio/scan" }
       ]
@@ -396,6 +343,58 @@
           { "q": "How long are bills kept?", "a": "For as long as your plan's history lasts, then they are deleted automatically. The privacy notice lists the exact periods." }
         ] },
         { "type": "cta", "title": "Read, then deleted.", "text": "Your receipt photo is never stored.", "label": "Scan a receipt", "url": "https://zenoapp.midnightpoetry.studio/scan" }
+      ]
+    },
+    {
+      "slug": "how-to-split-a-restaurant-bill-with-service-charge-and-tax",
+      "category": "fair-splits",
+      "start_here": true,
+      "status": "draft",
+      "title": "How to split a restaurant bill fairly when there's a discount, service charge and tax",
+      "standfirst": "Dividing the total by headcount is quick, and quietly unfair to whoever ordered least. Here is the order a receipt adds its charges in, the one rule that makes every share fair, a worked example, and the mistakes that throw the total off.",
+      "meta_title": "How to split a bill with service charge and tax fairly | Zeno",
+      "meta_description": "The order receipts apply discounts, service charge and GST, the one rule for sharing them fairly, a worked example to the cent, and three common mistakes.",
+      "blocks": [
+        { "type": "callout", "title": "The short version", "text": "Work out what each person ordered, then scale everyone by the same factor the receipt used. On a typical restaurant bill the discount comes off first, service charge is added on what's left, and GST is charged on both. Because every charge is a percentage of the food, each person's share of the charges is simply their share of the food." },
+        { "type": "heading", "text": "Why an even split isn't fair" },
+        { "type": "paragraph", "text": "Three friends share a $129.49 dinner. Split evenly, each pays $43.16. But Ben had chicken rice, a third of the satay and teh tarik, and half a chendol. By what he actually ordered, he owes $36.51. The even split charges him $6.65 for food he never ate, and the person who ordered the grilled fish pays less than their share." },
+        { "type": "paragraph", "text": "An even split is fine when everyone shared every dish, or ordered the same set menu, or the group genuinely doesn't mind a few dollars either way. When orders differ, splitting by item is the only way the numbers come out fair, and it is less work than it sounds." },
+        { "type": "heading", "text": "The order a receipt adds its charges in" },
+        { "type": "paragraph", "text": "Most restaurant receipts follow the same sequence. Each charge is worked out on the running total above it, which is why the order matters." },
+        { "type": "table", "caption": "How a typical receipt adds up.", "header": ["Line", "Worked out on", "Amount"], "rows": [["Subtotal", "The food and drinks", "120.00"], ["Member discount 10%", "The subtotal", "-12.00"], ["Service charge 10%", "108.00 (after the discount)", "10.80"], ["GST 9%", "118.80 (food plus service charge)", "10.69"], ["Total", "", "129.49"]] },
+        { "type": "paragraph", "text": "Look at the arithmetic another way: every dollar of food became $0.90 after the discount, $0.99 after service charge and about $1.0791 after GST. That single factor, 0.9 × 1.1 × 1.09, is the key. Multiply each person's food by it and you get exactly what they owe." },
+        { "type": "heading", "text": "A worked example, to the cent" },
+        { "type": "paragraph", "text": "Shared dishes are split between the people who had them: the satay and teh tarik three ways, the chendol between Alicia and Ben. Add up each person's food first, then multiply by 1.0791." },
+        { "type": "table", "caption": "Each person's food, then the same factor for everyone.", "header": ["Person", "What they had", "Food", "× 1.0791", "Pays"], "rows": [["Alicia", "Laksa, grilled fish, ⅓ satay, ⅓ teh tarik, ½ chendol", "51.83", "55.930", "55.93"], ["Ben", "Chicken rice, ⅓ satay, ⅓ teh tarik, ½ chendol", "33.83", "36.506", "36.51"], ["Chen", "Nasi lemak, kopi C, ⅓ satay, ⅓ teh tarik", "34.33", "37.045", "37.05"], ["Total", "", "≈ 120.00", "", "129.49"]] },
+        { "type": "paragraph", "text": "The three amounts add back up to the $129.49 on the receipt. When rounding leaves a cent over or short, give it to one person, usually whoever paid the bill, so the shares still match the receipt exactly." },
+        { "type": "callout", "title": "Screenshot to add", "text": "Zeno's **Who had what?** screen for this bill: three people, the shared satay assigned to all three, and the per-person totals at the bottom. Crop out any real names or card details." },
+        { "type": "heading", "text": "Three mistakes that throw the total off" },
+        { "type": "paragraph", "text": "If your sums don't match the receipt, one of these is usually why. Each one uses the same $120 of food." },
+        { "type": "table", "caption": "Same food, three wrong orders of operations.", "header": ["Mistake", "What it gives", "Off by"], "rows": [["Discount taken off at the very end, after service charge and GST", "131.88", "+2.39"], ["GST charged on the food only, not on the service charge", "128.52", "-0.97"], ["Service charge and GST split evenly, food split by item", "Correct total, wrong shares", "Light eaters pay more"]] },
+        { "type": "list", "ordered": false, "items": [
+          "Take the discount off first, unless the receipt clearly shows otherwise. A voucher for one dish comes off that dish, before it's shared.",
+          "Check whether tax is charged on the service charge. On a typical bill with GST it is, which is why GST is the last line.",
+          "Share every charge in proportion to food, never by headcount. That is what makes the person with the bigger order carry more of the charges and get more of the discount."
+        ] },
+        { "type": "heading", "text": "Tips, free items and rounding" },
+        { "type": "list", "ordered": false, "items": [
+          "A tip is usually a percentage of the food after discounts. Share it the same way as service charge.",
+          "A free dessert or birthday dish stays at $0.00. Assign it to whoever had it.",
+          "Cash rounding, delivery or corkage fees are fixed amounts. Add them as an extra charge and share them by food like the rest.",
+          "If a dish doesn't divide neatly, $28.00 three ways for example, round two shares down and give the leftover cent to the third person."
+        ] },
+        { "type": "heading", "text": "How Zeno does this for you" },
+        { "type": "paragraph", "text": "Zeno reads the receipt, then puts every charge it found on the **Discounts, service charge and tax** card, in the order above. Check the card before you assign anything: if a charge is missing or wrong, fill it in. The tax label shows the right local name, whether that's GST, VAT, SST or sales tax." },
+        { "type": "table", "caption": "The charges Zeno understands, in the order they're worked out.", "header": ["Charge", "Worked out on"], "rows": [["Discount (% or amount)", "The items, before service charge"], ["Service charge %", "The items after the discount"], ["Tax % (GST, VAT, SST or sales tax)", "The items after the discount, plus service charge"], ["Tip (% or amount)", "The items, after discounts"], ["Another charge or rounding", "Added as a fixed amount"]] },
+        { "type": "paragraph", "text": "For a voucher that only covered one dish, tap the pencil on that line and lower its **Line total** instead of using the card. Then tap who had what. Zeno works out the final total with every charge included, shares it by each person's items in one exact step and rounds only once, at the end, so the shares always add up to the receipt to the cent." },
+        { "type": "callout", "title": "Screenshot to add", "text": "The **Discounts, service charge and tax** card filled in for the example: 10% discount, 10% service charge, 9% tax." },
+        { "type": "faq", "items": [
+          { "q": "Is GST charged on the service charge?", "a": "On a typical restaurant bill with GST, yes: GST is worked out on the food plus the service charge, which is why it comes last." },
+          { "q": "Can I split the tip evenly but the food by item?", "a": "Not within one Zeno bill: every charge follows each person's items. If your group prefers an even tip, settle the tip separately." },
+          { "q": "The receipt total doesn't match. What now?", "a": "The **Check the receipt** screen compares the items and charges with the printed total and shows the difference. Fix the line or charge that's off, or tap **Use** to accept the total Zeno worked out." },
+          { "q": "Do my friends need Zeno to see the split?", "a": "No. They get a picture of who owes what and why, and settle up however your group usually does." }
+        ] },
+        { "type": "cta", "title": "Let the monkey do the maths.", "text": "No sign-up needed to start.", "label": "Scan a receipt", "url": "https://zenoapp.midnightpoetry.studio/scan" }
       ]
     }
   ]
