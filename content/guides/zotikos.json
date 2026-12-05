@@ -58,6 +58,14 @@
     {
       "name": "Plans and account",
       "slug": "plans-and-account"
+    },
+    {
+      "name": "Daily spending",
+      "slug": "daily-spending"
+    },
+    {
+      "name": "Shared funds",
+      "slug": "shared-funds"
     }
   ],
   "guides": [
@@ -2937,6 +2945,1025 @@
           "text": "",
           "label": "See Pro",
           "url": "https://zotikosapp.midnightpoetry.studio/upgrade"
+        }
+      ]
+    },
+    {
+      "slug": "track-everyday-spending-with-daily",
+      "category": "daily-spending",
+      "start_here": true,
+      "title": "Track everyday spending with Daily",
+      "standfirst": "Daily is your own month-by-month budget for spending outside trips. Set a monthly budget, add what you spend and watch Left today.",
+      "meta_title": "Track everyday spending with Daily | Zotikos",
+      "meta_description": "Use Zotikos Daily for spending outside trips: set a monthly budget, start your month on payday, add expenses, read Left today and open earlier months.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Open the **Daily** tab, tap **Daily settings** to set a **Monthly budget**, then tap **Add expense** whenever you spend. Daily is only yours: nobody else sees it, and it never counts as a trip."
+        },
+        {
+          "type": "heading",
+          "text": "What Daily is for"
+        },
+        {
+          "type": "paragraph",
+          "text": "Trips have their own ledgers. Daily covers the rest of life: lunches, groceries, transport, bills. It runs month after month with one budget, so you can see at a glance how much you can still spend today."
+        },
+        {
+          "type": "heading",
+          "text": "Set it up"
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "Open **Daily settings**.",
+            "Under **Monthly budget**, enter an amount. Leave it empty to just track what you spend.",
+            "Under **Month starts**, choose the 1st, or your payday (any day from the 2nd to the 28th, on plans that offer it). With payday on the 25th, November runs 25 Oct to 24 Nov and is named after the month it ends in.",
+            "Every month gets the full budget, including the month you set Daily up."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Add an expense"
+        },
+        {
+          "type": "paragraph",
+          "text": "Tap **Add expense**, describe it and enter the amount. Pick a category (Food, Groceries, Transport, Bills, Shopping, Activities, Health or Other) and how you paid (card, cash or other). A time is optional, and nothing is invented if you leave it out. Other currencies work too; if there's no saved rate for one yet, choose **My rate** and type it."
+        },
+        {
+          "type": "paragraph",
+          "text": "Daily works offline. An expense saved without signal shows **Saved on this device · waiting to sync** and goes up when you're back online."
+        },
+        {
+          "type": "heading",
+          "text": "Read the Daily screen"
+        },
+        {
+          "type": "table",
+          "caption": "",
+          "header": [
+            "You see",
+            "What it means"
+          ],
+          "rows": [
+            [
+              "Today's budget",
+              "What you can spend today and stay on plan."
+            ],
+            [
+              "Left today",
+              "Your budget for the month, less what you've already spent and any repeats still due, shared over the days left, less what you've spent today."
+            ],
+            [
+              "Under budget / Over budget",
+              "Where today stands against that allowance."
+            ],
+            [
+              "A day, on average",
+              "Your spending so far this month, per day."
+            ],
+            [
+              "At this pace",
+              "Where the month is heading, if you keep spending like this."
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Under **Daily settings** you can also switch on **Set repeats aside**, so Left today leaves room for repeats still due this month; see [Daily repeats, limits and reminders](/guides/zotikos/daily-repeats-limits-and-reminders)."
+        },
+        {
+          "type": "heading",
+          "text": "Earlier months"
+        },
+        {
+          "type": "paragraph",
+          "text": "Use **See earlier months** or the month switcher. How many months you can open and add to depends on your plan; older months lock but are kept, and they're included in the CSV export."
+        },
+        {
+          "type": "heading",
+          "text": "Plans"
+        },
+        {
+          "type": "table",
+          "caption": "Limits when this guide was written; they can change. The Upgrade screen and Account show your plan's current numbers.",
+          "header": [
+            "Feature",
+            "Guest",
+            "Free",
+            "Pro"
+          ],
+          "rows": [
+            [
+              "Daily tab",
+              "No",
+              "Yes",
+              "Yes"
+            ],
+            [
+              "Months you can open and add to",
+              "1",
+              "3",
+              "Unlimited"
+            ],
+            [
+              "Expenses a month",
+              "100",
+              "500",
+              "3,000"
+            ],
+            [
+              "Month starts on payday",
+              "No",
+              "Yes",
+              "Yes"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Turn it off, or delete it"
+        },
+        {
+          "type": "paragraph",
+          "text": "**Account › Show Daily** hides the tab on every device and pauses repeats. Nothing is deleted. To remove everything, use **Delete all Daily data** in **Account › Daily**; it can't be undone."
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Does Daily show up on my trips?",
+              "a": "No. Daily never counts as a trip, and trip travellers never see it."
+            },
+            {
+              "q": "Why is Left today higher some days?",
+              "a": "Days you spend less than allowed push the rest of the month's allowance up, and days over it bring it down."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Start your month.",
+          "text": "",
+          "label": "Open Zotikos",
+          "url": "https://zotikosapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "daily-repeats-limits-and-reminders",
+      "category": "daily-spending",
+      "title": "Daily repeats, limits and reminders",
+      "standfirst": "Add rent and subscriptions once as repeats, carry leftovers forward, set limits per category and choose which Daily messages you get.",
+      "meta_title": "Daily repeats, limits and reminders | Zotikos",
+      "meta_description": "Set up Daily repeats for rent and subscriptions, carry leftovers into next month, add category limits and choose Daily notifications in the app or Telegram.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Add bills that come around every week, month or year as **repeats** so they land in Daily on their date. Switch on **Set repeats aside** so Left today leaves room for them."
+        },
+        {
+          "type": "heading",
+          "text": "Repeats"
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "In Daily, open your repeats and choose to add one.",
+            "Say **What is it?**, and enter the amount and the **First payment** date.",
+            "Choose how often: every week (the same weekday), every month (the same day, or the last day in shorter months), or every year (the same date).",
+            "Tap **Save repeat**. Zotikos adds each payment on its date. Under **Add the past ones too?** choose yes to fill in earlier payments."
+          ]
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "**Edit repeat** changes future payments. **Stop repeat** adds no more, and the ones already added stay in their months.",
+            "On a payment's expense, **Keep this date and time for the next one** makes the next one follow it.",
+            "How many repeats you can have depends on your plan: none for guests, 3 on Free and unlimited on Pro when written."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Set repeats aside, and carry leftovers"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "**Set repeats aside**: Left today leaves room for repeats still due this month.",
+            "**Carry leftovers into next month**: only what's left over carries, never a shortfall. If your plan doesn't include it, the switch is marked **Not part of your plan**."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Category limits (Pro)"
+        },
+        {
+          "type": "paragraph",
+          "text": "Give a category a monthly limit, such as Food. Pro lets you set up to 8. If the notification is on, you're told at 80% and at 100% of a limit."
+        },
+        {
+          "type": "heading",
+          "text": "Notifications"
+        },
+        {
+          "type": "paragraph",
+          "text": "Open **Daily settings › Notifications**. Daily's messages are off until you turn them on, and only you get them."
+        },
+        {
+          "type": "table",
+          "caption": "",
+          "header": [
+            "Message",
+            "When"
+          ],
+          "rows": [
+            [
+              "Repeats",
+              "The day before one is added (9 am), and when it's added"
+            ],
+            [
+              "Your daily budget",
+              "When Left today runs low or goes over, once a day at most"
+            ],
+            [
+              "Category limits",
+              "At 80% and 100% of a limit"
+            ],
+            [
+              "Daily reminder",
+              "At the time you choose, only if nothing's been added by then"
+            ],
+            [
+              "Month summary",
+              "When a new month starts: how the last one went against your budget"
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "**Send Daily notifications to** offers nothing, the app, Telegram, or both. Telegram is part of Pro, and you connect it first in Account. The app option needs this device to be set up; other devices are in **Account › Notifications**."
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Why didn't my repeat appear?",
+              "a": "Check that it hasn't been stopped, that Show Daily is on in Account, and that you're within your plan's repeat limit."
+            },
+            {
+              "q": "Can I export my Daily months?",
+              "a": "Yes: **Export every month** gives a CSV with locked months included, on plans that offer it."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Set up a repeat.",
+          "text": "",
+          "label": "Open Zotikos",
+          "url": "https://zotikosapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "pool-money-with-shared-funds",
+      "category": "shared-funds",
+      "title": "Pool money with shared funds",
+      "standfirst": "When a group pools cash into one pot, Zotikos keeps the record: who put in what, what's spent each day and what each person gets back. It never holds the money.",
+      "meta_title": "Pool money with shared funds | Zotikos",
+      "meta_description": "Set up Zotikos shared funds for a group trip: choose how it's spent, pick the keeper, say how much each person puts in, and handle one fund per country.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Trip owners open **Trip settings › Money & budgets › Shared funds › Start shared funds**, choose the currency and how it's spent, pick a **keeper** to hold the cash and set how much each person puts in."
+        },
+        {
+          "type": "paragraph",
+          "text": "The money stays with the keeper. Zotikos never moves or holds money; it keeps the record."
+        },
+        {
+          "type": "heading",
+          "text": "Set it up (owners and co-owners)"
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "In the trip, open **Trip settings** and choose **Shared funds**.",
+            "Choose the fund's currency, the cash you'll spend from it.",
+            "Choose **How it's spent**: the same amount each day, **Varies by day** (the days add up to the total), or **For the whole trip**, one pot with no set daily amount that shows about how much a day is left.",
+            "Choose **How much each puts in**: **Same for everyone** (the total is split equally among who's in) or **Set for each person**.",
+            "Choose **Who keeps the money?** Any traveller can keep it, including guests and trip pass holders.",
+            "Tap **Start shared funds**."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Give the trip its dates to spend by the day. Once money is in, the currency stays as it is."
+        },
+        {
+          "type": "heading",
+          "text": "One pot, or one per country"
+        },
+        {
+          "type": "paragraph",
+          "text": "You can run one fund for the whole trip, or one per country on the route, each in its own money. How many you can have depends on your plan: 6 on Guest and Free, 20 on Pro, when written."
+        },
+        {
+          "type": "heading",
+          "text": "Who sees what"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "Everyone on the trip can see who put in what.",
+            "Owners set up and change shared funds, and the keeper sees them.",
+            "While a fund is open, its money is still the travellers' own, so **settle-up leaves records that touch an open fund out** until it closes. See [Put in, spend and close shared funds](/guides/zotikos/put-in-spend-and-close-shared-funds)."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Allowance each day"
+        },
+        {
+          "type": "paragraph",
+          "text": "With a daily allowance, whatever a day doesn't use carries into the next. The fund's screen shows **Today's allowance**, what's in hand and an **Allowance and spending each day** chart."
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Who can start shared funds?",
+              "a": "Trip owners and co-owners can set them up. Everyone on the trip can put in and spend, depending on the trip's plan limits."
+            },
+            {
+              "q": "Is the keeper a bank?",
+              "a": "No. The keeper is a traveller who holds the cash. Zotikos only records what's put in, spent and given back."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Pool the group's money.",
+          "text": "",
+          "label": "Open Zotikos",
+          "url": "https://zotikosapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "put-in-spend-and-close-shared-funds",
+      "category": "shared-funds",
+      "title": "Put in, spend and close shared funds",
+      "standfirst": "Each person puts in and the keeper confirms; bills are paid from the fund; if it runs low you top up; at the end everyone gets back what they put in less their share.",
+      "meta_title": "Put in, spend and close shared funds | Zotikos",
+      "meta_description": "Put money into Zotikos shared funds, have the keeper confirm, pay a bill from the fund, handle local currency, top up when low and close it so settle-up counts it.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "**Put in** with **Add to shared funds**, the keeper confirms, pick the shared fund as who paid when you add an expense, and close the fund at the end of the trip. Settle-up counts it once it's closed."
+        },
+        {
+          "type": "heading",
+          "text": "Put money in"
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "Open the fund and tap **Add to shared funds**.",
+            "Say how it reached the keeper: in cash in the fund's currency, or home money you changed. For changed money, add what it cost you from the money changer's slip so it's counted at the rate you really got.",
+            "Send it. The keeper sees it as waiting."
+          ]
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "**The keeper confirms each put-in** (**Has it reached you?**). Each confirm shows who and when, and can be undone for 24 hours.",
+            "The keeper or an owner can also record money someone handed over in person.",
+            "A check only appears when an amount looks like a mistake, such as more than someone has left to put in.",
+            "Each person can have a few put-ins waiting at once (3 when written)."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Pay a bill from the fund"
+        },
+        {
+          "type": "paragraph",
+          "text": "When you add an expense, choose the shared fund as who paid. It's an ordinary expense, so the ledger and splits work as usual, and it counts against the fund's day allowance. A bill in local currency is counted at the rate the group got; the keeper and owners can **Add the rate we got**, or enter what was handed over and what came back."
+        },
+        {
+          "type": "heading",
+          "text": "Changing a share"
+        },
+        {
+          "type": "paragraph",
+          "text": "If someone changes their share of an expense the fund paid (**Not in this**, or **My part was…**), the keeper can choose **I approve first** or let changes apply **Straight away**. Changes waiting appear under **Part changes to approve**; the keeper's own changes always apply at once."
+        },
+        {
+          "type": "heading",
+          "text": "When it runs low"
+        },
+        {
+          "type": "paragraph",
+          "text": "**Shared funds running low** appears with **Top up or spend less**. The keeper or an owner can **Ask everyone to top up** and set how much to ask each person for."
+        },
+        {
+          "type": "heading",
+          "text": "Hand over to a new keeper"
+        },
+        {
+          "type": "paragraph",
+          "text": "Only the keeper hands shared funds over. The new keeper counts the cash first: you'll see **What's in hand now** and **Cash you hand over**. If a keeper loses access (a trip pass ends, or they leave the trip), the trip's owner keeps the record."
+        },
+        {
+          "type": "heading",
+          "text": "Close it"
+        },
+        {
+          "type": "paragraph",
+          "text": "The keeper or owners choose **Close shared funds**, then how to give back what's **Left in shared funds**:"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "**Hand out the cash**: people who owe the pot pay in, the rest get theirs back.",
+            "**The keeper keeps it**: one payment from the fund to the keeper, and Settle up does the rest.",
+            "**Move it into the next country's fund**, changing the cash at the rate you got."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Every close leaves the fund at exactly zero, and closed funds take no more put-ins. Changed your mind? **Reopen shared funds** takes back what closing recorded, and settle-up leaves them out again until they close."
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Why isn't the fund in settle-up yet?",
+              "a": "Open funds are left out until they close, because the money in them is still everyone's own."
+            },
+            {
+              "q": "Does Zotikos move money?",
+              "a": "Never. Everything here is a record of what people did."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Put in your share.",
+          "text": "",
+          "label": "Open Zotikos",
+          "url": "https://zotikosapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "cover-someone-elses-share",
+      "category": "splitting-and-settling-up",
+      "title": "Cover someone else's share",
+      "standfirst": "When one traveller pays for others, add a cover. Their shares move onto whoever covers them in settle-up, and no expense changes.",
+      "meta_title": "Cover someone else's share | Zotikos",
+      "meta_description": "Add a cover in Zotikos when someone pays for others on a trip: choose who pays, who's covered and how it changes settle-up, then edit or remove it.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Open the **Covered** list from settle-up, add a cover, choose **Who pays?** and **Who's covered?**, and save. Their shares of every expense then settle through the payer."
+        },
+        {
+          "type": "heading",
+          "text": "When to use it"
+        },
+        {
+          "type": "paragraph",
+          "text": "Parents paying for children, a partner paying for both, or a friend treating the group. You don't touch any expense: a cover changes only who settles with whom."
+        },
+        {
+          "type": "heading",
+          "text": "Add one"
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "Trip owners and co-owners open the trip's **Covered** list.",
+            "Tap to add, then fill in **New cover**.",
+            "Under **Who pays?**, tick who is paying. Under **Who's covered?**, tick whose shares they take on. Use the search box on bigger trips.",
+            "Tap **Add cover**."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Their shares of every expense are paid by whoever covers them. If several people pay, the shares are split equally between them. Covered travellers show as **Covered here**, and payers as **Covers others** or **Paying here**."
+        },
+        {
+          "type": "heading",
+          "text": "Edit or remove"
+        },
+        {
+          "type": "paragraph",
+          "text": "Open a cover to change it. **Remove cover** puts shares back with each person in settle-up. Expenses don't change."
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Who can add a cover?",
+              "a": "Owners and co-owners. Everyone else can read the list."
+            },
+            {
+              "q": "Can someone settle separately?",
+              "a": "Yes: people not covered by anyone show as **Settles separately**."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Open settle-up.",
+          "text": "",
+          "label": "Open Zotikos",
+          "url": "https://zotikosapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "share-pro-on-a-trip-with-passes-and-an-extra-trip",
+      "category": "plans-and-account",
+      "title": "Share Pro on a trip: passes and the Extra trip",
+      "standfirst": "A Pro owner can share Pro with everyone on one trip. Or buy an Extra trip once, and give the whole group its features without a subscription.",
+      "meta_title": "Share Pro on a trip: passes and Extra trip | Zotikos",
+      "meta_description": "Share Zotikos Pro on a trip, give friends a trip pass without an account, and unlock one trip once with an Extra trip. What it includes and what it doesn't.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "In **Trip settings › This trip's plan**, an owner with Pro can switch on Pro for everyone on the trip. No Pro? An **Extra trip** unlocks one trip for a one-off payment, with no subscription."
+        },
+        {
+          "type": "paragraph",
+          "text": "Whether sharing and the Extra trip are available, and what they include, is set by Zotikos and can change. Your Trip settings show what applies to you."
+        },
+        {
+          "type": "heading",
+          "text": "Pro on this trip"
+        },
+        {
+          "type": "paragraph",
+          "text": "When the owner has Pro and sharing is on, **This trip's plan** shows what everyone gets. It's **For everyone** on that trip, and travellers see who shares it."
+        },
+        {
+          "type": "table",
+          "caption": "",
+          "header": [
+            "Trip feature",
+            "What everyone gets"
+          ],
+          "rows": [
+            [
+              "Splits",
+              "Percentage and By item splits, with no try limit"
+            ],
+            [
+              "Insights",
+              "Trends, exchange-rate gain or loss, card versus cash"
+            ],
+            [
+              "PDF trip report",
+              "Totals, ledger and settle-up"
+            ],
+            [
+              "CSV exports",
+              "Of this trip"
+            ],
+            [
+              "No ads",
+              "Sponsored cards hidden in the trip"
+            ],
+            [
+              "Receipt reads",
+              "Counted on this trip's allowance"
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Account settings, such as Daily, are never shared. Receipt reads can come from each person's own allowance first and then the owner's, all from the owner, or from a pool, depending on how it's set up."
+        },
+        {
+          "type": "heading",
+          "text": "Extra trip"
+        },
+        {
+          "type": "paragraph",
+          "text": "An Extra trip is a one-time purchase for a single trip. It adds a set of receipt reads and the features listed on the offer, and may be shared with everyone on the trip. Where it's offered, you'll find it on the Upgrade screen. Payment is handled by Stripe, and Zotikos never sees your card. The offer says how long you have to ask for a refund and whether it applies to new, existing or archived trips. When it works you'll see **Your trip is unlocked**."
+        },
+        {
+          "type": "heading",
+          "text": "Trip passes"
+        },
+        {
+          "type": "paragraph",
+          "text": "Friends can join without an account by choosing **Continue without an account** from an invite link. They get a **trip pass**: just that trip, on that device. See [Join a trip with a pass code](/guides/zotikos/join-a-trip-with-a-pass-code). The trip's owner decides what a pass can do: add expenses, read, pay, and see insights or CSV."
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "What if the Pro owner cancels?",
+              "a": "Features that come from the owner's Pro end with it. An Extra trip stays with its trip."
+            },
+            {
+              "q": "Does sharing cost the owner more?",
+              "a": "There's no separate charge for sharing. The owner's plan covers everyone on that trip."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "See your trip's plan.",
+          "text": "",
+          "label": "Open Zotikos",
+          "url": "https://zotikosapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "join-a-trip-with-a-pass-code",
+      "category": "plans-and-account",
+      "title": "Join a trip with a pass code",
+      "standfirst": "Open the invite link and continue without an account. Zotikos gives you a pass and an 8-character code: save it, and you can always come back to the trip.",
+      "meta_title": "Join a trip with a pass code | Zotikos",
+      "meta_description": "Join a Zotikos trip with no account: get a trip pass, save your 8-character code, return on another device, forget a device and turn your pass into an account later.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Open the invite link, choose **Continue without an account**, then save your **pass code** (8 letters and numbers, like K7Q2-M9XD). You'll need it on any other phone or computer."
+        },
+        {
+          "type": "heading",
+          "text": "Join"
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "Open the link the trip's owner sent.",
+            "On **How do you want to join?**, pick **Continue without an account**. Already use Zotikos? Choose **I already use Zotikos** and sign in to bring the trip in.",
+            "When **Trip pass ready** appears, save the pass code. Codes avoid 0, O, 1, I and L so they're easy to read out.",
+            "Tap to copy it. If copying fails, select it and copy it yourself."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "What a pass is"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "Just this trip, on this device. You can add expenses and see the trip as far as the owner allows.",
+            "**This device remembers you** until 90 days without use. Opening the trip renews it. Untick that on a shared or borrowed computer.",
+            "On another device, enter your pass code.",
+            "A pass can't start your own trips. Notifications and Daily need an account."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Lost your code?"
+        },
+        {
+          "type": "paragraph",
+          "text": "If you chose not to remember the code and have lost it, ask the trip's owner for a new link. After too many wrong codes a pass locks; the owner can help."
+        },
+        {
+          "type": "heading",
+          "text": "Forget this device, or make an account"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "**Forget this device** removes the pass from it. You'll need your pass code to come back.",
+            "**Make an account** turns your pass into a full account. It takes a minute (an email and a code), and your place, expenses and settle-ups stay exactly where they are."
+          ]
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Why does it say the link doesn't work?",
+              "a": "The link may be used up or turned off. Ask the owner for a new one."
+            },
+            {
+              "q": "Is a pass safe?",
+              "a": "The code is yours alone. Don't share it."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Open your trip.",
+          "text": "",
+          "label": "Open Zotikos",
+          "url": "https://zotikosapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "change-how-zotikos-looks-with-the-looks-shop",
+      "category": "plans-and-account",
+      "title": "Change how Zotikos looks with the Looks shop",
+      "standfirst": "Twenty themed looks restyle your trips, from Night Train to Terrazzo. Try one on, buy it once and use it on every device.",
+      "meta_title": "Change how Zotikos looks with Looks | Zotikos",
+      "meta_description": "Browse the Zotikos Looks shop: try a look on for free, buy one or the bundle once with no subscription, restore purchases and pick the look you use.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Open **Account › Look & theme**, browse the shop, tap a look and choose **Try it on**. Happy? **Buy** it, then **Use** it. It's a one-time payment and works on every device you sign in to."
+        },
+        {
+          "type": "heading",
+          "text": "What a look changes"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "**The trip screen by day and after dark**: the paper, cards and accents in the look's own colours.",
+            "**Scenery, repainted** in the look's style.",
+            "**Trip names and section titles** in the look's lettering. Amounts stay in the money font.",
+            "**The tab bar and the Add button.**"
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Looks come in collections: Journeys (Night Train, Jet Age, Ocean Liner, Road Trip), Places (Riviera, Woodblock, Medina, Havana), Seasons (Alpine, Hanami, Monsoon, Harvest), Print & craft (Riso, Expedition, Cyanotype, Letterpress, Paper Cut) and Playful (Sketchbook, Terrazzo, Mid-century). Which are on sale can change."
+        },
+        {
+          "type": "heading",
+          "text": "Try it on"
+        },
+        {
+          "type": "paragraph",
+          "text": "Tap a look, check the preview on two miniature phones, then **Try it on**. You can try any look before you buy. A bar at the bottom shows what you're trying; **Stop** goes back to Looks, and **View look** returns to its page."
+        },
+        {
+          "type": "heading",
+          "text": "Buy and use"
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "Tap **Buy**. The price is on the look. A bundle of the remaining looks may cost less than buying each.",
+            "Pay through secure checkout. **Confirming your payment** usually takes a few seconds. If checkout wasn't finished, nothing was charged.",
+            "Tap **Use** to switch to it. The one you're using shows **In use**."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "It's paid once, with no subscription. Looks you own are marked **Yours**. Changed phones? Tap **Restore purchases**."
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Do looks change my data?",
+              "a": "No. Looks only change colours, lettering and scenery."
+            },
+            {
+              "q": "Can I go back?",
+              "a": "Yes. Choose another look, or the standard one, any time."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Try a look.",
+          "text": "",
+          "label": "Open Zotikos",
+          "url": "https://zotikosapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "find-your-way-around-settings-and-the-ledger",
+      "category": "plans-and-account",
+      "title": "Find your way around Account, Trip settings and the ledger",
+      "standfirst": "Account and Trip settings are each a short index with a page per setting. In the ledger, search and one Filter button find any expense.",
+      "meta_title": "Find your way around Account and Trip settings | Zotikos",
+      "meta_description": "Where things are in Zotikos: the Account index, the Trip settings index, and how to search and filter the ledger.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "**Account** and **Trip settings** open as a short list. Tap a row to open its page; the back arrow returns to the list. In the ledger, use **Search expenses** and the **Filter** button."
+        },
+        {
+          "type": "heading",
+          "text": "Account"
+        },
+        {
+          "type": "table",
+          "caption": "",
+          "header": [
+            "Row",
+            "What's there"
+          ],
+          "rows": [
+            [
+              "Your plan",
+              "Free, Pro or Lifetime, and what's included"
+            ],
+            [
+              "Invite friends",
+              "Your code and your rewards; see [Invite friends with your code](/guides/zotikos/invite-friends-with-your-code)"
+            ],
+            [
+              "Daily",
+              "Show or hide Daily, and delete its data"
+            ],
+            [
+              "Look & theme",
+              "Looks; see [the Looks shop](/guides/zotikos/change-how-zotikos-looks-with-the-looks-shop)"
+            ],
+            [
+              "Notifications",
+              "App and Telegram messages"
+            ],
+            [
+              "Security & privacy",
+              "Sign-in & security (including a 2nd step) and Privacy & data"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Trip settings"
+        },
+        {
+          "type": "table",
+          "caption": "",
+          "header": [
+            "Row",
+            "What's there"
+          ],
+          "rows": [
+            [
+              "Name, dates and where you're going",
+              "The trip's basics"
+            ],
+            [
+              "This trip's plan",
+              "What the trip gets and who shares it"
+            ],
+            [
+              "Money & budgets",
+              "Budgets and Shared funds"
+            ],
+            [
+              "People & permissions",
+              "Travellers, invites and co-owners"
+            ],
+            [
+              "Country scenery",
+              "Scenery for everyone on the trip, once it has a country"
+            ],
+            [
+              "Just for you",
+              "Your daily budget, notifications and exports"
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Owners set most trip settings; others see them read-only. The Trip report (PDF) and Every expense (CSV) are under Export. Archive, restore and delete are here too: archiving frees an active-trip slot and makes the trip read-only."
+        },
+        {
+          "type": "heading",
+          "text": "Search and filter the ledger"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "**Search expenses** finds an expense by what you type.",
+            "The **Filter** button holds the rest, such as category. **Filters on** shows when any are set.",
+            "**Needs a look** lists the expenses that Checks flagged."
+          ]
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Where did Invite friends go?",
+              "a": "It's a row in Account, like every other Account page."
+            },
+            {
+              "q": "The back arrow goes somewhere unexpected.",
+              "a": "Back returns to where you came from, such as Trip settings after People or Upgrade."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Open settings.",
+          "text": "",
+          "label": "Open Zotikos",
+          "url": "https://zotikosapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "invite-friends-with-your-code",
+      "category": "plans-and-account",
+      "title": "Invite friends with your code",
+      "standfirst": "Every account has a code of its own. When a friend joins with it, you can both be rewarded, depending on the current programme.",
+      "meta_title": "Invite friends with your code | Zotikos",
+      "meta_description": "Share your Zotikos code, see who joined, claim a friend's code and understand the rewards and when invites are paused.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Open **Account › Invite friends** and share your link or code. Your code is 8 letters and numbers, like K7Q2-M9XD. When a friend signs up with it, it counts."
+        },
+        {
+          "type": "heading",
+          "text": "Share it"
+        },
+        {
+          "type": "paragraph",
+          "text": "Share your link or copy the code. The message invites a friend to track trip spending with you on Zotikos. A friend signs up with it, or types the code under Invite friends if they already have an account."
+        },
+        {
+          "type": "heading",
+          "text": "What you see"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "**Joined with your code**: how many friends signed up.",
+            "**Counted, all time**: those that count towards rewards.",
+            "**Pro added this year**: what you've earned.",
+            "**You're First Class** once you've reached the top level."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "The programme's rewards, such as free Pro months for you and an offer for your friend, are set by Zotikos and can change. The friend's offer is for a first time on Pro and runs for some days after they join, so it closes once they get Pro. The invite itself stays on the account."
+        },
+        {
+          "type": "heading",
+          "text": "Using a friend's code"
+        },
+        {
+          "type": "paragraph",
+          "text": "Type the code in Invite friends. If it doesn't look right you'll be told that codes are 8 letters and numbers. An invite stays on your account and can't be changed."
+        },
+        {
+          "type": "heading",
+          "text": "When invites are paused"
+        },
+        {
+          "type": "paragraph",
+          "text": "You may see that invites aren't open yet, or are paused. Friends who already joined with your code still count."
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Where is my code?",
+              "a": "In Account › Invite friends."
+            },
+            {
+              "q": "Does my friend need Pro?",
+              "a": "No. They just sign up with your code."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Share your code.",
+          "text": "",
+          "label": "Open Zotikos",
+          "url": "https://zotikosapp.midnightpoetry.studio/"
         }
       ]
     },

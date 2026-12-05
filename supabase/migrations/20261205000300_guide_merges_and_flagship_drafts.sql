@@ -213,7 +213,7 @@ on conflict (slug) do update set name = excluded.name, kind = excluded.kind, hea
 
 insert into public.categories (product_id, name, slug, sort_order)
 select p.id, c.name, c.slug, c.ord from public.products p
-cross join (values ($c$Getting started$c$, $c$getting-started$c$, 1), ($c$Trips and budgets$c$, $c$trips-and-budgets$c$, 2), ($c$Expenses and receipts$c$, $c$expenses-and-receipts$c$, 3), ($c$Splitting and settling up$c$, $c$splitting-and-settling-up$c$, 4), ($c$Insights and checks$c$, $c$insights-and-checks$c$, 5), ($c$Map and places$c$, $c$map-and-places$c$, 6), ($c$Plans and account$c$, $c$plans-and-account$c$, 7)) as c(name, slug, ord)
+cross join (values ($c$Getting started$c$, $c$getting-started$c$, 1), ($c$Trips and budgets$c$, $c$trips-and-budgets$c$, 2), ($c$Expenses and receipts$c$, $c$expenses-and-receipts$c$, 3), ($c$Splitting and settling up$c$, $c$splitting-and-settling-up$c$, 4), ($c$Insights and checks$c$, $c$insights-and-checks$c$, 5), ($c$Map and places$c$, $c$map-and-places$c$, 6), ($c$Plans and account$c$, $c$plans-and-account$c$, 7), ($c$Daily spending$c$, $c$daily-spending$c$, 8), ($c$Shared funds$c$, $c$shared-funds$c$, 9)) as c(name, slug, ord)
 where p.slug = $c$zotikos$c$
 on conflict (product_id, slug) do update set name = excluded.name, sort_order = excluded.sort_order;
 

@@ -85,7 +85,7 @@ describe("database security", () => {
     const guides = (await db.query<{ slug: string }>(`select slug from public.guides`)).rows.map((r) => r.slug);
     expect(guides).toContain("split-gst-service-charge");
     expect(guides).not.toContain("draft-one");
-    expect(guides.length).toBe(81); // 92 shipped studio guides, less the 11 merged into others on 28 Nov 2026 (the 7 flagship drafts aren't public)
+    expect(guides.length).toBe(91); // 102 shipped studio guides, less the 11 merged into others (the 7 flagship drafts aren't public)
   });
 
   it("shows scheduled guides only once they are due", async () => {

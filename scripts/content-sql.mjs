@@ -18,11 +18,12 @@ export const CONTENT_MIGRATIONS = {
   "supabase/migrations/20261028000100_zotikos_content.sql": { title: "Zotikos", files: ["frozen/zotikos-2026-10-28.json"] },
   "supabase/migrations/20261102000100_zotikos_guides_update.sql": { title: "Zotikos (updated guides)", files: ["frozen/zotikos-2026-11-02.json"], mode: "update" },
   "supabase/migrations/20261102000200_zotikos_insights_guides.sql": { title: "Zotikos (Insights, checks, picture and Pro guides)", files: ["frozen/zotikos-2026-11-02-insights.json"], mode: "update" },
-  "supabase/migrations/20261102000300_zotikos_after_app_fixes.sql": { title: "Zotikos (guides after the app fixes: Undo, location messages, map off)", files: ["frozen/zotikos-2026-11-16.json"], mode: "update" },
+  "supabase/migrations/20261102000300_zotikos_after_app_fixes.sql": { title: "Zotikos (guides after the app fixes: Undo, location messages, map off)", files: ["frozen/zotikos-2026-11-02-fixes.json"], mode: "update" },
   "supabase/migrations/20261115000100_niko_content.sql": { title: "Niko", files: ["niko.json"] },
   "supabase/migrations/20261115000200_zorion_content.sql": { title: "Zorion", files: ["frozen/zorion-2026-11-16.json"] },
   "supabase/migrations/20261116000100_morpho_content.sql": { title: "Morpho", files: ["frozen/morpho-2026-11-16.json"] },
-  "supabase/migrations/20261128000200_guide_merges_and_flagship_drafts.sql": {
+  "supabase/migrations/20261205000100_zotikos_daily_funds_looks.sql": { title: "Zotikos (Daily, shared funds, covers, trip sharing, Looks and invites)", files: ["frozen/zotikos-2026-12-05.json"], mode: "update" },
+  "supabase/migrations/20261205000300_guide_merges_and_flagship_drafts.sql": {
     title: "merged guides, fixed links and seven flagship drafts",
     files: ["zeno.json", "zyra.json", "zora.json", "zorion.json", "morpho.json", "zotikos.json"],
     mode: "update",
