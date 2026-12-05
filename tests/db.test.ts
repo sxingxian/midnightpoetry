@@ -85,7 +85,7 @@ describe("database security", () => {
     const guides = (await db.query<{ slug: string }>(`select slug from public.guides`)).rows.map((r) => r.slug);
     expect(guides).toContain("split-gst-service-charge");
     expect(guides).not.toContain("draft-one");
-    expect(guides.length).toBe(92); // the shipped studio guides: 12 each for Zyra, Zeno and Zora, 26 for Zotikos, 12 for Niko, 6 for Zorion, 12 for Morpho
+    expect(guides.length).toBe(102); // the shipped studio guides: 12 each for Zyra, Zeno and Zora, 36 for Zotikos, 12 for Niko, 6 for Zorion, 12 for Morpho
   });
 
   it("shows scheduled guides only once they are due", async () => {
