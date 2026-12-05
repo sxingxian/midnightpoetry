@@ -8,13 +8,13 @@ import { normaliseGuide, normaliseProduct, type Ad, type AdSettings, type Catego
 const PRODUCT_COLUMNS =
   "id, slug, name, kind, headline, headline_em, headline_style, description, highlights, cta_label, cta_url, site_url, accent_dark, accent_light, button_dark, button_light, status, sort_order, created_at, updated_at";
 const GUIDE_COLUMNS =
-  "id, product_id, category_id, slug, title, standfirst, blocks, start_here, meta_title, meta_description, author_name, status, publish_at, published_at, ads_enabled, ad_spots, version, created_at, updated_at";
+  "id, product_id, category_id, slug, title, standfirst, blocks, start_here, meta_title, meta_description, author_name, status, publish_at, published_at, ads_enabled, ad_spots, search_visible, version, created_at, updated_at";
 /** Server log line for a failed public query (shows in Cloudflare → Workers → Logs). Never sent to the browser. */
 function logFailure(what: string, error: { code?: string; message?: string } | null) {
   console.error(`[content] ${what} failed`, { code: error?.code ?? "unknown", message: error?.message ?? "" });
 }
 
-const GUIDE_LIST_COLUMNS = "id, product_id, category_id, slug, title, standfirst, start_here, status, publish_at, published_at, updated_at";
+const GUIDE_LIST_COLUMNS = "id, product_id, category_id, slug, title, standfirst, start_here, search_visible, status, publish_at, published_at, updated_at";
 
 export const getLiveProducts = cache(async (): Promise<Product[]> => {
   const { data, error } = await createPublicClient().from("products").select(PRODUCT_COLUMNS).eq("status", "live").order("sort_order");
@@ -34,7 +34,7 @@ export const getCategories = cache(async (): Promise<Category[]> => {
   return (data ?? []) as Category[];
 });
 
-export type GuideListItem = Pick<Guide, "id" | "product_id" | "category_id" | "slug" | "title" | "standfirst" | "start_here" | "published_at" | "updated_at">;
+export type GuideListItem = Pick<Guide, "id" | "product_id" | "category_id" | "slug" | "title" | "standfirst" | "start_here" | "search_visible" | "published_at" | "updated_at">;
 
 export const getPublishedGuides = cache(async (): Promise<GuideListItem[]> => {
   // RLS already limits anon to published / due guides.
@@ -53,6 +53,28 @@ export const getGuide = cache(async (productSlug: string, slug: string): Promise
   const { data: guide } = await db.from("guides").select(GUIDE_COLUMNS).eq("product_id", product.id).eq("slug", slug).maybeSingle();
   if (!guide) return null;
   return { guide: normaliseGuide(guide), product: normaliseProduct(product) };
+});
+
+/**
+ * Where an archived guide's address now points (merged or rewritten guides), following
+ * up to 3 hops so a chain becomes one redirect. Null unless the chain ends at a live guide
+ * (a redirect to a draft, say a rewrite that isn't published yet, would only land on a 404).
+ */
+export const getGuideRedirect = cache(async (productSlug: string, slug: string): Promise<string | null> => {
+  const db = createPublicClient();
+  const { data: product } = await db.from("products").select("id").eq("slug", productSlug).eq("status", "live").maybeSingle();
+  if (!product) return null;
+  let from = slug;
+  const seen = new Set([slug]);
+  for (let hop = 0; hop < 3; hop++) {
+    const { data } = await db.from("guide_redirects").select("to_slug").eq("product_id", product.id).eq("from_slug", from).maybeSingle();
+    const next: string | undefined = data?.to_slug;
+    if (!next || seen.has(next)) break;
+    if (await getGuide(productSlug, next)) return next;
+    from = next;
+    seen.add(next);
+  }
+  return null;
 });
 
 export const getAdSettings = cache(async (): Promise<AdSettings | null> => {

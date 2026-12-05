@@ -591,6 +591,57 @@
           "url": "https://zorionapp.midnightpoetry.studio/"
         }
       ]
+    },
+    {
+      "slug": "how-to-pick-a-fair-meeting-point-for-a-group",
+      "category": "planning",
+      "start_here": false,
+      "status": "draft",
+      "title": "How to pick a fair meeting point for a group",
+      "standfirst": "“Let's meet in the middle” sounds simple until someone works out the middle. There are three common ways to do it, and they give very different answers. Here is how each one works and which is fairest.",
+      "meta_title": "How to pick a fair meeting point for a group | Zorion",
+      "meta_description": "Average, median or smallest circle: three ways to find the middle of a group, a worked example showing who travels furthest, and how Zorion picks a fair spot.",
+      "blocks": [
+        { "type": "callout", "title": "The short version", "text": "The average of everyone's location gets dragged towards a cluster of friends and leaves the outlier with a long trip. The fairest middle for most meetups is the one that makes the longest trip as short as it can be: the centre of the smallest circle that covers everyone's start." },
+        { "type": "heading", "text": "Three ways to find the middle" },
+        { "type": "table", "caption": "Each method answers a different question.", "header": ["Method", "What it does", "Good at", "Weak at"], "rows": [["Average (centroid)", "Averages everyone's position", "Quick to work out", "Pulled towards clusters; the outlier travels furthest"], ["Median point", "Makes the total travel for the group as small as possible", "Least travel overall", "Can leave one person with a very long trip"], ["Smallest circle", "Makes the longest single trip as short as possible", "Nobody travels much further than anyone else", "The group travels a bit more in total"]] },
+        { "type": "heading", "text": "A worked example" },
+        { "type": "paragraph", "text": "Picture four friends along one train line. Three live close together, at 0, 1 and 2 km from the end of the line. The fourth lives out at 12 km. Here is where each method puts the meetup, and how far everyone travels." },
+        { "type": "table", "caption": "Trips in km for each choice of meeting point.", "header": ["Meeting point", "Friend at 0", "At 1", "At 2", "At 12", "Longest trip"], "rows": [["Average: 3.75 km", "3.75", "2.75", "1.75", "8.25", "8.25"], ["Median: 1.5 km", "1.5", "0.5", "0.5", "10.5", "10.5"], ["Smallest circle: 6 km", "6", "5", "4", "6", "6"]] },
+        { "type": "paragraph", "text": "The median point gives the group the least travel in total, 13 km, but asks one person to do 10.5 of it. The average splits the difference and still leaves the outlier travelling more than twice as far as anyone else. The smallest circle puts the meetup halfway between the two people furthest apart, so the longest trip is 6 km and nobody is left out." },
+        { "type": "callout", "title": "Why the outlier matters", "text": "The person with the longest trip is the one most likely to cancel. A meeting point that's fair to them is the one most likely to get everyone there." },
+        { "type": "heading", "text": "Distance isn't the whole story" },
+        { "type": "list", "ordered": false, "items": [
+          "**Travel time beats distance.** Five kilometres across a river with one bridge can take longer than ten on a straight train line. Check trip times, not just the map.",
+          "**How people travel.** A spot that's central by car may be awkward by train. Agree how everyone is getting there first.",
+          "**Somewhere to go.** The exact middle is often a car park or a quiet street. Look for places near the middle, then pick the one that keeps trips fair.",
+          "**Opening hours.** A fair spot that's closed isn't fair to anyone. Check before you lock it in."
+        ] },
+        { "type": "heading", "text": "How Zorion does it" },
+        { "type": "paragraph", "text": "Zorion uses the smallest-circle method: it works out the smallest circle that covers everyone's start, and uses its centre as the fair middle. The person furthest away gets the shortest trip they possibly can. Then it finds places around that middle for the food the crew voted for." },
+        { "type": "list", "ordered": true, "items": [
+          "**Everyone's starts** are collected. Hosts add their own too.",
+          "**The food is decided** by vote. If two options tie, you break the tie.",
+          "**Places are found** around the middle for the winning food: 5 to 8 shown.",
+          "**The host shortlists** up to half the places shown. One place means no vote.",
+          "**The crew votes** on the shortlist, and the host locks in the winner. The screen reads **It's on**."
+        ] },
+        { "type": "callout", "title": "Screenshot to add", "text": "Zorion's crew map with three or four starts and the fair middle marked. Use made-up starts in a public area, not anyone's real home." },
+        { "type": "paragraph", "text": "Places and trip times come from map services, and the screen tells you which: for example Google Maps, OpenStreetMap, or an estimate from distance when routing isn't available. Details can differ from the live world, so check opening hours before you go. Pro hosts can choose cycling or transit as well as walking when they set up a meetup." },
+        { "type": "callout", "title": "Screenshot to add", "text": "The shortlist vote screen with a few places around the middle." },
+        { "type": "heading", "text": "If nothing turns up" },
+        { "type": "list", "ordered": false, "items": [
+          "**No places nearby**: Zorion found too little around the middle. Pick another food option.",
+          "Zorion falls back to a short list (Pizza, Bar, Ramen and Tacos) if a search times out or finds too little.",
+          "A start the map can't place, or one outside Zorion's supported area, is refused when you search for it."
+        ] },
+        { "type": "faq", "items": [
+          { "q": "Why didn't it pick the spot nearest to me?", "a": "The middle is fair to the whole crew, so it favours the person with the longest trip." },
+          { "q": "Isn't the average good enough?", "a": "For a group that's spread out evenly, the average and the smallest circle land close together. They differ most when a few people live close together and one doesn't, which is exactly when fairness matters." },
+          { "q": "Can I change the way trips are measured?", "a": "Pro hosts can choose cycling or transit as well as walking when they set up a meetup." }
+        ] },
+        { "type": "cta", "title": "Find your middle.", "text": "", "label": "Open Zorion", "url": "https://zorionapp.midnightpoetry.studio/" }
+      ]
     }
   ]
 }

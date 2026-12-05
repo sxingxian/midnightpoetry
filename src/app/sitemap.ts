@@ -15,7 +15,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     const bySlug = new Map(products.map((p) => [p.id, p.slug]));
     for (const g of guides) {
       const p = bySlug.get(g.product_id);
-      if (p) entries.push({ url: `${base}/guides/${p}/${g.slug}`, lastModified: g.updated_at, changeFrequency: "monthly", priority: 0.7 });
+      if (p && g.search_visible) entries.push({ url: `${base}/guides/${p}/${g.slug}`, lastModified: g.updated_at, changeFrequency: "monthly", priority: 0.7 });
     }
   } catch {
     /* database unreachable: static entries only */

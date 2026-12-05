@@ -53,6 +53,7 @@ export function GuideEditor({ guide, products, categories, canEdit, siteUrl, sup
   const [metaTitle, setMetaTitle] = useState(guide?.meta_title ?? "");
   const [metaDesc, setMetaDesc] = useState(guide?.meta_description ?? "");
   const [adsEnabled, setAdsEnabled] = useState(guide?.ads_enabled ?? true);
+  const [searchVisible, setSearchVisible] = useState(guide?.search_visible ?? true);
   const [spots, setSpots] = useState<string[]>(guide?.ad_spots ?? ["inline", "side"]);
   const [publishAt, setPublishAt] = useState(toLocalInput(guide?.publish_at));
 
@@ -260,6 +261,15 @@ export function GuideEditor({ guide, products, categories, canEdit, siteUrl, sup
 
           <section className="a-panel" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             <h2 style={{ margin: 0, fontSize: 13 }}>Search and sharing</h2>
+            <label className="a-check">
+              <input type="checkbox" name="search_visible" checked={searchVisible} onChange={(e) => setSearchVisible(e.target.checked)} />
+              Show in search engines
+            </label>
+            {searchVisible ? null : (
+              <p role="status" className="a-notice">
+                Hidden from search. Google won’t list this guide, it’s left out of the sitemap, and ads are off. Visitors can still open it from the guides page and from links.
+              </p>
+            )}
             <div className="a-field">
               <span className="a-row" style={{ justifyContent: "space-between" }}>
                 <label htmlFor="meta_title" className="a-label">
@@ -282,7 +292,7 @@ export function GuideEditor({ guide, products, categories, canEdit, siteUrl, sup
               </span>
               <textarea id="meta_description" name="meta_description" className="a-textarea" value={metaDesc} onChange={(e) => setMetaDesc(e.target.value)} maxLength={170} rows={3} />
             </div>
-            <div style={{ padding: 12, borderRadius: 8, background: "#F4F2EC", color: "#1F1F1F", fontFamily: "Arial, sans-serif" }}>
+            <div style={{ padding: 12, borderRadius: 8, background: "#F4F2EC", color: "#1F1F1F", fontFamily: "Arial, sans-serif", opacity: searchVisible ? 1 : 0.4 }}>
               <p style={{ margin: 0, fontSize: 12, color: "#4D5156" }}>
                 {siteUrl.replace(/^https?:\/\//, "")} › guides › {product?.slug}
               </p>
@@ -298,11 +308,20 @@ export function GuideEditor({ guide, products, categories, canEdit, siteUrl, sup
                 Ad settings
               </Link>
             </div>
-            <label className="a-check">
-              <input type="checkbox" name="ads_enabled" checked={adsEnabled} onChange={(e) => setAdsEnabled(e.target.checked)} />
+            <label className="a-check" style={searchVisible ? undefined : { color: "var(--a-faint)", cursor: "not-allowed" }}>
+              <input type="checkbox" name="ads_enabled" checked={adsEnabled && searchVisible} disabled={!searchVisible} onChange={(e) => setAdsEnabled(e.target.checked)} />
               Show ads on this guide
             </label>
-            {adsEnabled ? (
+            {searchVisible ? null : (
+              <>
+                {/* A disabled box isn't sent: keep the saved choice for when the guide is shown in search again. */}
+                {adsEnabled ? <input type="hidden" name="ads_enabled" value="on" /> : null}
+                <span className="a-help" style={{ color: "var(--a-warn)" }}>
+                  Off while this guide is hidden from search. Show it in search to turn ads back on.
+                </span>
+              </>
+            )}
+            {adsEnabled && searchVisible ? (
               <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
                 <legend className="a-label" style={{ marginBottom: 4 }}>
                   Where (from the site&apos;s allowed spots)

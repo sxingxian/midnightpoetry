@@ -8,19 +8,27 @@
 //   - Updating a product's guides later gets a new migration with mode "update": it adds missing guides
 //     and replaces the ones that nobody has edited in the admin (updated_by is null), so an editor's
 //     changes are never overwritten, and every replaced version is kept in the guide's revision history.
+//   - "only" ({ productSlug: [guide slugs] }) limits an update to those guides, so untouched ones don't get a new version.
+//   - A guide with "status": "draft" in the JSON is added as a draft (an update never changes a status).
 import { readFileSync, writeFileSync } from "node:fs";
 
 export const CONTENT_MIGRATIONS = {
-  "supabase/migrations/20261024000300_studio_content.sql": { title: "Zyra and Zeno", files: ["zeno.json", "zyra.json"] },
-  "supabase/migrations/20261025000100_zora_content.sql": { title: "Zora", files: ["zora.json"] },
+  "supabase/migrations/20261024000300_studio_content.sql": { title: "Zyra and Zeno", files: ["frozen/zeno-2026-11-16.json", "frozen/zyra-2026-11-16.json"] },
+  "supabase/migrations/20261025000100_zora_content.sql": { title: "Zora", files: ["frozen/zora-2026-11-16.json"] },
   "supabase/migrations/20261028000100_zotikos_content.sql": { title: "Zotikos", files: ["frozen/zotikos-2026-10-28.json"] },
   "supabase/migrations/20261102000100_zotikos_guides_update.sql": { title: "Zotikos (updated guides)", files: ["frozen/zotikos-2026-11-02.json"], mode: "update" },
   "supabase/migrations/20261102000200_zotikos_insights_guides.sql": { title: "Zotikos (Insights, checks, picture and Pro guides)", files: ["frozen/zotikos-2026-11-02-insights.json"], mode: "update" },
   "supabase/migrations/20261102000300_zotikos_after_app_fixes.sql": { title: "Zotikos (guides after the app fixes: Undo, location messages, map off)", files: ["frozen/zotikos-2026-11-02-fixes.json"], mode: "update" },
   "supabase/migrations/20261115000100_niko_content.sql": { title: "Niko", files: ["niko.json"] },
-  "supabase/migrations/20261115000200_zorion_content.sql": { title: "Zorion", files: ["zorion.json"] },
-  "supabase/migrations/20261116000100_morpho_content.sql": { title: "Morpho", files: ["morpho.json"] },
-  "supabase/migrations/20261205000100_zotikos_daily_funds_looks.sql": { title: "Zotikos (Daily, shared funds, covers, trip sharing, Looks and invites)", files: ["zotikos.json"], mode: "update" },
+  "supabase/migrations/20261115000200_zorion_content.sql": { title: "Zorion", files: ["frozen/zorion-2026-11-16.json"] },
+  "supabase/migrations/20261116000100_morpho_content.sql": { title: "Morpho", files: ["frozen/morpho-2026-11-16.json"] },
+  "supabase/migrations/20261205000100_zotikos_daily_funds_looks.sql": { title: "Zotikos (Daily, shared funds, covers, trip sharing, Looks and invites)", files: ["frozen/zotikos-2026-12-05.json"], mode: "update" },
+  "supabase/migrations/20261205000300_guide_merges_and_flagship_drafts.sql": {
+    title: "merged guides, fixed links and seven flagship drafts",
+    files: ["zeno.json", "zyra.json", "zora.json", "zorion.json", "morpho.json", "zotikos.json"],
+    mode: "update",
+    only: {"zeno": ["split-gst-service-charge", "adding-people-to-a-bill", "fixing-a-misread-line", "how-to-split-a-restaurant-bill-with-service-charge-and-tax"], "zyra": ["getting-started-with-zyra", "how-to-build-a-fair-volunteer-roster"], "zora": ["setting-up-zora-on-your-car-screen", "made-to-be-glanced-at", "realistic-3d-illustrated-2d-or-aurora", "reading-the-weather-pane", "going-ad-free", "what-chance-of-rain-feels-like-and-uv-index-mean"], "zorion": ["how-to-pick-a-fair-meeting-point-for-a-group"], "morpho": ["connect-telegram", "when-a-post-fails-or-a-channel-disconnects", "cron-vs-rrule-for-monthly-and-nth-weekday-schedules"], "zotikos": ["use-the-map-tab", "add-where-an-expense-was", "search-for-a-place-or-drop-a-pin", "how-to-settle-group-trip-debts-in-the-fewest-transfers", "how-exchange-rates-work-for-travel-expenses"]},
+  },
 };
 const q = (s) => {
   const v = String(s);
@@ -28,7 +36,7 @@ const q = (s) => {
   return `$c$${v}$c$`;
 };
 
-for (const [OUT, { title, files, mode }] of Object.entries(CONTENT_MIGRATIONS)) {
+for (const [OUT, { title, files, mode, only }] of Object.entries(CONTENT_MIGRATIONS)) {
   const update = mode === "update";
   let sql = update
     ? `-- Updated guides for the studio site: ${title}.
@@ -69,10 +77,10 @@ cross join (values ${d.categories.map((c, i) => `(${q(c.name)}, ${q(c.slug)}, ${
 where p.slug = ${q(p.slug)}
 on conflict (product_id, slug) do ${update ? "update set name = excluded.name, sort_order = excluded.sort_order" : "nothing"};
 `;
-    for (const g of d.guides) {
+    for (const g of only ? d.guides.filter((x) => (only[p.slug] ?? []).includes(x.slug)) : d.guides) {
       sql += `
 insert into public.guides (product_id, category_id, slug, title, standfirst, blocks, start_here, meta_title, meta_description, author_name, status)
-select p.id, c.id, ${q(g.slug)}, ${q(g.title)}, ${q(g.standfirst)}, ${q(JSON.stringify(g.blocks))}::jsonb, ${g.start_here ? "true" : "false"}, ${q(g.meta_title)}, ${q(g.meta_description)}, 'Midnight Poetry Studio', 'published'
+select p.id, c.id, ${q(g.slug)}, ${q(g.title)}, ${q(g.standfirst)}, ${q(JSON.stringify(g.blocks))}::jsonb, ${g.start_here ? "true" : "false"}, ${q(g.meta_title)}, ${q(g.meta_description)}, 'Midnight Poetry Studio', ${g.status === "draft" ? "'draft'" : "'published'"}
 from public.products p join public.categories c on c.product_id = p.id and c.slug = ${q(g.category)}
 where p.slug = ${q(p.slug)}
 on conflict (product_id, slug) do ${

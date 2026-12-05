@@ -1,0 +1,1298 @@
+{
+  "product": {
+    "slug": "morpho",
+    "name": "Morpho",
+    "kind": "Scheduled polls and posts",
+    "headline": "Write it once.",
+    "headline_em": "Morpho sends it everywhere.",
+    "headline_style": "sans",
+    "description": "Schedule polls, quizzes and image posts once. Morpho reshapes them for Telegram, Discord and Slack, sends them on cue and merges every vote into one tally.",
+    "highlights": [
+      {
+        "label": "Channels",
+        "value": "Telegram, Discord, Slack"
+      },
+      {
+        "label": "Schedule",
+        "value": "Once or repeating"
+      },
+      {
+        "label": "Results",
+        "value": "One merged tally"
+      }
+    ],
+    "cta_label": "Open Morpho",
+    "cta_url": "https://morphoapp.midnightpoetry.studio/",
+    "site_url": "https://morpho.midnightpoetry.studio/",
+    "accent_dark": "#A5B4FC",
+    "accent_light": "#3F3FA8",
+    "button_dark": "#E9D5FF",
+    "button_light": "#4C1D95",
+    "sort_order": 7
+  },
+  "categories": [
+    {
+      "name": "Getting started",
+      "slug": "getting-started"
+    },
+    {
+      "name": "Channels",
+      "slug": "channels"
+    },
+    {
+      "name": "Writing and scheduling",
+      "slug": "writing-and-scheduling"
+    },
+    {
+      "name": "Results and account",
+      "slug": "results-and-account"
+    }
+  ],
+  "guides": [
+    {
+      "slug": "get-started-with-morpho",
+      "category": "getting-started",
+      "start_here": true,
+      "title": "Get started with Morpho: account, first channel, first poll",
+      "standfirst": "Create a free account, confirm your email, connect a channel and schedule your first poll. Free forever, no card needed.",
+      "meta_title": "Get started with Morpho | Morpho",
+      "meta_description": "Create a Morpho account, confirm your email, connect Telegram, Discord or Slack and schedule your first poll. Includes sign-in and password reset help.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Create an account, tap **Connect your first channel**, then **Schedule a poll**. Write the question, pick a time and save. Morpho posts it and collects the votes for you."
+        },
+        {
+          "type": "heading",
+          "text": "Create your account"
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "Open Morpho and tap **Create a free account**. It's free forever and needs no card.",
+            "Enter your details and a password of at least 10 characters.",
+            "Open the email titled to confirm your address and follow the link. If it's missing, tap **Send the link again** on the **Check your inbox** screen.",
+            "Sign in. Until you confirm, Home shows a reminder: confirm your email so you can reset your password if you ever need to."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Your first poll in three steps"
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "**Connect a channel.** On Home tap **Connect Telegram**, or open Channels for Discord, Slack or a custom webhook. See [Connect Telegram](/guides/morpho/connect-telegram).",
+            "**Schedule a poll.** Tap **Schedule a poll**, choose what you're sending and write it. See [Write a poll, quiz or image post](/guides/morpho/write-a-poll-quiz-or-image-post).",
+            "**Pick when.** Send once, or repeat. See [Schedule once, daily, weekly or by hand](/guides/morpho/schedule-once-daily-weekly-or-by-hand)."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Home then shows **Active schedules** and **Votes this week**, and each finished post gets its own results page."
+        },
+        {
+          "type": "heading",
+          "text": "Forgot your password?"
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "On the sign-in page choose the reset option and tap **Send reset link**.",
+            "Open the email, **Choose a new password** (at least 10 characters) and save. You're signed in, and your other devices are signed out.",
+            "Link expired or not working? **Ask for a new link**."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Safety"
+        },
+        {
+          "type": "paragraph",
+          "text": "Passwords are stored as hashes. Sessions are kept in secure cookies and can be ended on every device but this one from Settings. See [Plans, API keys and your account](/guides/morpho/plans-api-keys-and-your-account)."
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Do I need a bot first?",
+              "a": "Yes, to post to Telegram, Discord or Slack you connect a bot you create on that service. Morpho walks you through it on each channel's connect screen."
+            },
+            {
+              "q": "Is anything paid?",
+              "a": "The Free plan covers polls, quizzes and image posts that go once, daily or weekly. Pro and Team add more channels and schedules; see [Plans, API keys and your account](/guides/morpho/plans-api-keys-and-your-account)."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Create your account.",
+          "text": "",
+          "label": "Open Morpho",
+          "url": "https://morphoapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "connect-telegram",
+      "category": "channels",
+      "title": "Connect Telegram",
+      "standfirst": "Create a bot with BotFather, make it an admin of your channel or group, then paste its token and the channel name into Morpho.",
+      "meta_title": "Connect Telegram | Morpho",
+      "meta_description": "Connect a Telegram channel or group to Morpho: create a bot with BotFather, add it as an admin who can post, then paste the token and channel. Fix common errors.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Message **@BotFather**, send /newbot and copy the token. Add the bot to your channel or group as an admin who can post. Then in Morpho open **Channels → Telegram** and paste the token and the channel's @username."
+        },
+        {
+          "type": "heading",
+          "text": "Step by step"
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "In Telegram, message **@BotFather** and send /newbot. Copy the token it gives you.",
+            "Add the bot to your channel or group as an admin who can post messages.",
+            "In Morpho open **Channels**, choose **Telegram**, and paste the token and the channel's @username (or numeric id).",
+            "Give it a name in Morpho if you like (optional), then connect."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "The token is encrypted as soon as it arrives and is never shown again. Morpho uses it only to send your posts and close your polls."
+        },
+        {
+          "type": "heading",
+          "text": "What Morpho sends to Telegram"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "**Polls and quizzes** as native Telegram polls: options, anonymous or public votes, several answers, and quiz mode with a correct answer.",
+            "**Image posts** as a picture with a caption. A **photo poll** sends the picture, then the poll as a reply.",
+            "**Silent** posts (no sound), and **Stop forwarding and saving**, which is available on Telegram only."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Captions go out as plain text, so special characters in your text can't break formatting."
+        },
+        {
+          "type": "heading",
+          "text": "Closing polls"
+        },
+        {
+          "type": "paragraph",
+          "text": "Morpho closes a poll itself at the time you chose and keeps the final count, so long-running polls work even though Telegram's own timer is short."
+        },
+        {
+          "type": "heading",
+          "text": "If it won't connect"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "Check that the bot is an admin who can post messages in that channel or group.",
+            "Check the @username (or numeric id) and that you pasted the whole token.",
+            "If your plan's channel limit is reached, Morpho says so: disconnect one first or upgrade; see [Plans, API keys and your account](/guides/morpho/plans-api-keys-and-your-account).",
+            "Posts stopped working later? The bot may have been removed or its token reset. See [When a post fails](/guides/morpho/when-a-post-fails-or-a-channel-disconnects)."
+          ]
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Can I use one bot for several channels?",
+              "a": "Each channel is connected separately. You can reuse the same bot in each."
+            },
+            {
+              "q": "Can voters see who voted?",
+              "a": "That's the **Anonymous votes** switch on your poll. Turn it off for public votes."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Connect Telegram.",
+          "text": "",
+          "label": "Open Morpho",
+          "url": "https://morphoapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "connect-discord-and-slack",
+      "category": "channels",
+      "title": "Connect Discord and Slack",
+      "standfirst": "Discord gets native polls from a bot you create; Slack gets button polls that Morpho counts itself, which needs one extra step in your Slack app.",
+      "meta_title": "Connect Discord and Slack | Morpho",
+      "meta_description": "Connect Discord with a bot token and channel ID, or Slack with a bot token, signing secret and interactivity address, and know how votes are counted on each.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "**Discord**: create a bot, invite it with the right permissions and paste its token and channel ID. **Slack**: create an app, install it, invite it to the channel and finish the **Interactivity** step so votes reach Morpho."
+        },
+        {
+          "type": "heading",
+          "text": "Discord"
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "At **discord.com/developers**, create an application → **Bot** → **Reset Token**, and copy it.",
+            "Under **OAuth2 → URL Generator**, choose the scope “bot” and the permissions View Channel, Send Messages, Send Polls and Embed Links. Open the link and add the bot to your server.",
+            "Turn on **Developer Mode** in Discord, then right-click the channel → **Copy Channel ID**.",
+            "In Morpho open **Channels → Discord** and paste the token and channel ID."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Morpho posts a native Discord poll in a text or announcement channel and ends it at the time you chose, up to Discord's maximum length. Discord counts the votes."
+        },
+        {
+          "type": "heading",
+          "text": "Slack"
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "At **api.slack.com/apps**, create an app. Under **OAuth & Permissions** add the bot scopes chat:write and channels:read, then install it.",
+            "Copy the **Bot User OAuth Token** (it starts with xoxb-) and, from **Basic Information**, the **Signing Secret**.",
+            "In Slack, /invite the app to the channel, then copy the channel id from the channel's details.",
+            "In Morpho open **Channels → Slack** and paste the token, the signing secret and the channel id."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "After connecting you'll see **One last step in Slack**: so votes reach Morpho, open your Slack app → **Interactivity & Shortcuts**, switch it on and paste the address Morpho shows."
+        },
+        {
+          "type": "heading",
+          "text": "How Slack votes work"
+        },
+        {
+          "type": "paragraph",
+          "text": "Slack has no poll feature, so Morpho posts **button polls** and counts the votes itself. When the poll closes, Morpho updates the message with the final result."
+        },
+        {
+          "type": "table",
+          "caption": "",
+          "header": [
+            "Feature",
+            "Discord",
+            "Slack"
+          ],
+          "rows": [
+            [
+              "Poll style",
+              "Native poll",
+              "Buttons; Morpho counts the votes"
+            ],
+            [
+              "Quiz mode",
+              "No: a poll, answer revealed when it closes",
+              "No: a poll, answer revealed when it closes"
+            ],
+            [
+              "Silent posts",
+              "Yes",
+              "No: follows each member's settings"
+            ],
+            [
+              "Stop forwarding",
+              "Can't be blocked",
+              "Can't be blocked"
+            ]
+          ]
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Why don't Slack votes show up?",
+              "a": "The Interactivity step is the usual cause. Check that it's on and the address matches the one Morpho showed you."
+            },
+            {
+              "q": "Which Slack channels work?",
+              "a": "The app must be invited to the channel. Morpho posts with a bot token, not as you."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Connect a channel.",
+          "text": "",
+          "label": "Open Morpho",
+          "url": "https://morphoapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "connect-a-custom-webhook",
+      "category": "channels",
+      "title": "Connect a custom webhook",
+      "standfirst": "Send each post as signed JSON to your own server or to Zapier, Make or n8n, and optionally report votes back so results appear in Morpho.",
+      "meta_title": "Connect a custom webhook | Morpho",
+      "meta_description": "Connect a custom webhook to Morpho: endpoint rules, the signing secret, what each post looks like, how to verify the signature and how to report votes back.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Open **Channels → Custom webhook**, paste a public https address and connect. Morpho sends a signed test ping and saves the channel only if your endpoint answers with a 2xx. Save the **Signing secret**: it is shown once."
+        },
+        {
+          "type": "paragraph",
+          "text": "Webhooks are available on plans that have them switched on. By default that's Pro and Team; see [Plans, API keys and your account](/guides/morpho/plans-api-keys-and-your-account). The webhook docs in the Morpho repo cover every detail."
+        },
+        {
+          "type": "heading",
+          "text": "Connect"
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "Create an endpoint that accepts a JSON POST: your own server, or a “catch hook” in Zapier, Make or n8n.",
+            "Paste its https:// URL into Morpho. It must be public: IP addresses, internal names such as localhost, custom ports and credentials inside the URL are refused.",
+            "Add a **Name**, and any extra headers your endpoint needs, such as an Authorization header. Your plan sets how many headers are allowed.",
+            "Connect. Morpho sends a signed ping and needs a 2xx answer.",
+            "Copy the **Signing secret** and the **Report URL**, then tick **I've saved the secret**."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "The URL is stored encrypted, because addresses like Zapier's act like passwords. Connecting the same URL again creates a new signing secret and the old one stops working."
+        },
+        {
+          "type": "heading",
+          "text": "What arrives"
+        },
+        {
+          "type": "paragraph",
+          "text": "Every post is a POST with JSON. The headers include X-Morpho-Event (ping, post or poll.closed) and X-Morpho-Signature. The body carries the question, options, caption and image link with any calculated dates already filled in, plus fields such as anonymous, multiple_answers, silent and closes_after_seconds. Quizzes add correct_option. Test sends have test set to true."
+        },
+        {
+          "type": "heading",
+          "text": "Check the signature"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "The signature is an HMAC-SHA256, in hex, of the timestamp, a dot, and the raw body, using your signing secret.",
+            "Check the raw body exactly as it arrived, before parsing it, and reject requests older than 5 minutes.",
+            "Morpho gives up on a request after 10 seconds and doesn't follow redirects, so use the final URL."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Report votes back (optional)"
+        },
+        {
+          "type": "paragraph",
+          "text": "To show results in Morpho, POST to the **Report URL** with a signed request: the post_id, a counts list in the order of your options and, optionally, total_voters. Each report replaces the last, so send running totals. A 401 means the signature is wrong or too old; 404 means no such post on this channel."
+        },
+        {
+          "type": "heading",
+          "text": "If your endpoint fails"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "After a 5xx, 408 or 429 answer Morpho tries again later, backing off each time.",
+            "A 401, 403 or 410 answer marks the channel as needing to be reconnected."
+          ]
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Can the webhook post to my chat tool?",
+              "a": "Through Zapier, Make or n8n, yes: they receive the JSON and forward it."
+            },
+            {
+              "q": "I lost my signing secret.",
+              "a": "It can't be shown again. Connect the same URL again to get a new one, and update your endpoint."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Connect a webhook.",
+          "text": "",
+          "label": "Open Morpho",
+          "url": "https://morphoapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "write-a-poll-quiz-or-image-post",
+      "category": "writing-and-scheduling",
+      "title": "Write a poll, quiz or image post",
+      "standfirst": "Choose what you're sending, write it once, set the options, see how it looks on each channel, and fix anything the Checks panel flags.",
+      "meta_title": "Write a poll, quiz or image post | Morpho",
+      "meta_description": "Compose in Morpho: poll, quiz, image post or photo poll, anonymous and multiple answers, silent and protected posts, per-channel previews and checks.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Tap **Schedule a poll** (or **New schedule**), choose **Poll**, **Quiz**, **Image post** or **Photo poll**, write it, pick channels and check the **Preview** and **Checks** before you save."
+        },
+        {
+          "type": "heading",
+          "text": "Choose what you're sending"
+        },
+        {
+          "type": "table",
+          "caption": "",
+          "header": [
+            "Type",
+            "What it is"
+          ],
+          "rows": [
+            [
+              "Poll",
+              "A question with 2 to 10 options."
+            ],
+            [
+              "Quiz",
+              "A poll with one correct answer: tick it under **Answers — tick the correct one**."
+            ],
+            [
+              "Image post",
+              "A picture with a caption. No votes to count."
+            ],
+            [
+              "Photo poll",
+              "A picture plus a poll. A Pro feature."
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Fill it in"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "**Name (only you see this)**: optional, to find the schedule later.",
+            "**Your question** and the options. Press Enter for a new line in the question.",
+            "**Anonymous votes**, and **Allow several answers**.",
+            "**Image address**: an https:// link to a JPG or PNG.",
+            "**Close the poll after**: 1, 6 or 12 hours, 1, 3 or 7 days, or Don't close. Morpho closes it and keeps the final count. Auto-close is a Pro feature.",
+            "**Send silently** (no notification sound; Telegram and Discord) and **Stop forwarding and saving** (Telegram only)."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Dates like “next Monday” fill in when each post is sent; see [Calculated dates in your posts](/guides/morpho/calculated-dates-in-your-posts)."
+        },
+        {
+          "type": "heading",
+          "text": "Pick your channels"
+        },
+        {
+          "type": "paragraph",
+          "text": "Tick the channels this post goes to. None yet? Tap **Connect one**. If a channel was disconnected, Morpho removes it from the list and tells you."
+        },
+        {
+          "type": "heading",
+          "text": "Preview and checks"
+        },
+        {
+          "type": "paragraph",
+          "text": "The **Preview** shows the post as each platform will show it, and the next send times. **Checks** lists problems. An **error** stops you scheduling; a **warning** means Morpho will shorten or adapt the text for that channel. See [What each channel can do](/guides/morpho/what-each-channel-can-do)."
+        },
+        {
+          "type": "heading",
+          "text": "Edit a schedule later"
+        },
+        {
+          "type": "paragraph",
+          "text": "Changes apply from the next post. Posts already sent keep what they said, and their results stay as they are. Only active or paused schedules can be edited."
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Can a quiz be anonymous?",
+              "a": "On Telegram you choose. Discord and Slack have no quiz mode, so Morpho posts a poll and reveals the answer when it closes."
+            },
+            {
+              "q": "What does “That's a Pro feature” mean?",
+              "a": "That option needs the Pro plan. See [Plans, API keys and your account](/guides/morpho/plans-api-keys-and-your-account)."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Write your first post.",
+          "text": "",
+          "label": "Open Morpho",
+          "url": "https://morphoapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "what-each-channel-can-do",
+      "category": "writing-and-scheduling",
+      "title": "What each channel can do",
+      "standfirst": "Morpho adapts one post to each channel's rules. Here are the limits, what gets trimmed, and what a channel can't do.",
+      "meta_title": "What each channel can do | Morpho",
+      "meta_description": "See the limits for Telegram, Discord, Slack and custom webhook posts: question and option lengths, option counts, captions, quizzes, silent and protected posts.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Write one post and let the **Checks** panel tell you what each channel will do with it. Telegram is strict and refuses over-long text; Discord and Slack trim it and warn you."
+        },
+        {
+          "type": "table",
+          "caption": "",
+          "header": [
+            "Limit",
+            "Telegram",
+            "Discord",
+            "Slack",
+            "Webhook"
+          ],
+          "rows": [
+            [
+              "Question (characters)",
+              "300",
+              "300",
+              "3000",
+              "3000"
+            ],
+            [
+              "Each option",
+              "100",
+              "55",
+              "75",
+              "300"
+            ],
+            [
+              "Options per poll",
+              "2 to 10",
+              "2 to 10",
+              "2 to 10",
+              "2 to 10"
+            ],
+            [
+              "Caption",
+              "1024",
+              "2000",
+              "3000",
+              "4000"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Errors and warnings"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "**Telegram** has hard limits. Go over them and Morpho shows an error and won't schedule until you fix it.",
+            "**Discord and Slack**: over-long text is trimmed and you see a warning saying how.",
+            "A missing question, an empty option, no correct answer on a quiz, or an image address that isn't https:// is always an error."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "What a channel can't do"
+        },
+        {
+          "type": "table",
+          "caption": "",
+          "header": [
+            "Feature",
+            "Where it works"
+          ],
+          "rows": [
+            [
+              "Real quiz mode",
+              "Telegram. Discord and Slack get a poll and the answer is revealed when it closes."
+            ],
+            [
+              "Silent delivery",
+              "Telegram and Discord. Slack notifies as each member's settings say."
+            ],
+            [
+              "Stop forwarding and saving",
+              "Telegram only."
+            ],
+            [
+              "Votes counted",
+              "Telegram and Discord count; Slack buttons are counted by Morpho; webhooks report their own."
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Per-channel wording"
+        },
+        {
+          "type": "paragraph",
+          "text": "If one channel needs shorter text, the composer lets you override the question, options or caption for just that channel, so the others stay as written."
+        },
+        {
+          "type": "paragraph",
+          "text": "Not available yet: WhatsApp, X and LinkedIn are listed as coming later and need things Morpho can't provide yet, such as approved templates, a paid API plan or app review."
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Why does Discord cut my option short?",
+              "a": "Discord allows 55 characters per option. Shorten it, or override that option for Discord."
+            },
+            {
+              "q": "Can I post to many channels at once?",
+              "a": "Yes, tick as many as your plan's channel limit allows."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Check your post.",
+          "text": "",
+          "label": "Open Morpho",
+          "url": "https://morphoapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "schedule-once-daily-weekly-or-by-hand",
+      "category": "writing-and-scheduling",
+      "title": "Schedule once, daily, weekly or by hand",
+      "standfirst": "Choose a start date and time, repeat daily, weekly or on chosen days, set an end, or skip the clock and send whenever you choose.",
+      "meta_title": "Schedule once, daily, weekly or by hand | Morpho",
+      "meta_description": "Schedule Morpho posts: once, daily, every other day, weekly on chosen days, or manual with Send now. Time zones, end rules, pause, resume and cancel.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Pick **Once**, **Daily**, **Weekly** or **Manual**, choose a start date and time, set when it ends, and tap **Schedule post** (or **Start schedule**). Manual schedules post when you press **Send now**."
+        },
+        {
+          "type": "heading",
+          "text": "Repeat options"
+        },
+        {
+          "type": "table",
+          "caption": "",
+          "header": [
+            "Option",
+            "What it does"
+          ],
+          "rows": [
+            [
+              "Once",
+              "One post at the date and time you choose."
+            ],
+            [
+              "Daily / Every other day",
+              "A post every day, or every second day."
+            ],
+            [
+              "Weekly",
+              "On the days you tick under **On these days**."
+            ],
+            [
+              "Manual (send when I choose)",
+              "No date or time. It stays active until you cancel it, and posts each time you press **Send now**."
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Monthly, same weekday each month, last day of the month, CRON and calendar rules are on [Monthly, Nth weekday, CRON and RRULE schedules](/guides/morpho/monthly-nth-weekday-cron-and-rrule-schedules)."
+        },
+        {
+          "type": "heading",
+          "text": "Start, time zone and end"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "**Choose a start date and time.** Each new schedule uses your default time zone, which you set in Settings; it applies to calculated dates too.",
+            "**Ends**: Never, On a date, or After a number of posts.",
+            "Morpho tells you if a schedule has no future posts, or isn't valid."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Send now"
+        },
+        {
+          "type": "paragraph",
+          "text": "On a schedule's page, **Send now** posts it straight away. It's refused while a previous send is still on its way. For manual schedules it's the only way to post."
+        },
+        {
+          "type": "heading",
+          "text": "Pause, resume, cancel"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "**Pause** and resume from the schedule's page. Changes saved while paused leave it paused.",
+            "**Cancel schedule** stops all future posts. Posts already sent stay where they are, and their results stay in Morpho."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Active and paused schedules count towards your plan's schedule limit; the Free plan allows 10 at the time of writing."
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Is a week Sunday to Saturday?",
+              "a": "Yes. Morpho's weeks run Sunday to Saturday, which affects every-2-weeks schedules and week numbers."
+            },
+            {
+              "q": "What if my send time doesn't exist, like when clocks change?",
+              "a": "Pick a time that is clear of the changeover if exactness matters, and check the next-send times shown in the Preview."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Schedule a post.",
+          "text": "",
+          "label": "Open Morpho",
+          "url": "https://morphoapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "monthly-nth-weekday-cron-and-rrule-schedules",
+      "category": "writing-and-scheduling",
+      "title": "Monthly, Nth weekday, CRON and RRULE schedules",
+      "standfirst": "Pro adds monthly posts, the same weekday each month, the last day of the month, and your own CRON or calendar rules.",
+      "meta_title": "Monthly, Nth weekday, CRON and RRULE | Morpho",
+      "meta_description": "Use Morpho's Pro schedules: monthly, same weekday each month, last day of month, CRON expressions and RRULE calendar rules, with examples and previews.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Choose **Monthly**, **Same weekday each month**, **Last day of month**, **CRON** or **Calendar rule (RRULE)**. These are Pro features. Check the **Preview** to see the next times before you save."
+        },
+        {
+          "type": "table",
+          "caption": "",
+          "header": [
+            "Option",
+            "Good for"
+          ],
+          "rows": [
+            [
+              "Monthly",
+              "The same date each month. For the 31st and other late dates, check the Preview to see how shorter months are handled."
+            ],
+            [
+              "Same weekday each month",
+              "“The second Tuesday”, for example."
+            ],
+            [
+              "Last day of month",
+              "Month-end reminders."
+            ],
+            [
+              "CRON",
+              "A CRON expression for fixed minute, hour and day patterns."
+            ],
+            [
+              "Calendar rule (RRULE)",
+              "Rules such as every second Tuesday: FREQ=WEEKLY;INTERVAL=2;BYDAY=TU"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Tips"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "Write the rule, then read the **Preview**. It shows the next send times, and the Checks panel flags a rule Morpho can't read.",
+            "Weeks run Sunday to Saturday, which matters for intervals like every 2 weeks.",
+            "Use **After a number of posts** or **On a date** to end a rule that would otherwise run forever."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "On Free you'll see “That's a Pro feature” on these options. Free covers once, daily and weekly."
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Which should I use, CRON or RRULE?",
+              "a": "Use CRON if you already know it. RRULE reads more naturally for calendar patterns such as every other Tuesday."
+            },
+            {
+              "q": "Can a rule post on a date that doesn't exist?",
+              "a": "Use **Last day of month** for month-end posts, and check the Preview for the dates a rule produces."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Build a rule.",
+          "text": "",
+          "label": "Open Morpho",
+          "url": "https://morphoapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "calculated-dates-in-your-posts",
+      "category": "writing-and-scheduling",
+      "title": "Calculated dates in your posts",
+      "standfirst": "Write a value once and Morpho works it out again for each post, so “next Monday” is always right. A Pro feature, built from menus.",
+      "meta_title": "Calculated dates in your posts | Morpho",
+      "meta_description": "Use Morpho calculated values: dates relative to the send day, week numbers, post numbers, formats and the weekly dinner-poll shortcut, with examples.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Tap **Insert calculated value** in the composer, build it from the menus, and it drops in where your cursor was. Morpho fills it in each time the post is sent, in the schedule's time zone."
+        },
+        {
+          "type": "paragraph",
+          "text": "It works in the question, the options and the caption. In Morpho a week runs Sunday to Saturday."
+        },
+        {
+          "type": "heading",
+          "text": "Examples"
+        },
+        {
+          "type": "paragraph",
+          "text": "For a post sent on Saturday 14 Nov 2026:"
+        },
+        {
+          "type": "table",
+          "caption": "",
+          "header": [
+            "You write",
+            "It reads"
+          ],
+          "rows": [
+            [
+              "{{date}}",
+              "14 Nov"
+            ],
+            [
+              "{{date +1d}}",
+              "15 Nov"
+            ],
+            [
+              "{{date next mon}}",
+              "16 Nov"
+            ],
+            [
+              "{{date this mon}}",
+              "9 Nov"
+            ],
+            [
+              "{{date week_start}} and {{date week_end}}",
+              "8 Nov and 14 Nov"
+            ],
+            [
+              "{{date month_end | Do MMMM}}",
+              "30th November"
+            ],
+            [
+              "{{day_name tomorrow}}",
+              "Sunday"
+            ],
+            [
+              "{{week_number}}",
+              "45"
+            ],
+            [
+              "{{occurrence_count}}",
+              "This post's number in the schedule"
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Steps and formats"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "**Steps** apply left to right: +Nd or -Nd for days, then w, m or y for weeks, months and years. Months stop at the month's end.",
+            "**next mon** is the first Monday after the day; **last mon** the last before it; **this mon** the Monday of the same week.",
+            "**Formats** go after a | symbol: DD, MMM, MMMM, YYYY, ddd, dddd, Do. Put words in [brackets] to keep their letters.",
+            "today, tomorrow and yesterday are accepted."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "The weekly dinner poll"
+        },
+        {
+          "type": "paragraph",
+          "text": "Choose **Shortcut: a poll for that week**, pick **Monday to Friday** or **Sunday to Saturday**, then **Use for this poll**. It fills the question range and one option per day. Schedule it weekly and the dates are right whichever day it goes out."
+        },
+        {
+          "type": "heading",
+          "text": "Mistakes get caught"
+        },
+        {
+          "type": "paragraph",
+          "text": "If Morpho can't read a value it leaves it exactly as typed, and the **Checks** panel flags it before you schedule, so a blank never goes out. Lengths are checked too, since “May” and “September” differ."
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Is it the sender's time zone?",
+              "a": "It's the schedule's time zone, which starts as your default in Settings."
+            },
+            {
+              "q": "Does a webhook receive the finished text?",
+              "a": "Yes, calculated dates are already filled in."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Make a dated poll.",
+          "text": "",
+          "label": "Open Morpho",
+          "url": "https://morphoapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "read-results-and-manage-schedules",
+      "category": "results-and-account",
+      "title": "Read results and manage schedules",
+      "standfirst": "One tally across every channel, a breakdown by channel, and the schedule list where you pause, edit or cancel.",
+      "meta_title": "Read results and manage schedules | Morpho",
+      "meta_description": "Find Morpho's merged results across Telegram, Discord and Slack, see per-channel counts and delivery status, and manage your schedules and posts.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Open a post from **Home** or a schedule's page. **Results across every channel** merges the votes; **By channel** shows each channel's delivery and its own counts."
+        },
+        {
+          "type": "heading",
+          "text": "Home"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "**Active schedules** and **Votes this week** at a glance.",
+            "Recent posts with their results. Image posts have no votes, so they show no results.",
+            "Free accounts see a sponsored message here and on results pages. Pro doesn't."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "A post's results"
+        },
+        {
+          "type": "paragraph",
+          "text": "The page shows the question, a status badge, the post number in its schedule, when it was scheduled and when it closes. Bars show each option's total across all channels, with the correct answer marked for quizzes. Underneath is the number of votes; repeat voters are counted once where the platform tells Morpho who voted."
+        },
+        {
+          "type": "heading",
+          "text": "By channel"
+        },
+        {
+          "type": "paragraph",
+          "text": "Each channel shows its own status (pending, retrying, sent or failed), any error and the attempt count, plus its own bars. A custom webhook shows whatever it last reported."
+        },
+        {
+          "type": "heading",
+          "text": "Your schedules"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "The **Nothing scheduled yet** screen has **Schedule a poll**. Otherwise each schedule shows its next posts and past ones.",
+            "From a schedule you can edit, pause or resume, **Send now**, or **Cancel schedule**.",
+            "Cancelling leaves sent posts and results in place."
+          ]
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Why does a channel show no votes?",
+              "a": "A custom webhook only shows what your endpoint reported back. Check the by-channel view to see which channel has counts."
+            },
+            {
+              "q": "Do results disappear if I cancel a schedule?",
+              "a": "No. Posts already sent stay where they are, and their results stay in Morpho."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "See your results.",
+          "text": "",
+          "label": "Open Morpho",
+          "url": "https://morphoapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "when-a-post-fails-or-a-channel-disconnects",
+      "category": "results-and-account",
+      "title": "When a post fails or a channel disconnects",
+      "standfirst": "Morpho retries temporary failures on its own. If a bot loses access, it stops and asks you to reconnect. Here's how to tell which, and what to do.",
+      "meta_title": "When a post fails or a channel disconnects | Morpho",
+      "meta_description": "Understand Morpho's retries, delivery statuses and error messages, reconnect a channel whose bot lost access, and fix the usual causes.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "A temporary problem is retried automatically, up to 5 tries. A revoked token or a removed bot isn't, because retrying can't help: **reconnect the channel** and send again."
+        },
+        {
+          "type": "heading",
+          "text": "What Morpho does"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "**Temporary errors** (the service is busy, a rate limit, a 5xx) are retried after 30 seconds, then 2 minutes, 10 minutes, 30 minutes and 2 hours. A service's own “try again after” time is honoured.",
+            "**Permanent errors** stop straight away.",
+            "After 5 tries the delivery is marked **failed**. Other channels in the same post are unaffected."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Reading the status"
+        },
+        {
+          "type": "table",
+          "caption": "",
+          "header": [
+            "Status",
+            "Meaning"
+          ],
+          "rows": [
+            [
+              "Pending / retrying",
+              "Waiting for its turn or for the next retry."
+            ],
+            [
+              "Sent",
+              "Delivered to the channel."
+            ],
+            [
+              "Failed",
+              "Gave up. The error is shown on the post, with the attempt count."
+            ]
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Common causes"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "**Bot removed or not an admin.** Add it back with permission to post.",
+            "**Token reset or revoked.** Create a new one and reconnect.",
+            "**Slack votes not counting.** Check the Interactivity step; see [Connect Discord and Slack](/guides/morpho/connect-discord-and-slack).",
+            "**Webhook answered 401, 403 or 410.** The channel is marked for reconnecting."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Reconnect"
+        },
+        {
+          "type": "paragraph",
+          "text": "Open **Channels**, remove the broken channel (**Disconnect this channel?** erases its credentials), then connect it again. Existing schedules keep their other channels. A channel that was disconnected is removed from schedules that used it, and Morpho tells you."
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "Will a retry post twice?",
+              "a": "A retry only happens for a delivery that hasn't been sent, so a delivery that succeeded isn't repeated."
+            },
+            {
+              "q": "Can I resend a failed post?",
+              "a": "Use **Send now** on the schedule once the channel works again."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "Check your channels.",
+          "text": "",
+          "label": "Open Morpho",
+          "url": "https://morphoapp.midnightpoetry.studio/"
+        }
+      ]
+    },
+    {
+      "slug": "plans-api-keys-and-your-account",
+      "category": "results-and-account",
+      "title": "Plans, API keys and your account",
+      "standfirst": "Compare Free, Pro and Team, create API keys for Shortcuts, Notion or n8n, and manage your password, devices and billing.",
+      "meta_title": "Plans, API keys and your account | Morpho",
+      "meta_description": "Compare Morpho's Free, Pro and Team plans, create and protect API keys, change your password, sign out other devices, manage billing and delete your account.",
+      "blocks": [
+        {
+          "type": "callout",
+          "title": "The short version",
+          "text": "Free is free forever. Pro and Team raise the limits and unlock more. Numbers below were right when written, and an admin can change them; the **Plans** page always shows today's."
+        },
+        {
+          "type": "table",
+          "caption": "",
+          "header": [
+            "Feature",
+            "Free",
+            "Pro",
+            "Team"
+          ],
+          "rows": [
+            [
+              "Channels",
+              "2",
+              "10",
+              "25"
+            ],
+            [
+              "Active schedules",
+              "10",
+              "Unlimited",
+              "Unlimited"
+            ],
+            [
+              "Repeats",
+              "Once, daily, weekly",
+              "Plus monthly, Nth weekday, CRON",
+              "Everything in Pro"
+            ],
+            [
+              "Custom webhook",
+              "No",
+              "Yes",
+              "Yes"
+            ],
+            [
+              "Calculated dates, auto-close, photo polls",
+              "No",
+              "Yes",
+              "Yes"
+            ],
+            [
+              "API keys",
+              "No",
+              "Yes",
+              "Yes"
+            ],
+            [
+              "Ads",
+              "Sponsored messages",
+              "None",
+              "None"
+            ]
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Team also lists roles and approvals as coming soon, and priority sending."
+        },
+        {
+          "type": "heading",
+          "text": "Upgrade, change or cancel"
+        },
+        {
+          "type": "paragraph",
+          "text": "Open **Plans**, choose **Monthly** or **Yearly**, then **Start free trial** where offered, or switch in billing. Payment is handled by Stripe and Morpho never sees your card. A plan updates within a few seconds. Invoices, card details and cancelling are on Stripe's secure billing page, and a cancelled plan runs to the end of the period."
+        },
+        {
+          "type": "heading",
+          "text": "API keys (Pro)"
+        },
+        {
+          "type": "list",
+          "ordered": true,
+          "items": [
+            "Open **Settings**, find API keys and create one.",
+            "Copy it straight away. It's shown only once, so keep it in a password manager: anyone with it can schedule posts to your channels.",
+            "Send it as an Authorization: Bearer header from Apple Shortcuts, Notion, n8n, Zapier or Make."
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Keys are for scheduling from other tools. Account, key, billing and admin actions need a normal signed-in session, not a key. If you lose a key, revoke it and make another."
+        },
+        {
+          "type": "heading",
+          "text": "Your account"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            "**Default time zone**: new schedules start in it.",
+            "**Change password**: at least 10 characters. Other devices are signed out.",
+            "**Sign out other devices**: lost a phone? Sign out everywhere except here.",
+            "**Delete your account**: disconnects every channel, deletes their tokens, cancels billing and erases your schedules and results. It can't be undone."
+          ]
+        },
+        {
+          "type": "faq",
+          "items": [
+            {
+              "q": "What happens if I'm over a limit after a downgrade?",
+              "a": "Nothing is removed, but you can't add more until you're under it."
+            },
+            {
+              "q": "Is my channel token safe?",
+              "a": "Tokens are encrypted when saved and never shown again."
+            }
+          ]
+        },
+        {
+          "type": "cta",
+          "title": "See the plans.",
+          "text": "",
+          "label": "Open Morpho",
+          "url": "https://morphoapp.midnightpoetry.studio/"
+        }
+      ]
+    }
+  ]
+}

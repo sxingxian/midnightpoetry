@@ -22,6 +22,7 @@ The previous single-page site is preserved in the `archives` branch and in git h
 | `/admin` | Studio admin (sign-in, two-step code, role required) |
 | `/ads.txt` | Generated from the AdSense publisher ID set in the admin |
 | `supabase/migrations` | Database schema, security rules, audit log, storage bucket |
+| `guide_redirects` (table) | Old addresses of merged or rewritten guides; the guide page redirects them once the old guide is archived |
 | `content/guides/*.json` | The shipped Zyra and Zeno guides (12 each) and product cards; `node scripts/content-sql.mjs` turns them into a migration |
 | `supabase/seed.sql` | Optional extras: the Zyra house ad and default ad settings |
 | `src/components/landing` | Sky, clouds, 3D Zeno, scroll effects |
@@ -56,7 +57,7 @@ Every change needs a signed-in session **verified with the authenticator code** 
 
 ## Ads
 
-Ads appear on guide pages only. Sponsor and house ads (managed in **Ads on guides**) always go first; Google AdSense fills spots nobody has booked, using your own ad units (Auto ads stay off).
+Ads appear on guide pages only, and never on a guide whose **Show in search engines** switch is off (those guides are also `noindex` and left out of the sitemap). Sponsor and house ads (managed in **Ads on guides**) always go first; Google AdSense fills spots nobody has booked, using your own ad units (Auto ads stay off).
 
 Before switching AdSense on:
 1. Get the site approved in AdSense (apply once the site and a few original guides are live).

@@ -1274,7 +1274,7 @@
         },
         {
           "type": "paragraph",
-          "text": "Tap a pin or a row in the list. The map moves to it if it isn't already in view, and the list switches to that place: its name, address and number of expenses, the total, and the expenses themselves, which you can tap like any Ledger row. Two buttons: **Open in Maps** (see [Open a place in your maps app](/guides/zotikos/open-a-place-in-your-maps-app)) and **All places** to go back. Tap empty map to clear the selection."
+          "text": "Tap a pin or a row in the list. The map moves to it if it isn't already in view, and the list switches to that place: its name, address and number of expenses, the total, and the expenses themselves, which you can tap like any Ledger row. Two buttons: **Open in Maps** (see [Open a place in your maps app](/guides/zotikos/search-for-a-place-or-drop-a-pin)) and **All places** to go back. Tap empty map to clear the selection."
         },
         {
           "type": "heading",
@@ -1419,7 +1419,7 @@
           "items": [
             "Tap **Change** next to **Place** to pick a different place.",
             "Tap the ✕ on the place card to remove it. It takes effect when you save the expense.",
-            "Tap **Maps** on the card to open it in a maps app (**Open in Maps** if you can't edit the expense; see [Open a place in your maps app](/guides/zotikos/open-a-place-in-your-maps-app))."
+            "Tap **Maps** on the card to open it in a maps app (**Open in Maps** if you can't edit the expense; see [Open a place in your maps app](/guides/zotikos/search-for-a-place-or-drop-a-pin))."
           ]
         },
         {
@@ -1467,210 +1467,51 @@
     {
       "slug": "search-for-a-place-or-drop-a-pin",
       "category": "map-and-places",
-      "title": "Search for a place or drop a pin (Pro)",
-      "standfirst": "With Pro, find a shop or hotel by name, then move the map to place the pin exactly, and save it with the expense. Free and guest accounts can still use where they are now.",
-      "meta_title": "Search for a place or drop a pin | Zotikos",
-      "meta_description": "With Zotikos Pro, search a place or address, move the pin on the map, and save it to an expense. Includes search tips and what the search messages mean.",
+      "title": "Find a place: search, drop a pin, or open it in your maps app",
+      "standfirst": "With Pro, find a shop or hotel by name, move the map to place the pin exactly, and save it with the expense. On every plan, open any saved place in Apple Maps, Google Maps or your phone's maps app, or copy its address.",
+      "meta_title": "Search a place, drop a pin or open it in Maps | Zotikos",
+      "meta_description": "With Zotikos Pro, search a place and move the pin. On any plan, open saved places in Apple Maps, Google Maps or OpenStreetMap, or copy the address.",
       "blocks": [
-        {
-          "type": "callout",
-          "title": "The short version",
-          "text": "In the **Where was it?** sheet, type a place or address into the search box and tap **Search**. Choose a result, drag the map so the pin sits on the spot, and tap the confirm button. This is part of Pro."
-        },
-        {
-          "type": "heading",
-          "text": "Search"
-        },
-        {
-          "type": "list",
-          "ordered": true,
-          "items": [
-            "Open an expense, tap **Add where it was** (or **Change**).",
-            "Type a name or address into **Search a place or address**.",
-            "Tap **Search** (or press Enter). It searches only when you do, not as you type.",
-            "Tap a result. Each shows the name, the address and how far it is from your location fix or the map centre."
-          ]
-        },
-        {
-          "type": "paragraph",
-          "text": "Up to eight results come back. If you see “Nothing found. Try the shop's name with the street or area.”, add the street, neighbourhood or city. Under the results a credit line names the service, “Search by Geoapify” or “Search by OpenStreetMap”, with “© OpenStreetMap contributors”. Zotikos tries Geoapify first and switches to OpenStreetMap by itself if needed."
-        },
-        {
-          "type": "heading",
-          "text": "Fine-tune on the map"
-        },
-        {
-          "type": "paragraph",
-          "text": "After you choose a result or a location fix, a map opens with a pin fixed in the middle. Move the map so the pin sits on the place (“Drag the map to move the pin”; with a mouse or trackpad it reads “Drag the map or click to move the pin”). The footer shows the name and address."
-        },
-        {
-          "type": "list",
-          "ordered": false,
-          "items": [
-            "Close to the result: the button reads **Use {name}** (or **Use this place** if the name is long).",
-            "Moved more than about 15 metres: it reads **Use this spot**, the footer says “Dropped pin” and “We'll name it from the map”, and Zotikos names it from the map once you tap (“Naming it…”)."
-          ]
-        },
-        {
-          "type": "paragraph",
-          "text": "Then save the expense."
-        },
-        {
-          "type": "heading",
-          "text": "Without Pro"
-        },
-        {
-          "type": "paragraph",
-          "text": "Free and guest accounts see a teaser in the sheet: “Search or pick on a map” with a **PRO** tag. “Use where I am now” and **Open in Maps** are free for everyone."
-        },
-        {
-          "type": "heading",
-          "text": "If search doesn't work"
-        },
-        {
-          "type": "table",
-          "caption": "",
-          "header": [
-            "Message",
-            "What to do"
-          ],
-          "rows": [
-            [
-              "Place search is busy. Try again in a few seconds.",
-              "Wait a moment and search again."
-            ],
-            [
-              "Place search isn't answering right now. Try again, or use where you are.",
-              "Try again shortly, or use where you are."
-            ],
-            [
-              "Place search is switched off for now. Use where you are, or try again later.",
-              "Use where you are, or try again later."
-            ],
-            [
-              "Too many tries. Please wait a moment.",
-              "You searched a lot in a short time; wait a minute."
-            ],
-            [
-              "You're offline. Check your connection and try again.",
-              "Search needs a connection."
-            ]
-          ]
-        },
-        {
-          "type": "faq",
-          "items": [
-            {
-              "q": "Does searching share my exact location?",
-              "a": "No. Zotikos's server receives your approximate position and rounds it to about 1 km before passing it on, along with what you typed and your language, to help rank nearby results. See [Your location, privacy and the map](/guides/zotikos/your-location-privacy-and-the-map)."
-            },
-            {
-              "q": "Can I fix a place later?",
-              "a": "Yes. Open the expense, tap **Change** next to **Place** and pick another, then save."
-            }
-          ]
-        },
-        {
-          "type": "cta",
-          "title": "Pin it properly.",
-          "text": "",
-          "label": "Open Zotikos",
-          "url": "https://zotikosapp.midnightpoetry.studio/"
-        }
-      ]
-    },
-    {
-      "slug": "open-a-place-in-your-maps-app",
-      "category": "map-and-places",
-      "title": "Open a place in your maps app",
-      "standfirst": "Any saved place can be opened in Apple Maps, Google Maps or your phone's maps app, or its address copied. It's free for everyone, even on expenses someone else added.",
-      "meta_title": "Open a place in your maps app | Zotikos",
-      "meta_description": "Open a Zotikos place in Apple Maps, Google Maps, your Android maps app or OpenStreetMap, or copy its address. Free for every plan.",
-      "blocks": [
-        {
-          "type": "callout",
-          "title": "The short version",
-          "text": "Tap **Open in Maps** (or **Maps**) on any place, choose your maps app, and you're there. **Copy address** is in the same list. It's free for every plan."
-        },
-        {
-          "type": "heading",
-          "text": "Where to find it"
-        },
-        {
-          "type": "list",
-          "ordered": false,
-          "items": [
-            "On the **Map** tab: choose a place, then **Open in Maps**. Even without Pro, the list lets you open any place.",
-            "On an expense's **Place** card: tap **Maps** (**Open in Maps** if you can't edit the expense).",
-            "On a computer, in an expense's side panel under **Place**: **Open in Maps**."
-          ]
-        },
-        {
-          "type": "paragraph",
-          "text": "It works on places other travellers added, on expenses you're not allowed to edit, and on archived trips."
-        },
-        {
-          "type": "heading",
-          "text": "Choose an app"
-        },
-        {
-          "type": "paragraph",
-          "text": "A sheet titled “Open {place} in” lists what suits your device:"
-        },
-        {
-          "type": "table",
-          "caption": "",
-          "header": [
-            "Device",
-            "Options"
-          ],
-          "rows": [
-            [
-              "Android",
-              "**Your maps app** (opens your default one) and **Google Maps**"
-            ],
-            [
-              "iPhone and iPad",
-              "**Apple Maps** and **Google Maps**"
-            ],
-            [
-              "Computer",
-              "**Google Maps**, **Apple Maps** and **OpenStreetMap** (in your browser)"
-            ]
-          ]
-        },
-        {
-          "type": "paragraph",
-          "text": "The link uses the saved coordinates, so the pin lands exactly on the place."
-        },
-        {
-          "type": "heading",
-          "text": "Copy the address"
-        },
-        {
-          "type": "paragraph",
-          "text": "The last option, **Copy address**, copies the name, address and coordinates, for example “Nishikikoji-dori, Nakagyo Ward, Kyoto · 35.005, 135.7648”. You'll see “Address copied”. If copying fails, “Couldn't copy. Select the address instead.” appears."
-        },
-        {
-          "type": "faq",
-          "items": [
-            {
-              "q": "Does this need Pro?",
-              "a": "No. Opening a saved place in a maps app, and copying its address, is free for everyone."
-            },
-            {
-              "q": "Which map does it open?",
-              "a": "The one you choose in the sheet. Zotikos doesn't pick for you, and nothing is sent to that maps app until you open it."
-            }
-          ]
-        },
-        {
-          "type": "cta",
-          "title": "Find it again.",
-          "text": "",
-          "label": "Open Zotikos",
-          "url": "https://zotikosapp.midnightpoetry.studio/"
-        }
+        { "type": "callout", "title": "The short version", "text": "In the **Where was it?** sheet, type a place or address into the search box and tap **Search**. Choose a result, drag the map so the pin sits on the spot, and tap the confirm button. This is part of Pro. To get somewhere, tap **Open in Maps** on any place; that's free for every plan." },
+        { "type": "heading", "text": "Search" },
+        { "type": "list", "ordered": true, "items": [
+          "Open an expense, tap **Add where it was** (or **Change**).",
+          "Type a name or address into **Search a place or address**.",
+          "Tap **Search** (or press Enter). It searches only when you do, not as you type.",
+          "Tap a result. Each shows the name, the address and how far it is from your location fix or the map centre."
+        ] },
+        { "type": "paragraph", "text": "Up to eight results come back. If you see “Nothing found. Try the shop's name with the street or area.”, add the street, neighbourhood or city. Under the results a credit line names the service, “Search by Geoapify” or “Search by OpenStreetMap”, with “© OpenStreetMap contributors”. Zotikos tries Geoapify first and switches to OpenStreetMap by itself if needed." },
+        { "type": "heading", "text": "Fine-tune on the map" },
+        { "type": "paragraph", "text": "After you choose a result or a location fix, a map opens with a pin fixed in the middle. Move the map so the pin sits on the place (“Drag the map to move the pin”; with a mouse or trackpad it reads “Drag the map or click to move the pin”). The footer shows the name and address." },
+        { "type": "list", "ordered": false, "items": [
+          "Close to the result: the button reads **Use {name}** (or **Use this place** if the name is long).",
+          "Moved more than about 15 metres: it reads **Use this spot**, the footer says “Dropped pin” and “We'll name it from the map”, and Zotikos names it from the map once you tap (“Naming it…”)."
+        ] },
+        { "type": "paragraph", "text": "Then save the expense." },
+        { "type": "heading", "text": "Without Pro" },
+        { "type": "paragraph", "text": "Free and guest accounts see a teaser in the sheet: “Search or pick on a map” with a **PRO** tag. “Use where I am now” and **Open in Maps** are free for everyone." },
+        { "type": "heading", "text": "If search doesn't work" },
+        { "type": "table", "caption": "", "header": ["Message", "What to do"], "rows": [["Place search is busy. Try again in a few seconds.", "Wait a moment and search again."], ["Place search isn't answering right now. Try again, or use where you are.", "Try again shortly, or use where you are."], ["Place search is switched off for now. Use where you are, or try again later.", "Use where you are, or try again later."], ["Too many tries. Please wait a moment.", "You searched a lot in a short time; wait a minute."], ["You're offline. Check your connection and try again.", "Search needs a connection."]] },
+        { "type": "heading", "text": "Open a place in your maps app" },
+        { "type": "list", "ordered": false, "items": [
+          "On the **Map** tab: choose a place, then **Open in Maps**. Even without Pro, the list lets you open any place.",
+          "On an expense's **Place** card: tap **Maps** (**Open in Maps** if you can't edit the expense).",
+          "On a computer, in an expense's side panel under **Place**: **Open in Maps**."
+        ] },
+        { "type": "paragraph", "text": "It works on places other travellers added, on expenses you're not allowed to edit, and on archived trips." },
+        { "type": "heading", "text": "Choose a maps app" },
+        { "type": "paragraph", "text": "A sheet titled “Open {place} in” lists what suits your device:" },
+        { "type": "table", "caption": "", "header": ["Device", "Options"], "rows": [["Android", "**Your maps app** (opens your default one) and **Google Maps**"], ["iPhone and iPad", "**Apple Maps** and **Google Maps**"], ["Computer", "**Google Maps**, **Apple Maps** and **OpenStreetMap** (in your browser)"]] },
+        { "type": "paragraph", "text": "The link uses the saved coordinates, so the pin lands exactly on the place." },
+        { "type": "heading", "text": "Copy the address" },
+        { "type": "paragraph", "text": "The last option, **Copy address**, copies the name, address and coordinates, for example “Nishikikoji-dori, Nakagyo Ward, Kyoto · 35.005, 135.7648”. You'll see “Address copied”. If copying fails, “Couldn't copy. Select the address instead.” appears." },
+        { "type": "faq", "items": [
+          { "q": "Does searching share my exact location?", "a": "No. Zotikos's server receives your approximate position and rounds it to about 1 km before passing it on, along with what you typed and your language, to help rank nearby results. See [Your location, privacy and the map](/guides/zotikos/your-location-privacy-and-the-map)." },
+          { "q": "Can I fix a place later?", "a": "Yes. Open the expense, tap **Change** next to **Place** and pick another, then save." },
+          { "q": "Does this need Pro?", "a": "No. Opening a saved place in a maps app, and copying its address, is free for everyone." },
+          { "q": "Which map does it open?", "a": "The one you choose in the sheet. Zotikos doesn't pick for you, and nothing is sent to that maps app until you open it." }
+        ] },
+        { "type": "cta", "title": "Pin it properly.", "text": "", "label": "Open Zotikos", "url": "https://zotikosapp.midnightpoetry.studio/" }
       ]
     },
     {
@@ -4124,6 +3965,111 @@
           "label": "Open Zotikos",
           "url": "https://zotikosapp.midnightpoetry.studio/"
         }
+      ]
+    },
+    {
+      "slug": "how-to-settle-group-trip-debts-in-the-fewest-transfers",
+      "category": "splitting-and-settling-up",
+      "start_here": false,
+      "status": "draft",
+      "title": "How to settle group trip debts in the fewest transfers",
+      "standfirst": "After a trip, everyone owes a bit to everyone. Paying each IOU one by one means a dozen transfers. Here is how to net it down to a handful, a worked example you can follow, and how Zotikos does it for you.",
+      "meta_title": "Settle group trip debts in the fewest transfers | Zotikos",
+      "meta_description": "Turn a tangle of group-trip IOUs into a few payments: net balances, a worked example from 9 IOUs to 3 transfers, why n − 1 is the most you need, and Zotikos.",
+      "blocks": [
+        { "type": "callout", "title": "The short version", "text": "Don't pay IOUs one by one. Work out each person's net balance (what they paid for the group minus their own share), then have the people who owe pay the people who are owed until everyone is at zero. A group of n people never needs more than n − 1 transfers." },
+        { "type": "heading", "text": "Why IOUs pile up" },
+        { "type": "paragraph", "text": "On a shared trip, different people pay for different things: one books the hotel, another rents the car, someone else keeps picking up dinner. Each expense creates a small debt from everyone who shared it to whoever paid. Four people and three big expenses already make nine IOUs, and a real trip has dozens of expenses." },
+        { "type": "paragraph", "text": "Most of those debts cancel out. If you owe Ana for the hotel and Ana owes you for dinner, there's no reason for money to go both ways. Settling up well is about finding what's left after everything cancels." },
+        { "type": "heading", "text": "A worked example: four friends, one weekend" },
+        { "type": "paragraph", "text": "Ana paid the hotel, Ben the car and Cara the dinners. Dev paid for nothing, but shared everything. All three costs are split four ways." },
+        { "type": "table", "caption": "Who paid what.", "header": ["Expense", "Paid by", "Cost", "Each person's share"], "rows": [["Hotel", "Ana", "600", "150"], ["Car", "Ben", "240", "60"], ["Dinners", "Cara", "160", "40"], ["Total", "", "1,000", "250"]] },
+        { "type": "paragraph", "text": "Paid one by one, that's nine IOUs: three people pay Ana 150 each, three pay Ben 60 each and three pay Cara 40 each. Netting each pair of people first helps a little. Ben owes Ana 150 and Ana owes Ben 60, so Ben just pays Ana 90, and so on. That gets it down to six transfers. But netting across the whole group does far better." },
+        { "type": "heading", "text": "Step 1: work out each person's balance" },
+        { "type": "paragraph", "text": "Each person's balance is what they paid for the group minus their own share of everything. Positive means they're owed money; negative means they owe." },
+        { "type": "table", "caption": "Net balances. They always add up to zero.", "header": ["Person", "Paid", "Share", "Balance"], "rows": [["Ana", "600", "250", "+350"], ["Ben", "240", "250", "-10"], ["Cara", "160", "250", "-90"], ["Dev", "0", "250", "-250"]] },
+        { "type": "heading", "text": "Step 2: pay it down" },
+        { "type": "paragraph", "text": "Pair anyone who owes exactly what someone else is owed. Then have the person who owes the most pay the person owed the most, update both balances, and repeat until everyone is at zero." },
+        { "type": "table", "caption": "From nine IOUs to three transfers.", "header": ["Transfer", "Ana's balance after"], "rows": [["Dev pays Ana 250", "+100"], ["Cara pays Ana 90", "+10"], ["Ben pays Ana 10", "0"]] },
+        { "type": "paragraph", "text": "Three transfers instead of nine, and nobody pays someone who then has to pay someone else." },
+        { "type": "callout", "title": "Why n − 1 is the most you'll need", "text": "Each transfer in step 2 brings at least one person to exactly zero. With n people, after n − 1 transfers the last person must be at zero too, because the balances always add up to zero." },
+        { "type": "paragraph", "text": "Finding the very smallest number of transfers for a big group is a hard problem for computers, but the simple method above is guaranteed to stay within n − 1 and in practice usually gets close to the minimum." },
+        { "type": "heading", "text": "Habits that make settling up painless" },
+        { "type": "list", "ordered": false, "items": [
+          "**Log expenses as you go.** Reconstructing a week from bank statements is where disputes start.",
+          "**Agree the currency early.** On a trip abroad, decide which currency balances are kept in before anyone starts paying.",
+          "**Mark payments as soon as they're sent.** A payment nobody recorded gets paid twice.",
+          "**Settle within a week of getting home.** Memories and goodwill both fade."
+        ] },
+        { "type": "heading", "text": "How Zotikos does it" },
+        { "type": "paragraph", "text": "Zotikos keeps every expense in one ledger and works out the balances and transfers for you, using the method above. It first pairs anyone who owes exactly what someone else is owed, then has the person who owes most pay the person owed most. The banner at the top of **Settle up** sums it up, for example “12 expenses, 9 IOUs, simplified to 4 transfers.”" },
+        { "type": "list", "ordered": false, "items": [
+          "**You pay**: who you owe, each with a **Pay** button.",
+          "**You get**: who owes you, each with **Got it**.",
+          "**Between others**: transfers between other people. Tap one to mark it paid.",
+          "**Net balances**: everyone's balance at a glance.",
+          "**Marked as paid**: recent payments."
+        ] },
+        { "type": "callout", "title": "Screenshot to add", "text": "The **Settle up** screen for a demo trip, showing the banner (“… IOUs, simplified to … transfers”) and the **You pay** list. Use made-up names." },
+        { "type": "paragraph", "text": "To pay, tap **Pay**, then choose **Bank transfer** to copy the amount and a reference for any bank app, or **Wise** or **PayPal**, which open in a new tab with the amount copied. Send the money, come back and tap **I paid another way · mark as paid**, or **Paid in cash**. When someone pays you, tap **Got it**, then **Mark as paid**. Zotikos never holds or moves money." },
+        { "type": "paragraph", "text": "Marked a payment by mistake? Each payment under **Marked as paid** has an **Undo** button for whoever recorded it and for the trip's owner and co-owners. When nobody owes anything, you'll see “Everyone's square. Nobody owes anything.”" },
+        { "type": "callout", "title": "Screenshot to add", "text": "The **Pay** sheet with **Bank transfer**, **Wise** and **PayPal** options." },
+        { "type": "faq", "items": [
+          { "q": "Does it matter who pays whom, as long as the totals are right?", "a": "Not for the money: any set of transfers that brings everyone to zero settles the trip. Fewer transfers just means less hassle and fewer bank fees." },
+          { "q": "What currency are the amounts in?", "a": "The trip's currency, the one its balances are kept in. After a currency change, any older line is shown separately." },
+          { "q": "Can I mark a payment offline?", "a": "Yes. It syncs when you're back online." }
+        ] },
+        { "type": "cta", "title": "Nine IOUs. Three transfers.", "text": "", "label": "Open Zotikos", "url": "https://zotikosapp.midnightpoetry.studio/" }
+      ]
+    },
+    {
+      "slug": "how-exchange-rates-work-for-travel-expenses",
+      "category": "expenses-and-receipts",
+      "start_here": false,
+      "status": "draft",
+      "title": "How exchange rates work for travel expenses (and why your card charged more)",
+      "standfirst": "The rate you see on the news is rarely the rate you pay. Here is the difference between reference rates and card rates, why paying in your home currency abroad usually costs more, and how to record what you actually paid.",
+      "meta_title": "Exchange rates for travel expenses, explained | Zotikos",
+      "meta_description": "Reference rates vs card and counter rates, why to pay in local currency abroad, a worked example, and how Zotikos converts and records each expense's rate.",
+      "blocks": [
+        { "type": "callout", "title": "The short version", "text": "Reference rates are wholesale rates between banks. What you pay is that rate plus a margin from your card, bank or exchange counter, often a few percent. When a card terminal abroad offers to charge you in your home currency, say no and pay in the local currency." },
+        { "type": "heading", "text": "The rate on the news isn't the rate you get" },
+        { "type": "paragraph", "text": "The exchange rates published each day by central banks and data services are reference rates: the wholesale price banks trade currencies at with each other. They're the fairest yardstick for comparing prices, and they're what most expense apps use to convert. Nobody buying a coffee on holiday gets them exactly." },
+        { "type": "table", "caption": "Where the rate you pay comes from.", "header": ["How you pay", "Rate you get", "Typical cost on top"], "rows": [["Card in the local currency", "Your card network's rate", "Your bank's foreign transaction fee, if it charges one"], ["Card, but charged in your home currency", "The shop's or terminal's own rate", "Often several percent worse"], ["Cash from an exchange counter", "The counter's buy or sell rate", "A spread that varies a lot between counters"], ["Cash from an ATM abroad", "Your card network's rate", "ATM and bank fees"]] },
+        { "type": "heading", "text": "Say no to “pay in your home currency”" },
+        { "type": "paragraph", "text": "Card terminals and ATMs abroad often offer to charge you in your home currency instead of the local one. It sounds helpful because you see a familiar number, but the conversion is done at a rate the terminal's provider chooses, and it's usually noticeably worse than your card's own rate. Choose the local currency and let your card convert." },
+        { "type": "heading", "text": "A worked example" },
+        { "type": "paragraph", "text": "You're on a trip with balances kept in euros, and you pay ¥12,000 for dinner in Japan. The numbers below are round and made up, but the pattern is typical." },
+        { "type": "table", "caption": "One dinner, three different euro amounts.", "header": ["What", "Rate (1 JPY =)", "In euros", "Versus reference"], "rows": [["Reference rate that day", "0.0061 EUR", "73.20", ""], ["Your card statement", "0.006283 EUR", "75.40", "3.0% more"], ["Terminal's home-currency offer", "0.0065 EUR", "78.00", "6.6% more"]] },
+        { "type": "paragraph", "text": "Paying in yen cost €2.20 more than the reference rate, from your card's margin and fees. Accepting the terminal's euro price would have cost €4.80 more. Across a whole trip, those percentages add up." },
+        { "type": "heading", "text": "Which rate should a shared expense use?" },
+        { "type": "paragraph", "text": "For splitting costs with friends, there are two reasonable choices, and it helps to agree one before the trip." },
+        { "type": "list", "ordered": false, "items": [
+          "**The reference rate.** Simple and neutral: everyone's expenses are converted the same way. Card fees stay with whoever paid, which is usually fair, because they chose their card.",
+          "**The rate you actually paid.** More exact: the person who paid gets back what it really cost them. Use the rate from your card statement or exchange receipt."
+        ] },
+        { "type": "heading", "text": "How Zotikos handles exchange rates" },
+        { "type": "paragraph", "text": "Once a day, Zotikos fetches reference rates (from Frankfurter, with a public backup feed), checks them and keeps a snapshot. Your browser never contacts a rate provider. Reference rates are wholesale rates, so your bank or card may have charged a little more." },
+        { "type": "list", "ordered": false, "items": [
+          "**Same currency as the trip**: no conversion (“In the trip's currency”).",
+          "**Another currency**: converted at the latest reference rate when the expense is saved, and that rate is stored with it.",
+          "**Your own rate**: tick **Use my own rate** and type it in as 1 of the currency you paid = … of the trip's currency. It's kept exactly, including when you edit the expense later."
+        ] },
+        { "type": "callout", "title": "Good to know", "text": "The reference rate is the latest one when you save, not the rate on the expense's date. Saving changes to an expense in another currency converts it again at the latest rate, unless it uses your own rate." },
+        { "type": "callout", "title": "Screenshot to add", "text": "Adding an expense in a foreign currency, with the converted amount showing and **Use my own rate** visible. Use a demo trip." },
+        { "type": "paragraph", "text": "Without signal, Zotikos shows a conversion from its last saved rates and labels it, for example “rates from 27 oct”. When the expense syncs, it's converted at the latest reference rate. If there's no saved rate for that currency yet, you'll be asked to type the rate in." },
+        { "type": "paragraph", "text": "The Ledger's **Needs a look** card flags a typed rate that's more than 3% away from that day's reference rate, like the card statement in the example above. A card or exchange-counter rate can be right, so it's only a check: tap **Keep typed rate** if it's right, or **Change the rate** to fix it. More in [Needs a look: checks in the Ledger](/guides/zotikos/needs-a-look-checks-in-the-ledger)." },
+        { "type": "callout", "title": "Screenshot to add", "text": "The **Needs a look** card flagging a typed rate, with **Keep typed rate** and **Change the rate**." },
+        { "type": "heading", "text": "Changing a trip's currency" },
+        { "type": "paragraph", "text": "The owner or a co-owner can change a trip's currency later, online, under **Trip settings › Money** (not on archived trips). If the trip already has expenses or payments, Zotikos asks whether to **keep them in** the old currency, so balances and Settle up show a line for each currency, or **convert them to** the new currency at today's rate, so there's one line and what everyone owes stays the same. Budgets move to the new currency at today's rate either way." },
+        { "type": "heading", "text": "Seeing the rate later" },
+        { "type": "paragraph", "text": "On a computer, select an expense in the **Ledger** to see the **Rate used**. A trip's CSV export lists each expense's rate and rate date. With Pro, **Insights › How did you pay?** has a **Paying abroad** card whose “What the rates did since you paid” line compares the rate each expense was counted at with today's rate. It isn't money lost, and it's kept apart from card fees on purpose." },
+        { "type": "faq", "items": [
+          { "q": "Why is my card statement different from the app?", "a": "The app converts at the reference rate; your card adds its own margin and any foreign transaction fee. To record what you actually paid, open the expense, tick **Use my own rate** and type the rate from your statement." },
+          { "q": "Is it cheaper to pay by card or cash abroad?", "a": "It depends on your card and where you change money. A card with no foreign transaction fee, paying in the local currency, is often the cheapest; airport exchange counters are often the most expensive." },
+          { "q": "Which currency are balances in?", "a": "The trip's currency, chosen under **Balances kept in** when the trip was made. The owner or a co-owner can change it later." }
+        ] },
+        { "type": "cta", "title": "Every currency, one ledger.", "text": "", "label": "Open Zotikos", "url": "https://zotikosapp.midnightpoetry.studio/" }
       ]
     }
   ]

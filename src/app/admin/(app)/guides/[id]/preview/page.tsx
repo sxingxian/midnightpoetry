@@ -31,7 +31,7 @@ export default async function PreviewPage({ params }: { params: Promise<{ id: st
         {g.standfirst ? <p className="standfirst">{g.standfirst}</p> : null}
       </header>
       <article className="prose" style={{ marginTop: 40 }}>
-        <BlockRenderer blocks={g.blocks} supabaseUrl={publicEnv().supabaseUrl} inlineAd={g.ads_enabled && g.ad_spots.includes("inline") ? ad : undefined} />
+        <BlockRenderer blocks={g.blocks} supabaseUrl={publicEnv().supabaseUrl} inlineAd={g.ads_enabled && g.search_visible !== false && g.ad_spots.includes("inline") ? ad : undefined} />
       </article>
     </div>
   );

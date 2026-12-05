@@ -85,7 +85,7 @@ describe("database security", () => {
     const guides = (await db.query<{ slug: string }>(`select slug from public.guides`)).rows.map((r) => r.slug);
     expect(guides).toContain("split-gst-service-charge");
     expect(guides).not.toContain("draft-one");
-    expect(guides.length).toBe(102); // the shipped studio guides: 12 each for Zyra, Zeno and Zora, 36 for Zotikos, 12 for Niko, 6 for Zorion, 12 for Morpho
+    expect(guides.length).toBe(91); // 102 shipped studio guides, less the 11 merged into others (the 7 flagship drafts aren't public)
   });
 
   it("shows scheduled guides only once they are due", async () => {
@@ -125,11 +125,11 @@ describe("database security", () => {
 
   it("keeps a revision for every edit and bumps the version", async () => {
     await as("authenticated", EDITOR, "aal2");
-    await db.exec(`update public.guides set title = 'How to split GST fairly' where slug = 'split-gst-service-charge'`);
+    await db.exec(`update public.guides set title = 'Even split or itemised?' where slug = 'even-split-or-itemised'`);
     await as("postgres");
-    const g = await db.query<{ version: number }>(`select version from public.guides where slug = 'split-gst-service-charge'`);
+    const g = await db.query<{ version: number }>(`select version from public.guides where slug = 'even-split-or-itemised'`);
     expect(g.rows[0]?.version).toBe(2);
-    const rev = await db.query(`select r.version from public.guide_revisions r join public.guides g on g.id = r.guide_id where g.slug = 'split-gst-service-charge'`);
+    const rev = await db.query(`select r.version from public.guide_revisions r join public.guides g on g.id = r.guide_id where g.slug = 'even-split-or-itemised'`);
     expect(rev.rows.length).toBe(1);
   });
 
@@ -293,7 +293,7 @@ describe("database security", () => {
     await as("anon");
     const r = await db.query<{ slug: string }>(`select g.slug from public.guides g join public.products p on p.id = g.product_id where p.slug = 'zyra'`);
     expect(r.rows.map((x) => x.slug)).toContain("swap-a-shift");
-    expect(r.rows.length).toBe(13);
+    expect(r.rows.length).toBe(12); // 11 published Zyra guides + this one
     await expect(db.query(`select guides_url from public.products`)).rejects.toThrow();
   });
 
@@ -314,5 +314,37 @@ describe("database security", () => {
     const t = await db.query<{ slug: string; title: string }>(`select slug, title from public.guides where slug in ('${slug}', 'how-exchange-rates-work')`);
     expect(t.rows.find((r) => r.slug === slug)?.title).toBe("Edited by hand");
     expect(t.rows.find((r) => r.slug === "how-exchange-rates-work")?.title).toBe("How exchange rates work in Zotikos");
+  });
+
+  it("hides pricing and account guides from search, with no ads, and anon can read the flag", async () => {
+    await as("anon");
+    const r = await db.query<{ slug: string; search_visible: boolean; ads_enabled: boolean }>(`select slug, search_visible, ads_enabled from public.guides where not search_visible order by slug`);
+    expect(r.rows.length).toBe(12);
+    expect(r.rows.every((g) => !g.ads_enabled)).toBe(true);
+    expect(r.rows.map((g) => g.slug)).toContain("guest-free-or-plus");
+  });
+
+  it("archives merged guides and redirects their old addresses; only migrations write redirects", async () => {
+    await as("anon");
+    const gone = await db.query(`select 1 from public.guides where slug in ('discounts-tips-and-other-charges', 'connect-discord-and-slack')`);
+    expect(gone.rows.length).toBe(0);
+    const r = await db.query<{ to_slug: string }>(
+      `select r.to_slug from public.guide_redirects r join public.products p on p.id = r.product_id where p.slug = 'zeno' and r.from_slug = 'discounts-tips-and-other-charges'`,
+    );
+    expect(r.rows[0]?.to_slug).toBe("split-gst-service-charge");
+    await expect(db.query(`select created_at from public.guide_redirects`)).rejects.toThrow();
+    const ins = `insert into public.guide_redirects (product_id, from_slug, to_slug) select id, 'a', 'b' from public.products where slug = 'zeno'`;
+    await expect(db.exec(ins)).rejects.toThrow();
+    await as("authenticated", OWNER, "aal2");
+    await expect(db.exec(ins)).rejects.toThrow();
+    await expect(db.exec(`delete from public.guide_redirects`)).rejects.toThrow();
+  });
+
+  it("adds the flagship rewrites as drafts, ready to redirect once the old guide is archived", async () => {
+    await as("postgres");
+    const d = await db.query<{ n: number }>(`select count(*)::int as n from public.guides where status = 'draft' and slug in ('how-to-split-a-restaurant-bill-with-service-charge-and-tax', 'how-to-build-a-fair-volunteer-roster', 'what-chance-of-rain-feels-like-and-uv-index-mean', 'how-to-pick-a-fair-meeting-point-for-a-group', 'cron-vs-rrule-for-monthly-and-nth-weekday-schedules', 'how-to-settle-group-trip-debts-in-the-fewest-transfers', 'how-exchange-rates-work-for-travel-expenses')`);
+    expect(d.rows[0]?.n).toBe(7);
+    const r = await db.query(`select 1 from public.guide_redirects where from_slug = 'settle-up-with-fewer-transfers' and to_slug = 'how-to-settle-group-trip-debts-in-the-fewest-transfers'`);
+    expect(r.rows.length).toBe(1);
   });
 });
