@@ -2,11 +2,12 @@ import "server-only";
 import { cache } from "react";
 import { createPublicClient } from "@/lib/supabase/server";
 import { DEFAULT_PAGES, type SitePage, type SitePageSlug } from "./site-pages";
-import { normaliseGuide, normaliseProduct, type Ad, type AdSettings, type Category, type Guide, type Product } from "./types";
+import { normaliseGuide, normaliseProduct, type Ad, type AdSettings, type Category, type DemoStep, type Guide, type Product } from "./types";
 
 // The public (anon) role can only read these columns; "*" would be refused.
-const PRODUCT_COLUMNS =
+const BASE_PRODUCT_COLUMNS =
   "id, slug, name, kind, headline, headline_em, headline_style, description, highlights, cta_label, cta_url, site_url, accent_dark, accent_light, button_dark, button_light, status, sort_order, created_at, updated_at";
+const PRODUCT_COLUMNS = `${BASE_PRODUCT_COLUMNS}, section, filter_group, status_label, logo_path, logo_tile, demo_kind, demo_key, demo_copy`;
 const GUIDE_COLUMNS =
   "id, product_id, category_id, slug, title, standfirst, blocks, start_here, meta_title, meta_description, author_name, status, publish_at, published_at, ads_enabled, ad_spots, search_visible, version, created_at, updated_at";
 /** Server log line for a failed public query (shows in Cloudflare → Workers → Logs). Never sent to the browser. */
@@ -17,12 +18,29 @@ function logFailure(what: string, error: { code?: string; message?: string } | n
 const GUIDE_LIST_COLUMNS = "id, product_id, category_id, slug, title, standfirst, start_here, search_visible, status, publish_at, published_at, updated_at";
 
 export const getLiveProducts = cache(async (): Promise<Product[]> => {
-  const { data, error } = await createPublicClient().from("products").select(PRODUCT_COLUMNS).eq("status", "live").order("sort_order");
+  const db = createPublicClient();
+  let { data, error }: { data: Record<string, unknown>[] | null; error: { code?: string; message?: string } | null } = await db.from("products").select(PRODUCT_COLUMNS).eq("status", "live").order("sort_order");
+  // The site can go live a few minutes before its migration (Deploy Supabase is run by hand).
+  // Until the new columns exist (42703 = undefined column), show the products without logos or demos.
+  if (error?.code === "42703") ({ data, error } = await db.from("products").select(BASE_PRODUCT_COLUMNS).eq("status", "live").order("sort_order"));
   if (error) {
     logFailure("products", error);
     throw new Error("Could not load products");
   }
   return (data ?? []).map(normaliseProduct);
+});
+
+/** Step-through demo screens; RLS limits anon to live products. */
+export const getDemoSteps = cache(async (): Promise<DemoStep[]> => {
+  const { data, error } = await createPublicClient()
+    .from("product_demo_steps")
+    .select("id, product_id, position, image_path, alt, caption, tap_x, tap_y, tap_label")
+    .order("position");
+  if (error) {
+    logFailure("demo steps", error);
+    return [];
+  }
+  return (data ?? []) as DemoStep[];
 });
 
 export const getCategories = cache(async (): Promise<Category[]> => {
@@ -48,7 +66,7 @@ export const getPublishedGuides = cache(async (): Promise<GuideListItem[]> => {
 
 export const getGuide = cache(async (productSlug: string, slug: string): Promise<{ guide: Guide; product: Product } | null> => {
   const db = createPublicClient();
-  const { data: product } = await db.from("products").select(PRODUCT_COLUMNS).eq("slug", productSlug).eq("status", "live").maybeSingle();
+  const { data: product } = await db.from("products").select(BASE_PRODUCT_COLUMNS).eq("slug", productSlug).eq("status", "live").maybeSingle();
   if (!product) return null;
   const { data: guide } = await db.from("guides").select(GUIDE_COLUMNS).eq("product_id", product.id).eq("slug", slug).maybeSingle();
   if (!guide) return null;

@@ -13,6 +13,13 @@ export function SiteFooter({ showCookieChoices = false, className = "" }: { show
         <a href="https://niko.midnightpoetry.studio/">Niko</a>
         <a href="https://zorion.midnightpoetry.studio/">Zorion</a>
         <a href="https://morpho.midnightpoetry.studio/">Morpho</a>
+        <a href="https://irori.midnightpoetry.studio/">irori</a>
+        <a href="https://zia.midnightpoetry.studio/">Zia</a>
+        <a href="https://digibook.midnightpoetry.studio/">digibook</a>
+        <a href="https://astro.midnightpoetry.studio/">Astro</a>
+        <a href="https://zephyr.midnightpoetry.studio/">Zephyr</a>
+        <a href="https://zorix.midnightpoetry.studio/">Zorix</a>
+        <a href="https://metadosi.midnightpoetry.studio/">Metadosi</a>
         <Link href="/guides">Guides</Link>
         <Link href="/about">About</Link>
         <Link href="/contact">Contact</Link>

@@ -81,7 +81,7 @@ describe("database security", () => {
     await db.exec(`insert into public.guides (product_id, slug, title, status) select id, 'draft-one', 'Draft', 'draft' from public.products where slug = 'zeno'`);
     await as("anon");
     const products = await db.query(`select slug from public.products order by sort_order`);
-    expect((products.rows as { slug: string }[]).map((r) => r.slug)).toEqual(["zyra", "zeno", "zora", "zotikos", "niko", "zorion", "morpho"]);
+    expect((products.rows as { slug: string }[]).map((r) => r.slug)).toEqual(["zyra", "zeno", "zora", "zotikos", "niko", "zorion", "morpho", "irori", "zia", "digibook", "astro", "zephyr", "zorix", "metadosi", "sxingxian", "theseahfamily"]);
     const guides = (await db.query<{ slug: string }>(`select slug from public.guides`)).rows.map((r) => r.slug);
     expect(guides).toContain("split-gst-service-charge");
     expect(guides).not.toContain("draft-one");
@@ -346,5 +346,66 @@ describe("database security", () => {
     expect(d.rows[0]?.n).toBe(7);
     const r = await db.query(`select 1 from public.guide_redirects where from_slug = 'settle-up-with-fewer-transfers' and to_slug = 'how-to-settle-group-trip-debts-in-the-fewest-transfers'`);
     expect(r.rows.length).toBe(1);
+  });
+
+  it("gives every product a logo and placement, and every app a built-in demo; the personal sites have none", async () => {
+    await as("anon");
+    const r = await db.query<{ slug: string; section: string; logo_path: string | null; demo_kind: string; demo_key: string | null }>(
+      `select slug, section, logo_path, demo_kind, demo_key from public.products order by sort_order`,
+    );
+    expect(r.rows).toHaveLength(16);
+    for (const p of r.rows) {
+      expect(p.logo_path).toMatch(/^\/brand\/[a-z0-9-]+\.(svg|png|webp)$/);
+      if (p.section === "apps") expect([p.demo_kind, p.demo_key]).toEqual(["builtin", expect.stringMatching(/^[a-z]+-[a-z]+$/)]);
+      else expect([p.slug, p.demo_kind]).toEqual([expect.stringMatching(/^(sxingxian|theseahfamily)$/), "none"]);
+    }
+  });
+
+  it("checks logo paths, demo words and that a built-in demo names its demo", async () => {
+    await as("postgres");
+    await expect(db.exec(`update public.products set logo_path = 'https://evil.example/x.svg' where slug = 'zeno'`)).rejects.toThrow();
+    await expect(db.exec(`update public.products set logo_path = 'products/x.svg' where slug = 'zeno'`)).rejects.toThrow();
+    await expect(db.exec(`update public.products set demo_key = null where slug = 'zeno'`)).rejects.toThrow();
+    await expect(db.exec(`update public.products set demo_copy = '[]' where slug = 'zeno'`)).rejects.toThrow();
+    await expect(db.exec(`update public.products set section = 'side' where slug = 'zeno'`)).rejects.toThrow();
+    await db.exec(`update public.products set logo_path = 'products/0b5a-logo.webp' where slug = 'zeno'`);
+    await db.exec(`update public.products set logo_path = '/brand/zeno.png' where slug = 'zeno'`);
+  });
+
+  it("demo screens: anyone reads those of live products, only editors with a second step write them", async () => {
+    await as("postgres");
+    await db.exec(`insert into public.products (slug, name, status) values ('draft-app', 'Draft app', 'draft')`);
+    const step = (slug: string, pos: number) =>
+      `insert into public.product_demo_steps (product_id, position, image_path, alt) select id, ${pos}, 'demos/abc-1.webp', 'A screen' from public.products where slug = '${slug}'`;
+    await as("anon");
+    await expect(db.exec(step("zeno", 1))).rejects.toThrow();
+    await as("authenticated", PENDING);
+    await expect(db.exec(step("zeno", 1))).rejects.toThrow();
+    await as("authenticated", EDITOR, "aal1");
+    await expect(db.exec(step("zeno", 1))).rejects.toThrow();
+    await as("authenticated", EDITOR);
+    await db.exec(step("zeno", 1));
+    await db.exec(step("draft-app", 1));
+    await expect(db.exec(step("zeno", 7))).rejects.toThrow();
+    await expect(db.exec(step("zeno", 1))).rejects.toThrow(); // one screen per number
+    await expect(db.exec(`insert into public.product_demo_steps (product_id, position, image_path, alt) select id, 2, 'guides/abc.webp', 'x' from public.products where slug = 'zeno'`)).rejects.toThrow();
+    await expect(db.exec(`insert into public.product_demo_steps (product_id, position, image_path, alt, tap_x) select id, 2, 'demos/abc.webp', 'x', 50 from public.products where slug = 'zeno'`)).rejects.toThrow();
+    await as("anon");
+    const seen = await db.query<{ n: number }>(`select count(*)::int as n from public.product_demo_steps`);
+    expect(seen.rows[0]!.n).toBe(1); // the draft product's screen stays hidden
+    await expect(db.query(`select updated_by from public.product_demo_steps`)).rejects.toThrow(/permission/);
+    await as("postgres");
+    const audit = await db.query<{ n: number }>(`select count(*)::int as n from public.audit_events where entity = 'product_demo_steps'`);
+    expect(audit.rows[0]!.n).toBeGreaterThanOrEqual(2);
+  });
+
+  it("lets editors upload logos and demo screens into their own folders only", async () => {
+    await as("postgres");
+    const r = await db.query<{ ok: boolean }>(`
+      select (('products/abc-1.webp' ~ '^(guides|ads|products|demos)/[a-z0-9-]+\.(webp|png|jpg)$')
+          and not ('brand/x.svg' ~ '^(guides|ads|products|demos)/[a-z0-9-]+\.(webp|png|jpg)$')) as ok`);
+    expect(r.rows[0]!.ok).toBe(true);
+    const pol = await db.query<{ n: number }>(`select count(*)::int as n from pg_policies where tablename = 'objects' and qual is null and with_check like '%products|demos%'`);
+    expect(pol.rows[0]!.n).toBe(1);
   });
 });

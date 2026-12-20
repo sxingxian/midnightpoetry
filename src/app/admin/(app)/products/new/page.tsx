@@ -1,3 +1,4 @@
+import { publicEnv } from "@/lib/env";
 import { requireAdmin } from "@/lib/auth";
 import { ProductForm } from "@/components/admin/ProductForm";
 
@@ -12,7 +13,7 @@ export default async function NewProductPage() {
         <h1>New product</h1>
       </div>
       <div className="a-section">
-        <ProductForm canEdit />
+        <ProductForm canEdit supabaseUrl={publicEnv().supabaseUrl} />
       </div>
     </>
   );
