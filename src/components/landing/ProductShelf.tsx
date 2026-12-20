@@ -45,6 +45,7 @@ export function ProductShelf({ items, also }: { items: ShelfItem[]; also: ShelfI
   const opener = useRef<HTMLElement | null>(null);
   useScrollLock(open !== null);
 
+  const usedGroups = new Set(items.map((p) => p.group)).size;
   const visible = useMemo(() => items.filter((p) => group === "all" || p.group === group), [items, group]);
   const withDemo = visible.filter((p) => p.demo);
   const current = items.find((p) => p.slug === open) ?? null;
@@ -71,6 +72,7 @@ export function ProductShelf({ items, also }: { items: ShelfItem[]; also: ShelfI
 
   return (
     <>
+      {usedGroups > 1 ? (
       <div className="shelf-filters" role="group" aria-label="Show apps for">
         <button type="button" aria-pressed={group === "all"} onClick={() => setGroup("all")}>
           All {items.length}
@@ -84,6 +86,7 @@ export function ProductShelf({ items, also }: { items: ShelfItem[]; also: ShelfI
           ) : null;
         })}
       </div>
+      ) : null}
 
       <div className="shelf-grid" data-rv="">
         {items.map((p) => (
@@ -131,7 +134,7 @@ export function ProductShelf({ items, also }: { items: ShelfItem[]; also: ShelfI
                   <Logo p={p} size={44} />
                   <span className="t">
                     <b>{p.name}</b>
-                    <span>{p.description}</span>
+                    <span>{p.kind && p.kind !== p.status ? p.kind : p.description}</span>
                   </span>
                   <span className="tag">{p.status} ↗</span>
                 </a>

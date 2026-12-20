@@ -123,7 +123,8 @@ export default async function Home() {
           {apps.length ? (
             <>
               <p className="glow" data-rv="" data-d="120" style={{ margin: "18px 0 0", maxWidth: 640, fontSize: 17, lineHeight: 1.6, color: "var(--ink-2)" }}>
-                {apps.length === 1 ? "One app" : `${apps.length} apps`} from the studio. Most have a small demo you can try right here, with sample data. Nothing is saved, and nothing leaves the page.
+                {apps.length === 1 ? "One app" : `${apps.length} apps`} from the studio.
+                {apps.some((a) => a.demo) ? " Most have a small demo you can try right here, with sample data. Nothing is saved, and nothing leaves the page." : ""}
               </p>
               <ProductShelf items={apps} also={also} />
             </>
