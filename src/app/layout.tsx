@@ -5,6 +5,7 @@ import { GeistMono } from "geist/font/mono";
 import { headers } from "next/headers";
 import { getAdSettings } from "@/lib/content/queries";
 import "./globals.css";
+import "./demos.css";
 
 const instrument = localFont({
   src: [

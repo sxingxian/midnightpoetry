@@ -4,9 +4,11 @@ import { ScrollFx } from "@/components/landing/ScrollFx";
 import SplitText from "@/components/vendor/react-bits/SplitText";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
-import { getCategories, getLiveProducts, getPublishedGuides } from "@/lib/content/queries";
-import type { Product } from "@/lib/content/types";
-import { readableOn } from "@/lib/ads";
+import { ProductShelf } from "@/components/landing/ProductShelf";
+import { getCategories, getDemoSteps, getLiveProducts, getPublishedGuides } from "@/lib/content/queries";
+import type { DemoStep, Product } from "@/lib/content/types";
+import { toShelfItem } from "@/lib/content/shelf";
+import { publicEnv } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
@@ -50,53 +52,12 @@ async function loadGuideDoors(products: Product[]): Promise<GuideDoor[]> {
   }
 }
 
-function ProductCard({ p, delay }: { p: Product; delay: number }) {
-  const style = {
-    "--pa": p.accent_dark,
-    "--pb": p.button_dark,
-    "--pbf": readableOn(p.button_dark),
-    "--pa-l": p.accent_light,
-    "--pb-l": p.button_light,
-    "--pbf-l": readableOn(p.button_light),
-  } as React.CSSProperties;
-  return (
-    <article className="product-card" data-rv="" data-d={delay} style={style}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-        <span className="kind product-accent">
-          {p.name} · {p.kind}
-        </span>
-        <span className="mono" style={{ fontSize: 11, color: "var(--muted)" }}>
-          LIVE
-        </span>
-      </div>
-      <h3 className={p.headline_style === "sans" ? "sans" : "serif"}>
-        {p.headline} {p.headline_style === "sans" ? <span className="product-accent">{p.headline_em}</span> : <em className="product-accent">{p.headline_em}</em>}
-      </h3>
-      <p>{p.description}</p>
-      {p.highlights.length ? (
-        <dl>
-          {p.highlights.map((h) => (
-            <div key={h.label}>
-              <dt>{h.label}</dt>
-              <dd>{h.value}</dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
-      {p.cta_url ? (
-        <div style={{ marginTop: 6 }}>
-          <a className="btn press product-btn" href={p.cta_url}>
-            {p.cta_label}
-          </a>
-        </div>
-      ) : null}
-    </article>
-  );
-}
-
 export default async function Home() {
   const products = await loadProducts();
-  const doors = await loadGuideDoors(products);
+  const [doors, steps] = await Promise.all([loadGuideDoors(products), products.some((p) => p.demo_kind === "steps") ? getDemoSteps() : Promise.resolve<DemoStep[]>([])]);
+  const supabaseUrl = publicEnv().supabaseUrl;
+  const apps = products.filter((p) => p.section === "apps").map((p) => toShelfItem(p, steps, supabaseUrl));
+  const also = products.filter((p) => p.section === "also").map((p) => toShelfItem(p, steps, supabaseUrl));
 
   return (
     <div className="landing">
@@ -159,12 +120,13 @@ export default async function Home() {
               Evening. Here&apos;s what got made <em className="accent-em">today.</em>
             </span>
           </h2>
-          {products.length ? (
-            <div className="product-grid" data-count={products.length}>
-              {products.map((p, i) => (
-                <ProductCard key={p.id} p={p} delay={i * 80} />
-              ))}
-            </div>
+          {apps.length ? (
+            <>
+              <p className="glow" data-rv="" data-d="120" style={{ margin: "18px 0 0", maxWidth: 640, fontSize: 17, lineHeight: 1.6, color: "var(--ink-2)" }}>
+                {apps.length === 1 ? "One app" : `${apps.length} apps`} from the studio. Most have a small demo you can try right here, with sample data. Nothing is saved, and nothing leaves the page.
+              </p>
+              <ProductShelf items={apps} also={also} />
+            </>
           ) : (
             <p className="glow" style={{ marginTop: 40, color: "var(--ink-2)" }}>
               The products are being polished. Come back at dawn.
