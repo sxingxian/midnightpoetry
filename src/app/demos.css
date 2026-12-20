@@ -40,10 +40,31 @@
 .shelf-also .tag { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
 
 /* The Try it panel: a modal dialog on wide screens, a bottom sheet on phones. */
-.demo-dialog { width: min(1120px, calc(100vw - 48px)); max-height: min(820px, calc(100dvh - 48px)); padding: 0; border: 1px solid var(--line-2); border-radius: 28px; background: var(--surface); color: var(--ink); box-shadow: 0 40px 120px rgba(0, 0, 0, 0.45); overflow: hidden; }
-.demo-dialog::backdrop { background: rgba(4, 6, 15, 0.72); }
-.demo-dialog[open] { display: flex; flex-direction: column; animation: demo-in 260ms var(--ease-out); }
-@keyframes demo-in { from { opacity: 0; transform: translateY(12px) scale(0.985); } }
+/* Anchored near the top rather than centred, so when a demo finishes loading the panel grows downward instead of jumping. */
+.demo-dialog { margin: max(24px, 6dvh) auto auto; width: min(1120px, calc(100vw - 48px)); max-height: min(860px, calc(100dvh - max(48px, 12dvh))); padding: 0; border: 1px solid var(--line-2); border-radius: 28px; background: var(--surface); color: var(--ink); box-shadow: 0 40px 120px rgba(0, 0, 0, 0.45); overflow: hidden; }
+.demo-dialog::backdrop { background: rgba(4, 6, 15, 0.72); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); animation: demo-backdrop-in 260ms var(--ease-out); }
+.demo-dialog[open] { display: flex; flex-direction: column; animation: demo-in 360ms var(--ease-out); }
+/* Leaving: a quicker, quieter exit than the entrance. */
+.demo-dialog[data-closing] { animation: demo-out 200ms cubic-bezier(0.4, 0, 1, 1) forwards; pointer-events: none; }
+.demo-dialog[data-closing]::backdrop { animation: demo-backdrop-out 200ms ease-in forwards; }
+@keyframes demo-in { from { opacity: 0; transform: translateY(16px) scale(0.97); } }
+@keyframes demo-out { to { opacity: 0; transform: translateY(8px) scale(0.98); } }
+@keyframes demo-backdrop-in { from { opacity: 0; } }
+@keyframes demo-backdrop-out { to { opacity: 0; } }
+
+/* Inside the panel: the demo rises in a beat after the panel, the side text a beat later. */
+.demo-enter { animation: demo-rise 420ms var(--ease-out) 80ms both; }
+.demo-enter.late { animation-delay: 160ms; }
+@keyframes demo-rise { from { opacity: 0; transform: translateY(10px); } }
+.demo-stage { min-height: 460px; }
+
+/* While a demo downloads: its rough shape, shimmering. Waits 150 ms, so a fast load never flashes it. */
+.demo-skeleton { display: flex; flex-direction: column; gap: 12px; animation: demo-rise 300ms var(--ease-out) 150ms both; }
+.demo-skeleton .sk { display: block; border-radius: 12px; background: linear-gradient(90deg, var(--chip) 0%, color-mix(in srgb, var(--ink) 9%, var(--chip)) 50%, var(--chip) 100%); background-size: 220% 100%; animation: demo-shimmer 1.3s linear infinite; }
+.demo-skeleton .sk-block { height: 190px; border-radius: 16px; }
+.demo-skeleton .sk-line { height: 14px; }
+.demo-skeleton .sk-pill { width: 96px; height: 44px; border-radius: 999px; }
+@keyframes demo-shimmer { from { background-position: 120% 0; } to { background-position: -120% 0; } }
 .demo-top { display: flex; align-items: center; gap: 14px; padding: 16px 20px; border-bottom: 1px solid var(--line); }
 .demo-top .shelf-logo { width: 40px; height: 40px; border-radius: 11px; }
 .demo-top h2 { margin: 0; font-size: 18px; font-weight: 600; }
@@ -60,8 +81,12 @@
 .demo-side .go .links a, .demo-side .go .links button { color: var(--ink-2); background: none; border: 0; padding: 0; font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; }
 @media (max-width: 760px) {
   .demo-dialog { width: 100vw; max-width: 100vw; max-height: calc(100dvh - 40px); margin: auto 0 0; border-radius: 24px 24px 0 0; border-bottom: 0; }
-  .demo-dialog[open] { animation: demo-up 280ms var(--ease-out); }
+  .demo-dialog[open] { animation: demo-up 380ms var(--ease-out); }
+  .demo-dialog[data-closing] { animation: demo-down 220ms cubic-bezier(0.4, 0, 1, 1) forwards; }
+  .demo-stage { min-height: 300px; }
   .demo-body { flex-direction: column; }
+  /* Stacked on phones: each half keeps its own height and the sheet scrolls (without this they squeeze and overlap). */
+  .demo-stage, .demo-side { flex: none; }
   .demo-stage, .demo-side { padding: 18px; }
   .demo-side { border-left: 0; border-top: 1px solid var(--line); }
   .demo-side h3 { font-size: 26px; }
@@ -71,7 +96,8 @@
   .demo-top .shelf-logo { width: 34px; height: 34px; }
   .demo-top .btn-ghost { padding: 0 12px; font-size: 13px; }
 }
-@keyframes demo-up { from { transform: translateY(40px); opacity: 0; } }
+@keyframes demo-up { from { transform: translateY(100%); } }
+@keyframes demo-down { to { transform: translateY(100%); } }
 
 /* Shared pieces used inside demos */
 .demo-note { margin: 0; font-size: 14px; color: var(--ink-2); line-height: 1.5; }

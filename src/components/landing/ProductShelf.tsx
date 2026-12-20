@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { DEMOS } from "@/components/demos/registry";
+import { DEMOS, preloadDemo } from "@/components/demos/registry";
 import StepsDemo from "@/components/demos/StepsDemo";
 import type { ShelfItem } from "@/lib/content/shelf";
 import type { FilterGroup } from "@/lib/content/types";
@@ -41,6 +41,8 @@ export function ProductShelf({ items, also }: { items: ShelfItem[]; also: ShelfI
   const [group, setGroup] = useState<FilterGroup | "all">("all");
   const [open, setOpen] = useState<string | null>(null);
   const [run, setRun] = useState(0); // bump to restart the open demo
+  const [closing, setClosing] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   useScrollLock(open !== null);
@@ -57,15 +59,26 @@ export function ProductShelf({ items, also }: { items: ShelfItem[]; also: ShelfI
     if (open && !d.open) d.showModal();
     if (!open && d.open) d.close();
   }, [open]);
+  useEffect(() => () => void (closeTimer.current && clearTimeout(closeTimer.current)), []);
 
   function show(slug: string, from?: HTMLElement) {
     if (from) opener.current = from;
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    setClosing(false);
     setRun((n) => n + 1);
     setOpen(slug);
   }
   function onClose() {
     setOpen(null);
+    setClosing(false);
     opener.current?.focus();
+  }
+  /** Play the panel's exit (a fade, or a slide down on phones) before it closes. */
+  function requestClose() {
+    if (closing || !open) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    setClosing(true);
+    closeTimer.current = setTimeout(() => setOpen(null), reduced ? 0 : 200);
   }
 
   const Demo = current?.demo?.kind === "builtin" && current.demo.key ? DEMOS[current.demo.key] : null;
@@ -104,7 +117,15 @@ export function ProductShelf({ items, also }: { items: ShelfItem[]; also: ShelfI
             {p.facts ? <p className="facts">{p.facts}</p> : null}
             <div className="shelf-actions">
               {p.demo ? (
-                <button type="button" className="shelf-try press" aria-haspopup="dialog" onClick={(e) => show(p.slug, e.currentTarget)}>
+                <button
+                  type="button"
+                  className="shelf-try press"
+                  aria-haspopup="dialog"
+                  onPointerEnter={() => preloadDemo(p.demo?.key)}
+                  onFocus={() => preloadDemo(p.demo?.key)}
+                  onTouchStart={() => preloadDemo(p.demo?.key)}
+                  onClick={(e) => show(p.slug, e.currentTarget)}
+                >
                   <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M7 4.5v15l12.5-7.5z" />
                   </svg>
@@ -144,7 +165,16 @@ export function ProductShelf({ items, also }: { items: ShelfItem[]; also: ShelfI
         </section>
       ) : null}
 
-      <dialog ref={dialog} className="demo-dialog" aria-labelledby="demo-title" onClose={onClose} onCancel={() => setOpen(null)} data-lenis-prevent="" style={current ? colourVars(current) : undefined}>
+      <dialog ref={dialog} className="demo-dialog" aria-labelledby="demo-title" onClose={onClose}
+        onCancel={(e) => {
+          e.preventDefault();
+          requestClose();
+        }}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) requestClose(); // a click on the backdrop
+        }}
+        data-closing={closing ? "" : undefined}
+        data-lenis-prevent="" style={current ? colourVars(current) : undefined}>
         {current?.demo ? (
           <>
             <header className="demo-top">
@@ -156,18 +186,18 @@ export function ProductShelf({ items, also }: { items: ShelfItem[]; also: ShelfI
               <button type="button" className="btn-ghost" onClick={() => setRun((n) => n + 1)} style={{ borderRadius: 999 }}>
                 Start over
               </button>
-              <button type="button" className="icon-btn" aria-label="Close demo" onClick={() => setOpen(null)}>
+              <button type="button" className="icon-btn" aria-label="Close demo" onClick={requestClose}>
                 <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
                   <path d="M6 6l12 12M18 6L6 18" />
                 </svg>
               </button>
             </header>
             <div className="demo-body">
-              <div className="demo-stage" key={`${current.slug}-${run}`}>
+              <div className="demo-stage demo-enter" key={`${current.slug}-${run}`}>
                 <p className="demo-note">{current.demo.intro}</p>
                 {Demo ? <Demo /> : <StepsDemo steps={current.demo.screens} />}
               </div>
-              <aside className="demo-side" aria-label={`About ${current.name}`}>
+              <aside className="demo-side demo-enter late" key={`side-${current.slug}`} aria-label={`About ${current.name}`}>
                 <h3>
                   {current.headline} <em style={{ color: "var(--pa)" }}>{current.em}</em>
                 </h3>
@@ -188,7 +218,7 @@ export function ProductShelf({ items, also }: { items: ShelfItem[]; also: ShelfI
                   <div className="links">
                     {current.visitHref && current.visitHref !== current.ctaUrl ? <a href={current.visitHref}>{current.visitLabel}</a> : <span />}
                     {nextDemo && nextDemo.slug !== current.slug ? (
-                      <button type="button" onClick={() => show(nextDemo.slug)}>
+                      <button type="button" onPointerEnter={() => preloadDemo(nextDemo.demo?.key)} onFocus={() => preloadDemo(nextDemo.demo?.key)} onClick={() => show(nextDemo.slug)}>
                         Next demo: {nextDemo.name} →
                       </button>
                     ) : null}

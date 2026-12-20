@@ -33,7 +33,7 @@ const row = (extra: Record<string, unknown> = {}) =>
 
 describe("built-in demos", () => {
   it("every demo in the catalogue has a component, and every component is in the catalogue", () => {
-    const loaded = [...registry.matchAll(/"([a-z]+-[a-z]+)": dynamic/g)].map((m) => m[1]);
+    const loaded = [...registry.matchAll(/"([a-z]+-[a-z]+)": \(\) => import/g)].map((m) => m[1]);
     expect(loaded.sort()).toEqual([...DEMO_KEYS].sort());
     for (const d of BUILTIN_DEMOS) expect(d.steps).toHaveLength(3);
   });
