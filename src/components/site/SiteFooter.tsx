@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { hasPublishedStories } from "@/lib/content/queries";
 import { CookieChoices } from "./CookieChoices";
 
-export function SiteFooter({ showCookieChoices = false, className = "" }: { showCookieChoices?: boolean; className?: string }) {
+export async function SiteFooter({ showCookieChoices = false, className = "" }: { showCookieChoices?: boolean; className?: string }) {
+  const stories = await hasPublishedStories();
   return (
     <footer className={`site-footer wrap ${className}`} data-foot>
       <span className="glow">© {new Date().getFullYear()} Midnight Poetry Studio · Made after dark.</span>
@@ -20,6 +22,7 @@ export function SiteFooter({ showCookieChoices = false, className = "" }: { show
         <a href="https://zephyr.midnightpoetry.studio/">Zephyr</a>
         <a href="https://zorix.midnightpoetry.studio/">Zorix</a>
         <a href="https://metadosi.midnightpoetry.studio/">Metadosi</a>
+        {stories ? <Link href="/stories">Stories</Link> : null}
         <Link href="/guides">Guides</Link>
         <Link href="/about">About</Link>
         <Link href="/contact">Contact</Link>

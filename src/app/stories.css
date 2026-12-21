@@ -1,0 +1,76 @@
+/* Stories: the hub, a story, and the row on the landing page. Colours and type come from globals.css. */
+.stories-hero { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px 48px; margin-top: 40px; }
+.stories-hero h1 { margin: 0; max-width: 700px; font-family: var(--font-serif); font-weight: 400; font-size: clamp(46px, 6vw, 84px); line-height: 0.98; }
+.stories-hero h1 em { display: block; }
+.stories-hero p { flex: 0 1 350px; margin: 0; font-size: 17px; line-height: 1.6; color: var(--ink-2); }
+.stories-filter { margin-top: 36px; padding-bottom: 22px; border-bottom: 1px solid var(--line); }
+.stories-filter .mono { font-size: 11px; opacity: 0.75; }
+
+/* Covers keep their shape before the picture arrives, so nothing jumps. */
+.story-cover { display: block; overflow: hidden; border-radius: 16px; background: #0b1030; aspect-ratio: 16 / 10; }
+.story-cover.wide { aspect-ratio: 2 / 1; }
+.story-cover img, .story-cover svg { width: 100%; height: 100%; object-fit: cover; }
+.story-cover.drawn { background: linear-gradient(180deg, #1c2453, #6b4f78 62%, #c98568); }
+.story-cover.drawn[data-kind="build"] { background: linear-gradient(180deg, #0d1a3c, #22557a 62%, #7fb7b4); }
+.story-cover.drawn[data-kind="note"] { background: linear-gradient(180deg, #2a1c46, #5a4a94 62%, #b9a6dd); }
+
+.story-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 0; font-size: 14px; color: var(--muted); }
+.story-kind { font-weight: 500; color: var(--accent-text); }
+
+/* The title's link covers the whole card, so the card is one target with one name for screen readers. */
+.story-card { position: relative; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.story-card-text { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.story-card h2, .story-card h3 { margin: 0; font-family: var(--font-serif); font-weight: 400; font-size: 30px; line-height: 1.08; text-wrap: balance; overflow-wrap: anywhere; }
+.story-card h2 a, .story-card h3 a { color: var(--ink); text-decoration: none; }
+.story-card h2 a::after, .story-card h3 a::after { content: ""; position: absolute; inset: 0; border-radius: 16px; }
+.story-card a:focus-visible { outline: none; }
+.story-card a:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 4px; }
+.story-standfirst { margin: 0; max-width: 56ch; font-size: 15px; line-height: 1.55; color: var(--ink-2); }
+.story-card .story-cover img, .story-card .story-cover svg { transition: transform 420ms var(--ease-out); }
+@media (hover: hover) and (pointer: fine) {
+  .story-card:hover .story-cover img, .story-card:hover .story-cover svg { transform: scale(1.025); }
+  .story-card:hover h2 a, .story-card:hover h3 a { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
+}
+
+.story-card.lead { flex-flow: row wrap; align-items: center; gap: 28px 48px; margin-top: 40px; }
+.story-card.lead .story-cover { flex: 999 1 min(100%, 600px); }
+.story-card.lead .story-card-text { flex: 1 1 min(100%, 340px); gap: 14px; }
+.story-card.lead h2 { font-size: clamp(42px, 4.6vw, 60px); line-height: 1; }
+.story-card.lead .story-standfirst { font-size: 18px; line-height: 1.6; }
+
+/* On the landing page the sky moves behind the words, so these sit on the same glass as the product cards. */
+.story-card.glass { padding: 14px 14px 24px; border-radius: 26px; background: var(--card); border: 1px solid var(--line); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+.story-card.glass .story-card-text { padding-inline: 10px; }
+.stories-row-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px 32px; }
+
+/* Two large, then three across. "even" is always three across. */
+.stories-list { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 56px 32px; margin-top: 64px; }
+.stories-list > * { grid-column: span 2; }
+.stories-list:not(.even) > :nth-child(-n + 2) { grid-column: span 3; }
+.stories-list.even { margin-top: 28px; }
+@media (max-width: 900px) { .stories-list > *, .stories-list:not(.even) > :nth-child(-n + 2) { grid-column: span 3; } }
+@media (max-width: 620px) { .stories-list { gap: 44px; margin-top: 48px; } .stories-list > *, .stories-list:not(.even) > :nth-child(-n + 2) { grid-column: 1 / -1; } }
+.stories-more { margin-top: 104px; }
+.stories-more > h2 { margin: 0; font-family: var(--font-serif); font-weight: 400; font-size: clamp(36px, 4vw, 48px); line-height: 1.05; }
+
+/* A story */
+.story-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 20px 56px; margin: 44px 0 36px; }
+.story-head > div:first-child { flex: 999 1 min(100%, 560px); min-width: 0; }
+.story-head-side { flex: 1 1 min(100%, 320px); min-width: 0; }
+.story-head h1 { margin: 16px 0 0; font-family: var(--font-serif); font-weight: 400; font-size: clamp(48px, 7vw, 92px); line-height: 0.97; text-wrap: balance; overflow-wrap: anywhere; }
+.story-lede { margin: 0; font-size: 20px; line-height: 1.55; color: var(--ink-2); }
+.story-by { margin: 12px 0 0; font-size: 14px; color: var(--muted); }
+.story-customer { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 20px; margin-top: 32px; padding: 20px 24px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); }
+.story-customer img { width: auto; max-width: 140px; height: 48px; object-fit: contain; border-radius: 8px; }
+.story-customer p { flex: 1 1 200px; display: flex; flex-direction: column; gap: 2px; margin: 0; font-size: 15px; color: var(--ink-2); }
+.story-customer strong { font-family: var(--font-serif); font-weight: 400; font-size: 26px; line-height: 1.15; color: var(--ink); }
+.story-customer a { display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; color: var(--accent-text); text-underline-offset: 3px; }
+.story-glance { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 22px 36px; margin: 36px 0 0; padding-bottom: 36px; border-bottom: 1px solid var(--line); }
+.story-glance dt { font-size: 14px; font-weight: 600; color: var(--accent-text); }
+.story-glance dd { margin: 6px 0 0; font-size: 16px; line-height: 1.5; color: var(--ink-2); }
+.story-foot { margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--line); font-size: 15px; color: var(--muted); }
+.prose > h2:first-child { margin-top: 0; }
+@media (max-width: 700px) { .story-cover.wide { aspect-ratio: 4 / 3; } .story-head { margin: 28px 0; } .stories-more { margin-top: 72px; } }
+
+.story-preview { padding: 32px clamp(16px, 4vw, 48px); border-radius: 16px; background: var(--page); color: var(--ink); }
+.story-preview .story-head { margin-top: 0; }

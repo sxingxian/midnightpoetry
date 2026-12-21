@@ -4,8 +4,12 @@ import { useKeptForm } from "@/components/admin/useKeptForm";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { saveGuide, uploadGuideImage } from "@/app/admin/(app)/guides/actions";
-import { BLOCK_LABELS, emptyBlock, type Block, type BlockType } from "@/lib/content/blocks";
+import { emptyBlock } from "@/lib/content/blocks";
+import { slugify } from "@/lib/content/slug";
 import type { Category, Guide, Product } from "@/lib/content/types";
+import { BlockListEditor, picturesDescribed, useBlocks } from "./BlockListEditor";
+import { Checks } from "./Checks";
+import { toLocalInput } from "./localTime";
 import { Result, StatusPill } from "./ui";
 
 type Props = {
@@ -18,34 +22,9 @@ type Props = {
   defaultAuthor: string;
 };
 
-const TYPES: BlockType[] = ["heading", "paragraph", "list", "callout", "table", "faq", "image", "cta"];
-
-function toLocalInput(iso: string | null | undefined) {
-  if (!iso) return "";
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-/** Re-encode to WebP in the browser: strips EXIF/location data and keeps files small. */
-async function toWebp(file: File): Promise<File> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, 1600 / bitmap.width);
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  const blob = await new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("encode"))), "image/webp", 0.85));
-  return new File([blob], "image.webp", { type: "image/webp" });
-}
-
 export function GuideEditor({ guide, products, categories, canEdit, siteUrl, supabaseUrl, defaultAuthor }: Props) {
   const [state, action, pending, discard] = useKeptForm(saveGuide, {});
-  // Each block keeps a stable key so reordering never mixes up half-typed fields.
-  const [items, setItems] = useState<{ key: string; b: Block }[]>(() =>
-    (guide?.blocks ?? [emptyBlock("callout"), emptyBlock("heading"), emptyBlock("paragraph")]).map((b, i) => ({ key: `k${i}-${Math.random().toString(36).slice(2)}`, b })),
-  );
-  const blocks = items.map((x) => x.b);
+  const [items, setItems, blocks] = useBlocks(guide?.blocks ?? [emptyBlock("callout"), emptyBlock("heading"), emptyBlock("paragraph")]);
   const [productId, setProductId] = useState(guide?.product_id ?? products[0]?.id ?? "");
   const [title, setTitle] = useState(guide?.title ?? "");
   const [slug, setSlug] = useState(guide?.slug ?? "");
@@ -61,30 +40,17 @@ export function GuideEditor({ guide, products, categories, canEdit, siteUrl, sup
   const cats = categories.filter((c) => c.product_id === productId);
   const status = guide?.status ?? "draft";
 
-  const update = (i: number, b: Block) => setItems((all) => all.map((x, j) => (j === i ? { ...x, b } : x)));
-  const move = (i: number, d: -1 | 1) =>
-    setItems((all) => {
-      const j = i + d;
-      if (j < 0 || j >= all.length) return all;
-      const copy = [...all];
-      [copy[i], copy[j]] = [copy[j]!, copy[i]!];
-      return copy;
-    });
-  const remove = (i: number) => setItems((all) => all.filter((_, j) => j !== i));
-  const add = (t: BlockType) => setItems((all) => [...all, { key: `n-${Math.random().toString(36).slice(2)}`, b: emptyBlock(t) }]);
-
   const checks = useMemo(
     () => [
       { ok: title.trim().length > 0, label: "Title set" },
       { ok: blocks.length > 0, label: "Has content" },
       { ok: metaTitle.length > 0 && metaTitle.length <= 60, label: "Search title is 1–60 characters" },
       { ok: metaDesc.length >= 70 && metaDesc.length <= 160, label: "Search description is 70–160 characters" },
-      { ok: blocks.every((b) => b.type !== "image" || (b.path && b.alt.trim())), label: "Every image has alt text" },
+      { ok: picturesDescribed(blocks), label: "Every image has alt text" },
     ],
     [title, blocks, metaTitle, metaDesc],
   );
 
-  let headingCount = 0;
   const showAdMarker = adsEnabled && spots.includes("inline");
 
   return (
@@ -136,14 +102,7 @@ export function GuideEditor({ guide, products, categories, canEdit, siteUrl, sup
               value={title}
               onChange={(e) => {
                 setTitle(e.target.value);
-                if (!slugTouched)
-                  setSlug(
-                    e.target.value
-                      .toLowerCase()
-                      .replace(/[^a-z0-9]+/g, "-")
-                      .replace(/^-|-$/g, "")
-                      .slice(0, 80),
-                  );
+                if (!slugTouched) setSlug(slugify(e.target.value));
               }}
               maxLength={140}
               required
@@ -155,51 +114,15 @@ export function GuideEditor({ guide, products, categories, canEdit, siteUrl, sup
             <textarea id="standfirst" name="standfirst" className="a-textarea" defaultValue={guide?.standfirst} maxLength={400} rows={2} />
           </div>
 
-          <ol className="blocks" aria-label="Guide content">
-            {items.map(({ key, b }, i) => {
-              if (b.type === "heading") headingCount++;
-              const marker = showAdMarker && b.type === "heading" && headingCount === 3;
-              return (
-                <li key={key} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  {marker ? <div className="ad-marker">Ad slot · the in-article ad appears here, after the 2nd section. Added automatically.</div> : null}
-                  <div className="block">
-                    <div className="block-head">
-                      <span className="block-type">
-                        {i + 1}. {BLOCK_LABELS[b.type]}
-                      </span>
-                      <span className="a-row">
-                        <button type="button" className="a-btn sm" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`Move block ${i + 1} up`}>
-                          ↑
-                        </button>
-                        <button type="button" className="a-btn sm" onClick={() => move(i, 1)} disabled={i === blocks.length - 1} aria-label={`Move block ${i + 1} down`}>
-                          ↓
-                        </button>
-                        <button type="button" className="a-btn sm danger" onClick={() => remove(i)} aria-label={`Remove block ${i + 1}`}>
-                          Remove
-                        </button>
-                      </span>
-                    </div>
-                    <BlockFields block={b} index={i} onChange={(nb) => update(i, nb)} supabaseUrl={supabaseUrl} />
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-          <div className="a-panel" style={{ borderStyle: "dashed" }}>
-            <p className="a-label" style={{ margin: "0 0 10px" }}>
-              Add a block
-            </p>
-            <div className="a-row">
-              {TYPES.map((t) => (
-                <button key={t} type="button" className="a-btn sm" onClick={() => add(t)}>
-                  {BLOCK_LABELS[t]}
-                </button>
-              ))}
-            </div>
-            <p className="a-help" style={{ margin: "10px 0 0" }}>
-              Guides are built from these blocks only, so every article matches the house layout. In text, use **bold**, *italic* and [link text](https://…).
-            </p>
-          </div>
+          <BlockListEditor
+            items={items}
+            setItems={setItems}
+            supabaseUrl={supabaseUrl}
+            upload={uploadGuideImage}
+            label="Guide content"
+            help="Guides are built from these blocks only, so every article matches the house layout. In text, use **bold**, *italic* and [link text](https://…)."
+            markerBeforeThirdHeading={showAdMarker ? "Ad slot · the in-article ad appears here, after the 2nd section. Added automatically." : undefined}
+          />
         </fieldset>
 
         <fieldset className="aside" disabled={!canEdit} style={{ border: 0, padding: 0, margin: 0 }}>
@@ -369,154 +292,9 @@ export function GuideEditor({ guide, products, categories, canEdit, siteUrl, sup
             ) : null}
           </section>
 
-          <section className="a-panel" aria-labelledby="checks-h">
-            <h2 id="checks-h" style={{ margin: "0 0 8px", fontSize: 13 }}>
-              Before publishing
-            </h2>
-            <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 6 }}>
-              {checks.map((c) => (
-                <li key={c.label} style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 13, color: c.ok ? "var(--a-ink2)" : "var(--a-warn)" }}>
-                  <span aria-hidden="true" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 18, height: 18, borderRadius: "50%", background: c.ok ? "var(--a-ok)" : "var(--a-amber)", color: "#0A0D1C", fontSize: 11, fontWeight: 700 }}>
-                    {c.ok ? "✓" : "!"}
-                  </span>
-                  {c.label}
-                  <span className="sr-only">{c.ok ? "passed" : "needs attention"}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
+          <Checks checks={checks} />
         </fieldset>
       </div>
     </form>
-  );
-}
-
-function BlockFields({ block: b, index, onChange, supabaseUrl }: { block: Block; index: number; onChange: (b: Block) => void; supabaseUrl: string }) {
-  const id = (s: string) => `b${index}-${s}`;
-  switch (b.type) {
-    case "heading":
-      return <input aria-label="Heading text" className="a-input" value={b.text} onChange={(e) => onChange({ ...b, text: e.target.value })} maxLength={120} style={{ fontFamily: "var(--font-serif)", fontSize: 22 }} />;
-    case "paragraph":
-      return <textarea aria-label="Paragraph text" className="a-textarea" value={b.text} onChange={(e) => onChange({ ...b, text: e.target.value })} maxLength={4000} rows={4} />;
-    case "list":
-      return (
-        <>
-          <label className="a-check">
-            <input type="checkbox" checked={b.ordered} onChange={(e) => onChange({ ...b, ordered: e.target.checked })} />
-            Numbered list
-          </label>
-          <div className="a-field">
-            <label htmlFor={id("items")}>One item per line</label>
-            <textarea id={id("items")} className="a-textarea" value={b.items.join("\n")} onChange={(e) => onChange({ ...b, items: e.target.value.split("\n").slice(0, 30) })} rows={4} />
-          </div>
-        </>
-      );
-    case "callout":
-      return (
-        <>
-          <input aria-label="Callout label" className="a-input" value={b.title} onChange={(e) => onChange({ ...b, title: e.target.value })} maxLength={60} placeholder="e.g. The short version" />
-          <textarea aria-label="Callout text" className="a-textarea" value={b.text} onChange={(e) => onChange({ ...b, text: e.target.value })} maxLength={1000} rows={3} />
-        </>
-      );
-    case "table": {
-      const text = [b.header, ...b.rows].map((r) => r.join(" | ")).join("\n");
-      return (
-        <>
-          <div className="a-field">
-            <label htmlFor={id("table")}>Rows, cells separated by “ | ” — the first line is the header</label>
-            <textarea
-              id={id("table")}
-              className="a-textarea mono"
-              defaultValue={text}
-              onBlur={(e) => {
-                const lines = e.target.value.split("\n").filter((l) => l.trim());
-                const header = (lines[0] ?? "").split("|").map((c) => c.trim()).slice(0, 6);
-                const rows = lines.slice(1, 41).map((l) => {
-                  const cells = l.split("|").map((c) => c.trim());
-                  return header.map((_, k) => cells[k] ?? "");
-                });
-                onChange({ ...b, header, rows });
-              }}
-              rows={5}
-              style={{ fontSize: 13 }}
-            />
-          </div>
-          <input aria-label="Table caption" className="a-input" value={b.caption} onChange={(e) => onChange({ ...b, caption: e.target.value })} maxLength={200} placeholder="Caption (optional)" />
-        </>
-      );
-    }
-    case "faq":
-      return (
-        <>
-          {b.items.map((it, k) => (
-            <div key={k} style={{ display: "flex", flexDirection: "column", gap: 6, paddingBottom: 8, borderBottom: "1px solid var(--a-line)" }}>
-              <input aria-label={`Question ${k + 1}`} className="a-input" value={it.q} onChange={(e) => onChange({ ...b, items: b.items.map((x, j) => (j === k ? { ...x, q: e.target.value } : x)) })} placeholder="Question" maxLength={200} />
-              <textarea aria-label={`Answer ${k + 1}`} className="a-textarea" value={it.a} onChange={(e) => onChange({ ...b, items: b.items.map((x, j) => (j === k ? { ...x, a: e.target.value } : x)) })} placeholder="Answer" maxLength={1500} rows={2} />
-              {b.items.length > 1 ? (
-                <button type="button" className="a-btn sm danger" style={{ alignSelf: "flex-start" }} onClick={() => onChange({ ...b, items: b.items.filter((_, j) => j !== k) })}>
-                  Remove question
-                </button>
-              ) : null}
-            </div>
-          ))}
-          {b.items.length < 15 ? (
-            <button type="button" className="a-btn sm" style={{ alignSelf: "flex-start" }} onClick={() => onChange({ ...b, items: [...b.items, { q: "", a: "" }] })}>
-              Add question
-            </button>
-          ) : null}
-        </>
-      );
-    case "image":
-      return <ImageFields block={b} onChange={onChange} supabaseUrl={supabaseUrl} />;
-    case "cta":
-      return (
-        <div className="a-two">
-          <input aria-label="Call-to-action title" className="a-input" value={b.title} onChange={(e) => onChange({ ...b, title: e.target.value })} maxLength={80} placeholder="Title" />
-          <input aria-label="Call-to-action text" className="a-input" value={b.text} onChange={(e) => onChange({ ...b, text: e.target.value })} maxLength={200} placeholder="Short line (optional)" />
-          <input aria-label="Button label" className="a-input" value={b.label} onChange={(e) => onChange({ ...b, label: e.target.value })} maxLength={30} placeholder="Button label" />
-          <input aria-label="Button link" type="url" className="a-input mono" value={b.url} onChange={(e) => onChange({ ...b, url: e.target.value })} placeholder="https://" />
-        </div>
-      );
-  }
-}
-
-function ImageFields({ block: b, onChange, supabaseUrl }: { block: Extract<Block, { type: "image" }>; onChange: (b: Block) => void; supabaseUrl: string }) {
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const onFile = async (file: File | undefined) => {
-    if (!file) return;
-    setBusy(true);
-    setErr(null);
-    try {
-      const webp = await toWebp(file);
-      const fd = new FormData();
-      fd.set("file", webp);
-      const res = await uploadGuideImage({}, fd);
-      if (res.error || !res.path) setErr(res.error ?? "Upload failed.");
-      else onChange({ ...b, path: res.path });
-    } catch {
-      setErr("That image couldn't be read. Try a PNG or JPG.");
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <>
-      {b.path ? (
-        // eslint-disable-next-line @next/next/no-img-element -- preview of the uploaded image
-        <img src={`${supabaseUrl}/storage/v1/object/public/media/${b.path}`} alt="" style={{ maxHeight: 180, width: "auto", borderRadius: 8 }} />
-      ) : null}
-      <label className="a-btn sm" style={{ alignSelf: "flex-start" }}>
-        {busy ? "Uploading…" : b.path ? "Replace image" : "Upload image"}
-        <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={(e) => void onFile(e.target.files?.[0])} disabled={busy} />
-      </label>
-      {err ? (
-        <p className="a-alert err" role="alert">
-          {err}
-        </p>
-      ) : null}
-      <input aria-label="Alt text (describe the image)" className="a-input" value={b.alt} onChange={(e) => onChange({ ...b, alt: e.target.value })} maxLength={200} placeholder="Alt text — describe the image for screen readers" />
-      <input aria-label="Caption" className="a-input" value={b.caption} onChange={(e) => onChange({ ...b, caption: e.target.value })} maxLength={200} placeholder="Caption (optional)" />
-    </>
   );
 }

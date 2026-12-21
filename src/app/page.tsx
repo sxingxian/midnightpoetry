@@ -6,7 +6,7 @@ import { SiteFooter } from "@/components/site/SiteFooter";
 import { Catalogue, type GuideDoor } from "@/components/landing/Catalogue";
 import { PreviewBar } from "@/components/landing/PreviewBar";
 import { WorldLanding } from "@/components/landing/WorldLanding";
-import { getCategories, getDemoSteps, getLiveProducts, getPublishedGuides } from "@/lib/content/queries";
+import { getCategories, getDemoSteps, getLiveProducts, getPublishedGuides, getPublishedStories } from "@/lib/content/queries";
 import type { DemoStep, Product } from "@/lib/content/types";
 import { toShelfItem } from "@/lib/content/shelf";
 import { publicEnv } from "@/lib/env";
@@ -54,12 +54,12 @@ async function loadGuideDoors(products: Product[]): Promise<GuideDoor[]> {
 }
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ preview?: string | string[] }> }) {
-  const [products, { scene, live, preview }] = await Promise.all([loadProducts(), searchParams.then((sp) => resolveLandingScene(sp.preview))]);
+  const [products, stories, { scene, live, preview }] = await Promise.all([loadProducts(), getPublishedStories(), searchParams.then((sp) => resolveLandingScene(sp.preview))]);
   const [doors, steps] = await Promise.all([loadGuideDoors(products), products.some((p) => p.demo_kind === "steps") ? getDemoSteps() : Promise.resolve<DemoStep[]>([])]);
   const supabaseUrl = publicEnv().supabaseUrl;
   const apps = products.filter((p) => p.section === "apps").map((p) => toShelfItem(p, steps, supabaseUrl));
   const also = products.filter((p) => p.section === "also").map((p) => toShelfItem(p, steps, supabaseUrl));
-  const catalogue = <Catalogue apps={apps} also={also} doors={doors} />;
+  const catalogue = <Catalogue apps={apps} also={also} stories={stories.filter((s) => s.show_on_landing).slice(0, 3)} doors={doors} supabaseUrl={supabaseUrl} />;
 
   if (scene !== "classic") {
     const withGuides = new Set(doors.map((d) => d.slug));

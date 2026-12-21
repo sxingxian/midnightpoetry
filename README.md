@@ -17,6 +17,7 @@ The previous single-page site is preserved in the `archives` branch and in git h
 | Path | What it is |
 |---|---|
 | `/` | Landing page: the night (or day) passes as you scroll, 3D Zeno runs along the snow, products at dawn |
+| `/stories`, `/stories/[slug]` | Case studies, behind-the-build pieces and studio notes, written in Admin › Stories. See `docs/STORIES.md` |
 | `/guides` | Guides hub for every product (Zyra, Zeno and future products) — all guides are written and kept on this site |
 | `/guides/[product]/[slug]` | A guide, with labelled ad spots |
 | `/admin` | Studio admin (sign-in, two-step code, role required) |
@@ -50,7 +51,7 @@ In short:
 |---|---|
 | Pending | Nothing yet — waits for an owner |
 | Viewer | Look around the admin |
-| Editor | Write guides, products, categories and sponsor/house ads; upload images |
+| Editor | Write stories, guides, products, categories and sponsor/house ads; upload images |
 | Owner | Everything, plus ad settings (incl. AdSense), people and the audit log |
 
 Every change needs a signed-in session **verified with the authenticator code** — the database itself checks this (`aal2`), not just the app. Guides are never hard-deleted (archive instead), every edit keeps the previous version, and the audit log is written by the database and can't be edited.

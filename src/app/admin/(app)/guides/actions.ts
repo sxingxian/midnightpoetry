@@ -4,9 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireActionRole } from "@/lib/auth";
-import { blocksSchema } from "@/lib/content/blocks";
 import { describeIssue, failure, str, type ActionResult } from "@/lib/admin/result";
 import { uploadImage } from "@/lib/admin/media";
+import { DONE, readBlocks, readIntent, statusFor } from "@/lib/admin/publishing";
 
 const guideSchema = z.object({
   product_id: z.uuid("Choose a product."),
@@ -23,25 +23,12 @@ const guideSchema = z.object({
   ad_spots: z.array(z.enum(["inline", "end", "side"])).max(3),
 });
 
-const intents = ["draft", "publish", "schedule", "unpublish", "archive"] as const;
-
 export async function saveGuide(_prev: ActionResult, form: FormData): Promise<ActionResult> {
   const id = str(form.get("id"));
-  const intent = z.enum(intents).safeParse(str(form.get("intent")));
-  if (!intent.success) return { error: "Unknown action." };
-
-  let blocks: unknown;
-  try {
-    blocks = JSON.parse(str(form.get("blocks")) || "[]");
-  } catch {
-    return { error: "The guide content couldn't be read. Reload and try again." };
-  }
-  const parsedBlocks = blocksSchema.safeParse(blocks);
-  if (!parsedBlocks.success) {
-    const issue = parsedBlocks.error.issues[0];
-    const n = typeof issue?.path[0] === "number" ? issue.path[0] + 1 : null;
-    return { error: `${n ? `Block ${n}: ` : ""}${describeIssue(issue, "Check the content.").replace(/^This field is empty\.$/, "a field is empty — fill it in or remove the block.")}` };
-  }
+  const intent = readIntent(form);
+  if (!intent) return { error: "Unknown action." };
+  const content = readBlocks(form, "guide");
+  if (content.error !== undefined) return { error: content.error };
   const parsed = guideSchema.safeParse({
     product_id: str(form.get("product_id")),
     category_id: str(form.get("category_id")),
@@ -58,28 +45,10 @@ export async function saveGuide(_prev: ActionResult, form: FormData): Promise<Ac
   });
   if (!parsed.success) return { error: describeIssue(parsed.error.issues[0]) };
 
-  const row: Record<string, unknown> = { ...parsed.data, blocks: parsedBlocks.data };
-  switch (intent.data) {
-    case "publish":
-      if (!parsedBlocks.data.length) return { error: "Add some content before publishing." };
-      row.status = "published";
-      row.publish_at = null;
-      break;
-    case "schedule": {
-      const at = z.iso.datetime({ offset: true }).safeParse(str(form.get("publish_at")));
-      if (!at.success || new Date(at.data) <= new Date()) return { error: "Pick a time in the future to schedule." };
-      row.status = "scheduled";
-      row.publish_at = at.data;
-      break;
-    }
-    case "unpublish":
-    case "draft":
-      if (intent.data === "unpublish" || !id) row.status = "draft";
-      break;
-    case "archive":
-      row.status = "archived";
-      break;
-  }
+  if (intent === "publish" && !content.blocks.length) return { error: "Add some content before publishing." };
+  const step = statusFor(intent, form, !id);
+  if (step.error !== undefined) return { error: step.error };
+  const row: Record<string, unknown> = { ...parsed.data, blocks: content.blocks, ...step.row };
 
   let newId = id;
   try {
@@ -98,9 +67,8 @@ export async function saveGuide(_prev: ActionResult, form: FormData): Promise<Ac
     return failure(e);
   }
   if (!id) redirect(`/admin/guides/${newId}?saved=1`);
-  const msg = { draft: "Saved.", publish: "Published — it's live now.", schedule: "Scheduled.", unpublish: "Moved back to draft.", archive: "Archived — no longer on the site." }[intent.data];
   revalidatePath("/admin", "layout"); // refresh the admin pages with what was just saved
-  return { ok: msg, n: Date.now() };
+  return { ok: DONE[intent], n: Date.now() };
 }
 
 export async function uploadGuideImage(_prev: ActionResult, form: FormData): Promise<ActionResult> {
