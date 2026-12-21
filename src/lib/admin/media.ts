@@ -11,7 +11,7 @@ export function sniffImage(b: Uint8Array): { ext: "webp" | "png" | "jpg"; type: 
   return null;
 }
 
-export async function uploadImage(supabase: SupabaseClient, file: File, folder: "guides" | "ads" | "products" | "demos"): Promise<{ path?: string; error?: string }> {
+export async function uploadImage(supabase: SupabaseClient, file: File, folder: "guides" | "ads" | "products" | "demos" | "stories"): Promise<{ path?: string; error?: string }> {
   if (!file || typeof file.arrayBuffer !== "function") return { error: "Choose an image." };
   if (file.size > MAX) return { error: "Images can be up to 3 MB." };
   const bytes = new Uint8Array(await file.arrayBuffer());

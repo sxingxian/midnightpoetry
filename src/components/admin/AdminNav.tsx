@@ -16,6 +16,7 @@ export function AdminNav({ isOwner }: { isOwner: boolean }) {
   const items: Item[] = [
     { href: "/admin", label: "Content", icon: I("M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z") },
     { href: "/admin/products", label: "Products", icon: I("M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.5 6.7 19.4l1.2-6L3.4 9.3l6-.7z") },
+    { href: "/admin/stories", label: "Stories", icon: I("M12 6.5C10 5 7 4.500 3 5v14c4-.5 7 0 9 1.500 2-1.500 5-2 9-1.500V5c-4-.5-7 0-9 1.500zM12 6.500v14") },
     { href: "/admin/guides", label: "Guides", icon: I("M4 4h11l5 5v11H4zM8 12h8M8 16h6") },
     { href: "/admin/ads", label: "Ads on guides", icon: I("M3 10v4h3l6 4V6L6 10zM16 9a4 4 0 0 1 0 6") },
     { href: "/admin/site", label: "Site & pages", icon: I("M4 5h16v14H4zM4 9h16M8 13h8M8 16h5") },

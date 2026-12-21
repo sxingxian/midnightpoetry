@@ -10,7 +10,7 @@ import { AdSenseScript, AdSlot, adsenseAllowed } from "@/components/guides/Ads";
 import { getAdSettings, getCategories, getGuide, getGuideRedirect, getRunningAds } from "@/lib/content/queries";
 import { planAds } from "@/lib/ads";
 import { publicEnv } from "@/lib/env";
-import type { Block } from "@/lib/content/blocks";
+import { readingMinutes, wordCount, type Block } from "@/lib/content/blocks";
 
 export const dynamic = "force-dynamic";
 
@@ -29,18 +29,6 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     ...(guide.search_visible ? {} : { robots: { index: false, follow: true } }),
     openGraph: { type: "article", title: guide.meta_title || guide.title, description: guide.meta_description || guide.standfirst, url },
   };
-}
-
-function wordCount(blocks: Block[]): number {
-  let text = "";
-  for (const b of blocks) if (b.type === "callout") text += " " + b.title;
-  for (const b of blocks) {
-    if ("text" in b) text += " " + b.text;
-    if (b.type === "list") text += " " + b.items.join(" ");
-    if (b.type === "faq") text += " " + b.items.map((i) => i.q + " " + i.a).join(" ");
-    if (b.type === "table") text += " " + b.rows.flat().join(" ");
-  }
-  return text.split(/\s+/).filter(Boolean).length;
 }
 
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "");
@@ -64,7 +52,7 @@ export default async function GuidePage({ params }: { params: Params }) {
   const plans = planAds({ settings: settings && !network ? { ...settings, network_enabled: false } : settings, ads, spots: guide.ad_spots, categoryId: guide.category_id, guideAdsEnabled: guide.ads_enabled && guide.search_visible, seed: guide.id, words });
   const bySpot = (s: string) => plans.find((p) => p.spot === s);
   const toc = buildToc(guide.blocks);
-  const minutes = Math.max(1, Math.round(words / 220));
+  const minutes = readingMinutes(words);
   const url = `${env.siteUrl}/guides/${product.slug}/${guide.slug}`;
 
   const faq = guide.blocks.find((b): b is Extract<Block, { type: "faq" }> => b.type === "faq");

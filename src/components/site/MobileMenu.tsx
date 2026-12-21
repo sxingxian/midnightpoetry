@@ -14,7 +14,7 @@ import { useScrollLock } from "@/lib/ui/useScrollLock";
  * and Escape, a link or the button closes it (focus returns to the button).
  * The overlay is portalled to <body> so the header's glass blur can't clip it.
  */
-export function MobileMenu({ current, sceneToggle }: { current?: "products" | "guides"; sceneToggle: boolean }) {
+export function MobileMenu({ current, stories, sceneToggle }: { current?: "products" | "stories" | "guides"; stories: boolean; sceneToggle: boolean }) {
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
   const [top, setTop] = useState(72);
@@ -74,6 +74,12 @@ export function MobileMenu({ current, sceneToggle }: { current?: "products" | "g
           Products
           <span aria-hidden="true">→</span>
         </Link>
+        {stories ? (
+          <Link href="/stories" aria-current={current === "stories" ? "page" : undefined} onClick={() => setOpen(false)}>
+            Stories
+            <span aria-hidden="true">→</span>
+          </Link>
+        ) : null}
         <Link href="/guides" aria-current={current === "guides" ? "page" : undefined} onClick={() => setOpen(false)}>
           Guides
           <span aria-hidden="true">→</span>

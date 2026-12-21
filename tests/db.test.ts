@@ -434,4 +434,81 @@ describe("database security", () => {
     const pol = await db.query<{ n: number }>(`select count(*)::int as n from pg_policies where tablename = 'objects' and qual is null and with_check like '%products|demos%'`);
     expect(pol.rows[0]!.n).toBe(1);
   });
+
+  const story = (slug: string, extra: Record<string, string> = {}) => {
+    const row: Record<string, string> = { slug: `'${slug}'`, title: `'${slug}'`, ...extra };
+    return `insert into public.stories (${Object.keys(row).join(", ")}) values (${Object.values(row).join(", ")})`;
+  };
+
+  it("stories: anyone reads published and due ones, only editors with a second step write, and nobody deletes", async () => {
+    await as("anon");
+    await expect(db.exec(story("by-anon"))).rejects.toThrow();
+    await as("authenticated", PENDING);
+    await expect(db.exec(story("by-pending"))).rejects.toThrow();
+    await as("authenticated", EDITOR, "aal1");
+    await expect(db.exec(story("by-aal1"))).rejects.toThrow();
+    await as("authenticated", EDITOR);
+    await db.exec(story("live", { status: "'published'" }));
+    await db.exec(story("a-draft"));
+    await db.exec(story("due", { status: "'scheduled'", publish_at: "now() - interval '1 minute'" }));
+    await db.exec(story("later", { status: "'scheduled'", publish_at: "now() + interval '1 day'" }));
+    expect((await db.query(`delete from public.stories where slug = 'live' returning id`)).rows.length).toBe(0);
+    await as("anon");
+    const seen = await db.query<{ slug: string }>(`select slug from public.stories order by slug`);
+    expect(seen.rows.map((r) => r.slug)).toEqual(["due", "live"]); // the shipped "Seven worlds" story is a draft
+  });
+
+  it("stories: staff-only columns and other accounts stay out of reach", async () => {
+    await as("anon");
+    for (const col of ["customer_agreed", "customer_agreed_note", "updated_by"]) await expect(db.query(`select ${col} from public.stories`)).rejects.toThrow(/permission/);
+    await expect(db.query(`select * from public.story_revisions`)).rejects.toThrow(/permission/);
+    // Registration is open, so a new account must see nothing here, not even published rows with their staff columns.
+    const STRANGER = "00000000-0000-0000-0000-000000000004";
+    await as("postgres");
+    await db.exec(`insert into auth.users (id, email) values ('${STRANGER}', 'stranger@example.com')`);
+    await as("authenticated", STRANGER);
+    expect((await db.query(`select customer_agreed_note from public.stories`)).rows.length).toBe(0);
+    expect((await db.query(`select * from public.story_revisions`)).rows.length).toBe(0);
+  });
+
+  it("stories: a customer story needs a written yes before it goes live, and an unnamed customer stays unnamed", async () => {
+    await as("authenticated", EDITOR);
+    const named = { customer_kind: "'named'", customer_name: "'Test Café'" };
+    await expect(db.exec(story("c1", { ...named, status: "'published'" }))).rejects.toThrow(/stories_customer_agreed/);
+    await expect(db.exec(story("c1", { ...named, status: "'scheduled'", publish_at: "now() + interval '1 day'" }))).rejects.toThrow(/stories_customer_agreed/);
+    await db.exec(story("c1", named));
+    await expect(db.exec(`update public.stories set status = 'published' where slug = 'c1'`)).rejects.toThrow(/stories_customer_agreed/);
+    await db.exec(`update public.stories set status = 'published', customer_agreed = true, customer_agreed_note = 'Email, 5 January' where slug = 'c1'`);
+    // Withdrawn: it can't stay live.
+    await expect(db.exec(`update public.stories set customer_agreed = false where slug = 'c1'`)).rejects.toThrow(/stories_customer_agreed/);
+    await db.exec(`update public.stories set customer_agreed = false, status = 'draft' where slug = 'c1'`);
+    await expect(db.exec(story("c2", { customer_kind: "'named'" }))).rejects.toThrow(/stories_customer_named/);
+    await expect(db.exec(story("c3", { customer_kind: "'unnamed'", customer_name: "'Oops'" }))).rejects.toThrow(/stories_customer_unnamed/);
+    await expect(db.exec(story("c4", { customer_name: "'Left behind'" }))).rejects.toThrow(/stories_customer_unnamed/);
+    await expect(db.exec(story("c5", { customer_agreed: "true" }))).rejects.toThrow(/stories_customer_none/);
+    await as("authenticated", OWNER);
+    const log = await db.query<{ summary: string }>(`select summary from public.audit_events where entity = 'stories' and summary like 'c1%' order by id`);
+    expect(log.rows.map((r) => r.summary)).toEqual(["c1", "c1 status draft → published · customer permission confirmed", "c1 status published → draft · customer permission withdrawn"]);
+  });
+
+  it("stories: signed by the studio unless changed; versions and dates are the database's own", async () => {
+    await as("authenticated", EDITOR);
+    await db.exec(story("signed", { version: "99", published_at: "'2020-01-01'" }));
+    await db.exec(`update public.stories set author_name = 'A. Writer', version = 50 where slug = 'signed'`);
+    const r = await db.query<{ author_name: string; version: number; published_at: string | null; updated_by: string }>(`select author_name, version, published_at, updated_by from public.stories where slug = 'signed'`);
+    expect(r.rows[0]).toEqual({ author_name: "A. Writer", version: 2, published_at: null, updated_by: EDITOR });
+    const rev = await db.query<{ was: string }>(`select v.snapshot ->> 'author_name' as was from public.story_revisions v join public.stories s on s.id = v.story_id where s.slug = 'signed'`);
+    expect(rev.rows).toEqual([{ was: "Midnight Poetry Studio" }]);
+    await expect(db.exec(`insert into public.story_revisions (story_id, version, snapshot) select id, 9, '{}' from public.stories limit 1`)).rejects.toThrow();
+  });
+
+  it("stories: pictures only from their own folder, and a live cover is described", async () => {
+    await as("authenticated", EDITOR);
+    await expect(db.exec(story("p1", { cover_path: "'https://evil.example/x.png'" }))).rejects.toThrow();
+    await expect(db.exec(story("p1", { cover_path: "'stories/a.webp'", status: "'published'" }))).rejects.toThrow(/stories_cover_described/);
+    await db.exec(`insert into storage.objects (bucket_id, name) values ('media', 'stories/abc-1.webp')`);
+    await expect(db.exec(`insert into storage.objects (bucket_id, name) values ('media', 'stories/x.svg')`)).rejects.toThrow();
+    await as("authenticated", PENDING);
+    await expect(db.exec(`insert into storage.objects (bucket_id, name) values ('media', 'stories/abc-2.webp')`)).rejects.toThrow();
+  });
 });

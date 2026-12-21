@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { ProductShelf } from "@/components/landing/ProductShelf";
+import { StoryCard } from "@/components/stories/StoryCard";
+import type { StoryListItem } from "@/lib/content/queries";
 import type { ShelfItem } from "@/lib/content/shelf";
 
 export type GuideDoor = { slug: string; name: string; topics: string; count: number };
 
-/** "Here's what got made" (every app, with its demo) and the guide doors: the same on every landing scene. */
-export function Catalogue({ apps, also, doors }: { apps: ShelfItem[]; also: ShelfItem[]; doors: GuideDoor[] }) {
+/** "Here's what got made" (every app, with its demo), the latest stories and the guide doors: the same on every landing scene. */
+export function Catalogue({ apps, also, stories, doors, supabaseUrl }: { apps: ShelfItem[]; also: ShelfItem[]; stories: StoryListItem[]; doors: GuideDoor[]; supabaseUrl: string }) {
   return (
     <>
       <section id="made" aria-labelledby="made-h" className="made wrap">
@@ -35,6 +37,24 @@ export function Catalogue({ apps, also, doors }: { apps: ShelfItem[]; also: Shel
           </p>
         )}
       </section>
+
+      {stories.length ? (
+        <section id="stories" aria-labelledby="stories-h" className="wrap" style={{ position: "relative", zIndex: 1, paddingTop: 90 }}>
+          <div className="stories-row-head" data-rv="">
+            <h2 id="stories-h" className="serif glow" style={{ margin: 0, fontSize: "clamp(32px, 3.6vw, 48px)", lineHeight: 1.06 }}>
+              Stories from the studio, <em className="accent-em">mistakes included.</em>
+            </h2>
+            <Link href="/stories" className="btn-ghost press" style={{ background: "var(--glass)" }}>
+              See all stories
+            </Link>
+          </div>
+          <div className="stories-list even" data-rv="" data-d="80">
+            {stories.map((s) => (
+              <StoryCard key={s.id} story={s} supabaseUrl={supabaseUrl} look="glass" as="h3" />
+            ))}
+          </div>
+        </section>
+      ) : null}
 
       {doors.length ? (
         <section id="guides" aria-labelledby="guides-h" className="wrap" style={{ position: "relative", zIndex: 1, paddingTop: 90, paddingBottom: 40 }}>

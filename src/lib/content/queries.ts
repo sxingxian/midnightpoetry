@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { createPublicClient } from "@/lib/supabase/server";
 import { DEFAULT_PAGES, type SitePage, type SitePageSlug } from "./site-pages";
+import { normaliseStory, type Story } from "./stories";
 import { normaliseGuide, normaliseProduct, type Ad, type AdSettings, type Category, type DemoStep, type Guide, type Product } from "./types";
 
 // The public (anon) role can only read these columns; "*" would be refused.
@@ -93,6 +94,56 @@ export const getGuideRedirect = cache(async (productSlug: string, slug: string):
     seen.add(next);
   }
   return null;
+});
+
+const STORY_LIST_COLUMNS = "id, slug, kind, title, standfirst, cover_path, cover_alt, is_lead, show_on_landing, search_visible, customer_kind, customer_name, published_at, publish_at, updated_at";
+const STORY_COLUMNS = `${STORY_LIST_COLUMNS}, product_id, glance, blocks, meta_title, meta_description, author_name, customer_about, customer_url, customer_logo_path, status, version`;
+
+export type StoryListItem = Pick<Story, "id" | "slug" | "kind" | "title" | "standfirst" | "cover_path" | "cover_alt" | "is_lead" | "show_on_landing" | "search_visible" | "customer_kind" | "customer_name" | "published_at" | "publish_at" | "updated_at">;
+
+/** When a story went live. A scheduled story goes live by itself, so it has no published_at yet. */
+export const storyDate = (s: Pick<Story, "published_at" | "publish_at" | "updated_at">) => s.published_at ?? s.publish_at ?? s.updated_at;
+
+/** The site can go live a few minutes before its migration (Deploy Supabase is run by hand): no table means no stories yet. */
+const noStoriesTable = (code?: string) => code === "PGRST205" || code === "42P01";
+
+/** Published (or due) stories, newest first; RLS decides which. Throws if they can't be read, so an outage never looks like "no stories". */
+export const loadStories = cache(async (): Promise<StoryListItem[]> => {
+  const { data, error } = await createPublicClient().from("stories").select(STORY_LIST_COLUMNS).limit(200);
+  if (error && noStoriesTable(error.code)) return [];
+  if (error) {
+    logFailure("stories", error);
+    throw new Error("Could not load stories");
+  }
+  return (data as unknown as StoryListItem[]).sort((a, b) => storyDate(b).localeCompare(storyDate(a)));
+});
+
+/** The same list for pages where stories are an extra (landing page, sitemap): none, rather than an error. */
+export const getPublishedStories = async (): Promise<StoryListItem[]> => {
+  try {
+    return await loadStories();
+  } catch {
+    return [];
+  }
+};
+
+/** Is there anything at /stories yet? Asked by the header and footer on every page, so it reads one id. */
+export const hasPublishedStories = cache(async (): Promise<boolean> => {
+  try {
+    const { data } = await createPublicClient().from("stories").select("id").limit(1);
+    return !!data?.length;
+  } catch {
+    return false;
+  }
+});
+
+export const getStory = cache(async (slug: string): Promise<Story | null> => {
+  const { data, error } = await createPublicClient().from("stories").select(STORY_COLUMNS).eq("slug", slug).maybeSingle();
+  if (error && !noStoriesTable(error.code)) {
+    logFailure("story", error);
+    throw new Error("Could not load the story"); // an error page, not a 404 that search engines would act on
+  }
+  return data ? normaliseStory(data as unknown as Record<string, unknown>) : null;
 });
 
 export const getAdSettings = cache(async (): Promise<AdSettings | null> => {

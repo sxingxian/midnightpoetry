@@ -32,6 +32,9 @@ export default async function AdminHome({ searchParams }: { searchParams: Promis
             <Link href="/admin/products/new" className="a-btn">
               New product
             </Link>
+            <Link href="/admin/stories/new" className="a-btn">
+              New story
+            </Link>
             <Link href="/admin/guides/new" className="a-btn primary">
               New guide
             </Link>

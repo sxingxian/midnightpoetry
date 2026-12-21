@@ -34,10 +34,11 @@ if (ADMIN) {
     select public.promote_owner('owner@example.com');
     update public.guides set title = title || ' ' where true; update public.guides set title = trim(title) where true;`);
 }
-const TABLES = new Set(["products", "categories", "guides", "ad_settings", "ads", "site_settings", "site_pages", "product_demo_steps", ...(ADMIN ? ["site_page_revisions", "profiles", "guide_revisions", "ad_clicks", "audit_events"] : [])]);
+const TABLES = new Set(["products", "categories", "guides", "ad_settings", "ads", "site_settings", "site_pages", "product_demo_steps", "stories", ...(ADMIN ? ["site_page_revisions", "profiles", "guide_revisions", "story_revisions", "ad_clicks", "audit_events"] : [])]);
 const PUBLIC_FILTER = {
   products: "status = 'live'",
   guides: "(status = 'published' or (status = 'scheduled' and publish_at <= now()))",
+  stories: "(status = 'published' or (status = 'scheduled' and publish_at <= now()))",
   ads: "status = 'live' and (starts_at is null or starts_at <= now()) and (ends_at is null or ends_at > now())",
 };
 

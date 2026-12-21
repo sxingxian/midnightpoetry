@@ -118,6 +118,41 @@ function renderBlock(b: Block, used: Set<string>, supabaseUrl: string): ReactNod
           {b.caption ? <figcaption>{b.caption}</figcaption> : null}
         </figure>
       );
+    case "gallery":
+      return (
+        <ul className="picture-row">
+          {b.items.map((it, i) => (
+            <li key={i}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- already re-encoded WebP from our storage */}
+              <img src={`${supabaseUrl}/storage/v1/object/public/media/${it.path}`} alt={it.alt} loading="lazy" decoding="async" />
+              {it.caption ? <span>{it.caption}</span> : null}
+            </li>
+          ))}
+        </ul>
+      );
+    case "numbers":
+      return (
+        <dl className="numbers">
+          {b.items.map((it, i) => (
+            <div key={i}>
+              <dt>{it.label}</dt>
+              <dd>{it.value}</dd>
+            </div>
+          ))}
+        </dl>
+      );
+    case "quote":
+      return (
+        <figure className="quote">
+          <blockquote>{b.text}</blockquote>
+          {b.who ? (
+            <figcaption>
+              {b.who}
+              {b.role ? <span>{b.role}</span> : null}
+            </figcaption>
+          ) : null}
+        </figure>
+      );
     case "cta": {
       const href = safeHref(b.url);
       return (

@@ -36,12 +36,15 @@ export const faqBlock = z.object({
   type: z.literal("faq"),
   items: z.array(z.object({ q: str(1, 200), a: str(1, 1500) })).min(1).max(15),
 });
-export const imageBlock = z.object({
-  type: z.literal("image"),
-  path: z.string().regex(/^guides\/[a-z0-9-]+\.(webp|png|jpg)$/, "Upload the image first"),
+const picture = z.object({
+  path: z.string().regex(/^(guides|stories)\/[a-z0-9-]+\.(webp|png|jpg)$/, "Upload the image first"),
   alt: str(1, 200),
   caption: str(0, 200),
 });
+export const imageBlock = picture.extend({ type: z.literal("image") });
+export const galleryBlock = z.object({ type: z.literal("gallery"), items: z.array(picture).min(2, "A picture row needs at least 2 pictures.").max(8) });
+export const numbersBlock = z.object({ type: z.literal("numbers"), items: z.array(z.object({ value: str(1, 16), label: str(1, 120) })).min(1).max(4) });
+export const quoteBlock = z.object({ type: z.literal("quote"), text: str(1, 400), who: str(0, 80), role: str(0, 120) });
 export const ctaBlock = z.object({
   type: z.literal("cta"),
   title: str(1, 80),
@@ -50,7 +53,7 @@ export const ctaBlock = z.object({
   url: httpsUrl,
 });
 
-export const blockSchema = z.union([headingBlock, paragraphBlock, listBlock, calloutBlock, tableBlock, faqBlock, imageBlock, ctaBlock]);
+export const blockSchema = z.union([headingBlock, paragraphBlock, listBlock, calloutBlock, tableBlock, faqBlock, imageBlock, galleryBlock, numbersBlock, quoteBlock, ctaBlock]);
 export const blocksSchema = z.array(blockSchema).max(120);
 
 export type Block = z.infer<typeof blockSchema>;
@@ -64,6 +67,9 @@ export const BLOCK_LABELS: Record<BlockType, string> = {
   table: "Table",
   faq: "FAQ",
   image: "Image",
+  gallery: "Picture row",
+  numbers: "Numbers",
+  quote: "Quote",
   cta: "Product call-to-action",
 };
 
@@ -83,9 +89,23 @@ export function emptyBlock(type: BlockType): Block {
       return { type, items: [{ q: "", a: "" }] };
     case "image":
       return { type, path: "", alt: "", caption: "" } as Block;
+    case "gallery":
+      return { type, items: [{ path: "", alt: "", caption: "" }, { path: "", alt: "", caption: "" }] };
+    case "numbers":
+      return { type, items: [{ value: "", label: "" }] };
+    case "quote":
+      return { type, text: "", who: "", role: "" };
     case "cta":
       return { type, title: "", text: "", label: "", url: "https://" };
   }
+}
+
+const STARTING_WORDS = ["", "https://", "The short version"]; // what emptyBlock() fills in
+
+/** Nothing written in it yet (a new block's own starting words don't count). */
+export function isEmptyBlock(block: Block): boolean {
+  const blank = (v: unknown): boolean => (typeof v === "string" ? STARTING_WORDS.includes(v.trim()) : v && typeof v === "object" ? Object.values(v).every(blank) : true);
+  return Object.entries(block).every(([key, v]) => key === "type" || blank(v));
 }
 
 /** URL-safe id for a heading, used for the "On this page" links. */
@@ -104,3 +124,19 @@ export function headingId(text: string, used: Set<string>): string {
   base = id;
   return base;
 }
+
+/** Words a visitor reads: sets the reading time and, on guides, how many ads a page may carry. */
+export function wordCount(blocks: Block[]): number {
+  let text = "";
+  for (const b of blocks) {
+    if (b.type === "callout") text += " " + b.title;
+    if ("text" in b) text += " " + b.text;
+    if (b.type === "list") text += " " + b.items.join(" ");
+    if (b.type === "faq") text += " " + b.items.map((i) => i.q + " " + i.a).join(" ");
+    if (b.type === "table") text += " " + b.rows.flat().join(" ");
+    if (b.type === "numbers") text += " " + b.items.map((i) => i.value + " " + i.label).join(" ");
+  }
+  return text.split(/\s+/).filter(Boolean).length;
+}
+
+export const readingMinutes = (words: number) => Math.max(1, Math.round(words / 220));

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { hasPublishedStories } from "@/lib/content/queries";
 import { ThemeToggle } from "./ThemeToggle";
 import { SceneToggle } from "./SceneToggle";
 import { MobileMenu } from "./MobileMenu";
@@ -12,7 +13,9 @@ export function MoonMark({ size = 22 }: { size?: number }) {
   );
 }
 
-export function SiteHeader({ current, overlay = false, sceneToggle = false }: { current?: "products" | "guides"; overlay?: boolean; sceneToggle?: boolean }) {
+/** Stories joins the menu when the first story is published, so the link never opens an empty page. */
+export async function SiteHeader({ current, overlay = false, sceneToggle = false }: { current?: "products" | "stories" | "guides"; overlay?: boolean; sceneToggle?: boolean }) {
+  const stories = await hasPublishedStories();
   return (
     <header className={`site-header${overlay ? " overlay" : ""}`}>
       <Link href="/" className="brand">
@@ -24,13 +27,18 @@ export function SiteHeader({ current, overlay = false, sceneToggle = false }: { 
           <Link href="/#made" aria-current={current === "products" ? "page" : undefined}>
             Products
           </Link>
+          {stories ? (
+            <Link href="/stories" aria-current={current === "stories" ? "page" : undefined}>
+              Stories
+            </Link>
+          ) : null}
           <Link href="/guides" aria-current={current === "guides" ? "page" : undefined}>
             Guides
           </Link>
           {sceneToggle ? <SceneToggle /> : null}
         </div>
         <ThemeToggle />
-        <MobileMenu current={current} sceneToggle={sceneToggle} />
+        <MobileMenu current={current} stories={stories} sceneToggle={sceneToggle} />
       </nav>
       <HeaderScroll />
     </header>
