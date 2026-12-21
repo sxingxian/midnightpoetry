@@ -60,6 +60,20 @@ export function ProductShelf({ items, also }: { items: ShelfItem[]; also: ShelfI
     if (!open && d.open) d.close();
   }, [open]);
   useEffect(() => () => void (closeTimer.current && clearTimeout(closeTimer.current)), []);
+  // A 3D landing scene's app sheet asks for a demo with an "mp-try" event; play it here, in the one demo panel.
+  useEffect(() => {
+    const onTry = (e: Event) => {
+      const slug = (e as CustomEvent<{ slug?: string }>).detail?.slug;
+      if (!slug || !items.some((p) => p.slug === slug && p.demo)) return;
+      opener.current = document.getElementById(`p-${slug}`)?.closest("article")?.querySelector<HTMLElement>(".shelf-try") ?? null;
+      if (closeTimer.current) clearTimeout(closeTimer.current);
+      setClosing(false);
+      setRun((n) => n + 1);
+      setOpen(slug);
+    };
+    window.addEventListener("mp-try", onTry);
+    return () => window.removeEventListener("mp-try", onTry);
+  }, [items]);
 
   function show(slug: string, from?: HTMLElement) {
     if (from) opener.current = from;

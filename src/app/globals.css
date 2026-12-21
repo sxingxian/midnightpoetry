@@ -309,3 +309,13 @@ html { scroll-padding-top: 96px; } /* anchors land below the sticky header */
 :root:not([data-theme="light"]) .landing h2.glow { text-shadow: 0 1px 28px rgba(4, 6, 15, 0.85), 0 0 6px rgba(4, 6, 15, 0.5); }
 .landing .site-footer { max-width: none; margin: 0 0 150px; margin-inline: calc(max(0px, (100% - 1240px) / 2) + clamp(16px, 4vw, 56px)); padding: 16px 24px; border-radius: 18px; background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
 .landing .site-footer .glow { text-shadow: none; }
+
+/* Staff preview bar (Admin › Landing scene › Preview). Only rendered for signed-in staff. */
+.preview-bar { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 60; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 14px; padding: 8px 8px 8px 16px; border-radius: 22px; border: 1px solid rgba(242, 182, 97, 0.45); background: rgba(10, 13, 28, 0.92); color: #ece8dd; font: 400 14px var(--font-sans); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.preview-bar strong { font-weight: 600; }
+.preview-dot { width: 8px; height: 8px; border-radius: 999px; background: #f2b661; flex: none; }
+.preview-sub { color: #a3a6bd; }
+.preview-actions { display: flex; gap: 8px; }
+.preview-actions a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid rgba(236, 232, 221, 0.16); color: #ece8dd; text-decoration: none; }
+.preview-actions a.primary { border: 0; background: #f2b661; color: #1a1406; font-weight: 600; }
+@media (max-width: 640px) { .preview-sub { display: none; } }

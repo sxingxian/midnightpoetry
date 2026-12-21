@@ -42,7 +42,7 @@ export async function middleware(request: NextRequest) {
 
   // Guide articles only: the hub (/guides) is a list of links and never carries network ads.
   const useAdsense = pathname.startsWith("/guides/") && supabaseUrl && anonKey ? await adsenseActive(supabaseUrl, anonKey) : false;
-  const csp = useAdsense ? adsenseCsp({ nonce }) : strictCsp({ nonce, supabaseUrl: supabaseUrl || undefined, dev });
+  const csp = useAdsense ? adsenseCsp({ nonce }) : strictCsp({ nonce, supabaseUrl: supabaseUrl || undefined, dev, wasm: pathname === "/" });
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
@@ -101,6 +101,6 @@ export async function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     // Everything except static assets and files with an extension.
-    "/((?!_next/static|_next/image|favicon.ico|icon.svg|.*\\.(?:png|jpg|jpeg|webp|svg|woff2|txt|xml)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|icon.svg|.*\\.(?:png|jpg|jpeg|webp|svg|woff2|txt|xml|glb)$).*)",
   ],
 };

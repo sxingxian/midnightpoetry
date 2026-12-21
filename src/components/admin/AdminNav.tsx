@@ -19,6 +19,7 @@ export function AdminNav({ isOwner }: { isOwner: boolean }) {
     { href: "/admin/guides", label: "Guides", icon: I("M4 4h11l5 5v11H4zM8 12h8M8 16h6") },
     { href: "/admin/ads", label: "Ads on guides", icon: I("M3 10v4h3l6 4V6L6 10zM16 9a4 4 0 0 1 0 6") },
     { href: "/admin/site", label: "Site & pages", icon: I("M4 5h16v14H4zM4 9h16M8 13h8M8 16h5") },
+    { href: "/admin/landing", label: "Landing scene", icon: I("M3 18l6-7 4 4 3-3 5 6zM16 7.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z") },
     ...(isOwner
       ? [
           { href: "/admin/users", label: "People & roles", icon: I("M9 11.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM2.5 20a6.5 6.5 0 0 1 13 0M17 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6") },
