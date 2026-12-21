@@ -16,13 +16,17 @@ export function generateNonce(): string {
   return btoa(s);
 }
 
-export function strictCsp(opts: { nonce: string; supabaseUrl?: string; dev?: boolean }): string {
+/**
+ * `wasm` adds 'wasm-unsafe-eval' for the landing page only: the 3D worlds decode their compressed models with
+ * WebAssembly (meshopt). It allows compiling WebAssembly, not JavaScript eval.
+ */
+export function strictCsp(opts: { nonce: string; supabaseUrl?: string; dev?: boolean; wasm?: boolean }): string {
   const sb = opts.supabaseUrl ? new URL(opts.supabaseUrl).host : "";
   const supabaseHttp = sb ? ` https://${sb}` : "";
   const supabaseWs = sb ? ` wss://${sb}` : "";
   const directives = [
     `default-src 'self'`,
-    `script-src 'self' 'nonce-${opts.nonce}' 'strict-dynamic'${opts.dev ? " 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'nonce-${opts.nonce}' 'strict-dynamic'${opts.wasm ? " 'wasm-unsafe-eval'" : ""}${opts.dev ? " 'unsafe-eval'" : ""}`,
     // React style attributes and Next's injected styles need inline styles.
     `style-src 'self' 'unsafe-inline'`,
     `img-src 'self' data: blob:${supabaseHttp}`,

@@ -12,6 +12,11 @@ const config = [
       "react/no-danger": "error",
     },
   },
+  {
+    // three.js scene code ported from the Blender prototypes: plain JavaScript in .ts files, typed at its edges (src/worlds/load.ts)
+    files: ["src/worlds/**/*.ts"],
+    rules: { "@typescript-eslint/ban-ts-comment": "off", "@typescript-eslint/no-unused-vars": "off", "prefer-const": "off", "no-var": "off", "@typescript-eslint/no-unused-expressions": "off" },
+  },
 ];
 
 export default config;

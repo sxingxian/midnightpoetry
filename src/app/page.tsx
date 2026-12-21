@@ -1,14 +1,17 @@
-import Link from "next/link";
 import { NightSky } from "@/components/landing/NightSky";
 import { ScrollFx } from "@/components/landing/ScrollFx";
 import SplitText from "@/components/vendor/react-bits/SplitText";
 import { SiteHeader } from "@/components/site/SiteHeader";
 import { SiteFooter } from "@/components/site/SiteFooter";
-import { ProductShelf } from "@/components/landing/ProductShelf";
+import { Catalogue, type GuideDoor } from "@/components/landing/Catalogue";
+import { PreviewBar } from "@/components/landing/PreviewBar";
+import { WorldLanding } from "@/components/landing/WorldLanding";
 import { getCategories, getDemoSteps, getLiveProducts, getPublishedGuides } from "@/lib/content/queries";
 import type { DemoStep, Product } from "@/lib/content/types";
 import { toShelfItem } from "@/lib/content/shelf";
 import { publicEnv } from "@/lib/env";
+import { resolveLandingScene } from "@/lib/landing";
+import type { WorldProduct } from "@/worlds/configs";
 
 export const dynamic = "force-dynamic";
 
@@ -33,8 +36,6 @@ async function loadProducts(): Promise<Product[]> {
   }
 }
 
-type GuideDoor = { slug: string; name: string; topics: string; count: number };
-
 /** One door per live product that has published guides — all of them on this site. */
 async function loadGuideDoors(products: Product[]): Promise<GuideDoor[]> {
   try {
@@ -52,12 +53,41 @@ async function loadGuideDoors(products: Product[]): Promise<GuideDoor[]> {
   }
 }
 
-export default async function Home() {
-  const products = await loadProducts();
+export default async function Home({ searchParams }: { searchParams: Promise<{ preview?: string | string[] }> }) {
+  const [products, { scene, live, preview }] = await Promise.all([loadProducts(), searchParams.then((sp) => resolveLandingScene(sp.preview))]);
   const [doors, steps] = await Promise.all([loadGuideDoors(products), products.some((p) => p.demo_kind === "steps") ? getDemoSteps() : Promise.resolve<DemoStep[]>([])]);
   const supabaseUrl = publicEnv().supabaseUrl;
   const apps = products.filter((p) => p.section === "apps").map((p) => toShelfItem(p, steps, supabaseUrl));
   const also = products.filter((p) => p.section === "also").map((p) => toShelfItem(p, steps, supabaseUrl));
+  const catalogue = <Catalogue apps={apps} also={also} doors={doors} />;
+
+  if (scene !== "classic") {
+    const withGuides = new Set(doors.map((d) => d.slug));
+    const toWorld = (i: (typeof apps)[number], section: "apps" | "also"): WorldProduct => ({
+      slug: i.slug,
+      name: i.name,
+      kind: i.kind,
+      status: i.status,
+      headline: i.headline,
+      em: i.em,
+      description: i.description,
+      site: i.visitHref,
+      accent: i.colours["pa-d"],
+      accentLight: i.colours["pa-l"],
+      section,
+      group: i.group,
+      logo: i.logo,
+      tile: i.tile,
+      demo: !!i.demo,
+      guides: withGuides.has(i.slug),
+    });
+    return (
+      <>
+        <WorldLanding world={scene} products={[...apps.map((i) => toWorld(i, "apps")), ...also.map((i) => toWorld(i, "also"))]} catalogue={catalogue} />
+        {preview ? <PreviewBar scene={scene} live={live} /> : null}
+      </>
+    );
+  }
 
   return (
     <div className="landing">
@@ -107,59 +137,11 @@ export default async function Home() {
           ))}
         </section>
 
-        <section id="made" aria-labelledby="made-h" className="made wrap">
-          <p className="eyebrow glow" data-rv="" style={{ fontSize: 13 }}>
-            <span className="when-dark">06:00 · DAWN</span>
-            <span className="when-light">18:30 · GOLDEN HOUR</span>
-          </p>
-          <h2 id="made-h" className="glow" data-rv="" data-d="80" style={{ marginTop: 14 }}>
-            <span className="when-dark">
-              Morning. Here&apos;s what got made <em className="accent-em">overnight.</em>
-            </span>
-            <span className="when-light">
-              Evening. Here&apos;s what got made <em className="accent-em">today.</em>
-            </span>
-          </h2>
-          {apps.length ? (
-            <>
-              <p className="glow" data-rv="" data-d="120" style={{ margin: "18px 0 0", maxWidth: 640, fontSize: 17, lineHeight: 1.6, color: "var(--ink-2)" }}>
-                {apps.length === 1 ? "One app" : `${apps.length} apps`} from the studio.
-                {apps.some((a) => a.demo) ? " Most have a small demo you can try right here, with sample data. Nothing is saved, and nothing leaves the page." : ""}
-              </p>
-              <ProductShelf items={apps} also={also} />
-            </>
-          ) : (
-            <p className="glow" style={{ marginTop: 40, color: "var(--ink-2)" }}>
-              The products are being polished. Come back at dawn.
-            </p>
-          )}
-        </section>
-
-        {doors.length ? (
-          <section id="guides" aria-labelledby="guides-h" className="wrap" style={{ position: "relative", zIndex: 1, paddingTop: 90, paddingBottom: 40 }}>
-            <h2 id="guides-h" className="serif glow" data-rv="" style={{ margin: 0, fontSize: "clamp(32px, 3.6vw, 48px)", lineHeight: 1.06 }}>
-              Need a hand? <em className="accent-em">Every guide lives here.</em>
-            </h2>
-            <div className="guide-doors" data-count={doors.length}>
-              {doors.map((d, i) => (
-                <Link key={d.slug} href={`/guides?product=${d.slug}`} className="door lift" data-rv="" data-d={String(i * 80)}>
-                  <span style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                    <span className="eyebrow" style={{ fontSize: 11 }}>
-                      {d.name} guides · {d.count === 1 ? "1 guide" : `${d.count} guides`}
-                    </span>
-                    <span className="t">{d.topics}</span>
-                  </span>
-                  <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" style={{ flex: "none" }}>
-                    <path d="M5 12h14M13 6l6 6-6 6" />
-                  </svg>
-                </Link>
-              ))}
-            </div>
-          </section>
-        ) : null}
+        {catalogue}
       </main>
 
       <SiteFooter />
+      {preview ? <PreviewBar scene={scene} live={live} /> : null}
     </div>
   );
 }

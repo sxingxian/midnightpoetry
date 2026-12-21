@@ -229,6 +229,32 @@ describe("database security", () => {
     expect((await db.query(`select contact_email from public.site_settings`)).rows).toEqual([{ contact_email: "hello@example.com" }]);
   });
 
+  it("landing scene: anyone reads it, only owners switch it, to known scenes only, and the audit log says what changed", async () => {
+    await as("anon");
+    expect((await db.query(`select landing_world, landing_world_next, landing_world_switch_at from public.site_settings`)).rows).toEqual([
+      { landing_world: "classic", landing_world_next: null, landing_world_switch_at: null },
+    ]);
+    expect((await db.query(`update public.site_settings set landing_world = 'planet' returning id`)).rows.length).toBe(0);
+    await as("authenticated", EDITOR, "aal2");
+    expect((await db.query(`update public.site_settings set landing_world = 'planet' returning id`)).rows.length).toBe(0);
+    await as("authenticated", OWNER, "aal1");
+    expect((await db.query(`update public.site_settings set landing_world = 'planet' returning id`)).rows.length).toBe(0);
+    await as("authenticated", OWNER, "aal2");
+    await expect(db.exec(`update public.site_settings set landing_world = 'nope'`)).rejects.toThrow();
+    await expect(db.exec(`update public.site_settings set landing_world_next = 'book'`)).rejects.toThrow(); // a schedule needs a time
+    await db.exec(`update public.site_settings set landing_world = 'planet'`);
+    await db.exec(`update public.site_settings set landing_world_next = 'book', landing_world_switch_at = '2026-12-24 12:00+00'`);
+    await db.exec(`update public.site_settings set landing_world_next = null, landing_world_switch_at = null`);
+    await db.exec(`update public.site_settings set landing_world = 'classic'`);
+    const log = await db.query<{ summary: string }>(`select summary from public.audit_events where entity = 'site_settings' and summary like 'landing scene%' order by id`);
+    expect(log.rows.map((r) => r.summary)).toEqual([
+      "landing scene classic → planet",
+      "landing scene book scheduled for 2026-12-24 12:00 UTC",
+      "landing scene schedule cancelled",
+      "landing scene planet → classic",
+    ]);
+  });
+
   it("rejects non-https links and bad slugs", async () => {
     await as("authenticated", EDITOR, "aal2");
     await expect(db.exec(`insert into public.ads (name, kind, headline, url) values ('a', 'house', 'h', 'javascript:alert(1)')`)).rejects.toThrow();
