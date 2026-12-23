@@ -1,0 +1,35 @@
+{
+  "name": "superior-niko",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "VITE_PRODUCT=superior npm run build -w @niko/app && VITE_PRODUCT=superior npm run build -w @niko/admin",
+    "typecheck": "npm run typecheck -w @niko/api && tsc --noEmit -p apps/app/tsconfig.json && tsc --noEmit -p apps/admin/tsconfig.json",
+    "dev:api": "npm run dev -w @niko/api",
+    "migrate": "node scripts/migrate.mjs",
+    "release": "npm test && npm run migrate && node scripts/deploy-worker.mjs",
+    "user": "node scripts/user.mjs",
+    "test": "node tests/run.mjs",
+    "eval:knowledge": "node scripts/eval-knowledge.mjs"
+  },
+  "devDependencies": {
+    "@neondatabase/serverless": "^1.0.0",
+    "esbuild": "^0.25.0",
+    "hoodiecrow-imap": "3.3.1",
+    "pg": "^8.13.0",
+    "smtp-server": "3.21.4"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "overrides": {
+    "kokoro-js": {
+      "@huggingface/transformers": "3.5.1"
+    },
+    "nodemailer": "10.5.0"
+  }
+}

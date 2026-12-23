@@ -1,0 +1,27 @@
+# Superior Niko
+
+The app that runs every studio app, at **app.midnightpoetry.studio**, with its admin at **app.midnightpoetry.studio/admin**.
+
+It lives in this folder of the studio repository but is a separate service: its own Worker (`superior-niko`), databases, accounts and Stripe webhook. It shares nothing with the landing page or the studio admin except reading the public product list. It began as a copy of Niko's code (`sxingxian/niko`, 24 Dec 2026), so fixes made there have to be copied over by hand.
+
+| Rule | Where |
+|---|---|
+| Paid by plan only; every invite starts the free trial | `apps/api/src/routes/admin.ts`, `routes/auth.ts` |
+| Invite only, until opened | Admin → Users → Registration |
+| Free trial: 7 days, no card, once per person | Admin → Payments → Free trial (0 to 90 days) |
+| Apps come from the studio's product list | `apps/api/src/studio.ts`, Admin → Apps |
+
+**Apps.** A product set Live in the studio admin (midnightpoetry.studio/admin) appears by itself within about 5 minutes of someone using Superior Niko. Hide, unpublish or delete it there and it goes for everyone. Admin → Apps can also hide one here at once, or check now. If the studio can't be read, the last good list stays.
+
+**Not yet.** It opens apps; it can't read or change what is inside them. Linking to a person's Niko is built and tested here (`routes/superior.ts`, and Niko's side in `routes/link.ts`), but stays off: it needs Niko's side added to Niko, and the same `LINK_SECRET` on both.
+
+```
+apps/api         Cloudflare Worker (Hono): API, address routing, static files
+apps/app         The app (React). Superior Niko's own screens are in src/superior
+apps/admin       The admin portal (React)
+packages/db      Schema and migrations (Neon)
+packages/shared  Types and validation
+packages/ui      Shared styles and components
+```
+
+Work from this folder: `npm ci`, `npm run typecheck`, `npm test`, `npm run build`. Setup is in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), security notes in [docs/SECURITY.md](docs/SECURITY.md).

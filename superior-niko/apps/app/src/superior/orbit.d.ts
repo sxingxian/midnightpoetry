@@ -1,0 +1,16 @@
+import type { CoreMode } from '@niko/ui';
+export interface OrbitApp { id: string; name: string; hex: string }
+export interface Orbit {
+  set(apps: OrbitApp[]): void;
+  /** The apps (or 'linked-niko') in use: light runs to them and their names show. */
+  light(ids: string[]): void;
+  /** Message cards, each placed beside its app (or the smaller Niko) and joined to it by a line. */
+  links(l: { id: string; el: HTMLElement }[]): void;
+  mode(m: CoreMode): void;
+  peek(id: string | null): void;
+  linked(id: 'linked-niko', on: boolean): void;
+  /** The colour of the app in use, as red, green and blue from 0 to 1. */
+  tint(rgb: [number, number, number] | null): void;
+  stop(): void;
+}
+export declare function createOrbit(o: { canvas: HTMLCanvasElement; wires: SVGSVGElement; slot: () => Element | null | undefined; onLost?: () => void; scrollTop?: () => number; sats?: boolean }): Orbit;

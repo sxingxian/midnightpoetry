@@ -1,0 +1,12 @@
+// Niko Workbench on Cloudflare Sandbox. Needs Workers Paid. Deploy from this folder:
+//   npx wrangler secret put WB_TOKEN      (a random value of 32 or more characters; paste the same one in Niko Admin)
+//   npx wrangler deploy
+{
+  "name": "niko-workbench",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "containers": [{ "class_name": "Box", "image": "../workbench-runner/Dockerfile", "instance_type": "standard", "max_instances": 4 }],
+  "durable_objects": { "bindings": [{ "name": "BOX", "class_name": "Box" }] },
+  "migrations": [{ "tag": "box-v1", "new_sqlite_classes": ["Box"] }],
+  "observability": { "enabled": true }
+}

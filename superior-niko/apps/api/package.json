@@ -1,0 +1,27 @@
+{
+  "name": "@niko/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@niko/db": "*",
+    "@niko/shared": "*",
+    "@rapideditor/country-coder": "6.0.0",
+    "@simplewebauthn/server": "^13.0.0",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.6.0",
+    "ical.js": "2.2.1",
+    "imapflow": "2.11.0",
+    "postal-mime": "4.2.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250101.0",
+    "typescript": "^5.6.0",
+    "wrangler": "^4.0.0"
+  }
+}

@@ -1,0 +1,109 @@
+// Superior Niko's glass pages: Apps, one app, Mind, Access and Activity, as in the approved prototype.
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { Link, Navigate, useParams } from 'react-router-dom';
+import { api } from '@niko/ui';
+import { line, Logo, Orb, Rows, useShared, type App } from './Frame';
+
+const GROUPS: [string, string][] = [['money', 'Money & plans'], ['home', 'Home & family'], ['work', 'Work & chats'], ['read', 'Read, reflect & create']];
+const message = (e: unknown) => (e as Error).message;
+
+/** One choice out of a few, as a row of segments. */
+function Levels<T extends string>({ label, value, options, onChange, disabled }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void; disabled?: boolean }) {
+  return <div className="sn-lv" role="group" aria-label={label}>{options.map(([k, t]) => <button key={k} type="button" aria-pressed={value === k} disabled={disabled} onClick={() => { if (value !== k) onChange(k); }}>{t}</button>)}</div>;
+}
+function View({ title, sub, err, children }: { title: string; sub?: ReactNode; err?: string; children: ReactNode }) {
+  return <div className="sn-view" key={title}><h2>{title}</h2>{sub && <p className="sn-m sn-lead">{sub}</p>}{err && <p className="err" role="alert">{err}</p>}{children}</div>;
+}
+
+export function Apps() {
+  const { apps, ready, open } = useShared();
+  const on = apps.filter((a) => a.on);
+  const groups = [...GROUPS, ...[...new Set(on.map((a) => a.group))].filter((g) => !GROUPS.some(([k]) => k === g)).map((g) => [g, 'More'] as [string, string])];
+  return (
+    <View title="Your apps">
+      {ready && !on.length && <p className="sn-m sn-lead">{apps.length ? 'All apps are switched off. Turn them on in Access.' : 'No apps to show right now. Check again in a few minutes.'}</p>}
+      <div className="sn-apps">{groups.map(([k, name]) => { const list = on.filter((a) => a.group === k); return list.length ? (
+        <section key={k}><h3>{name}</h3>{list.map((a) => <button key={a.slug} onClick={() => open(a)}><Logo app={a} /><span>{a.name}<small>{a.kind}</small></span></button>)}</section>
+      ) : null; })}</div>
+    </View>
+  );
+}
+
+export function AppPage() {
+  const { slug } = useParams();
+  const { apps, ready } = useShared();
+  const a = apps.find((x) => x.slug === slug && x.on);
+  // Retired, switched off or never existed: back to the list.
+  if (!a) return ready ? <Navigate to="/apps" replace /> : <div className="sn-view" />;
+  return (
+    <div className="sn-view" key={a.slug}>
+      <div className="sn-vh"><Logo app={a} /><div><h2>{a.name}</h2><p className="sn-m sn-s">{a.kind}</p></div>
+        <a className="sn-b" href={a.url} target="_blank" rel="noopener noreferrer" onClick={() => void api(`/superior/opened/${a.slug}`, { method: 'POST' }).catch(() => undefined)}>Open full app</a></div>
+      {a.headline && <p className="sn-big">{a.headline}</p>}
+      {a.about && <p className="sn-m sn-about">{a.about}</p>}
+      <Rows items={[...a.facts.map((f) => [f.label, f.value] as [string, string]), ['Address', new URL(a.url).hostname]]} />
+    </div>
+  );
+}
+
+export function MindPage() {
+  const { mind: m, mindError, loadMind, reload, tell } = useShared();
+  const [err, setErr] = useState('');
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { void loadMind(); }, [loadMind]);
+  const act = async (path: string, method: string, said: string, body?: unknown) => {
+    setBusy(true); setErr('');
+    try { await api(path, { method, body }); await Promise.all([loadMind(), reload()]); tell(said); return true; } catch (e) { setErr(message(e)); return false; } finally { setBusy(false); }
+  };
+  const link = async (e: FormEvent) => { e.preventDefault(); if (await act('/superior/link', 'POST', 'Linked. Here’s what Niko knows.', { code })) setCode(''); };
+  const setMode = (v: 'off' | 'ask' | 'learn') => void (v === 'off' ? act('/superior/link', 'DELETE', 'Niko is unlinked. I keep what you already agreed to.') : act('/superior/link', 'PUT', v === 'ask' ? 'I’ll ask Niko when I need to, and keep nothing.' : 'I’ll learn from Niko again.', { mode: v }));
+  return (
+    <View title="What Superior Niko knows" err={err || mindError} sub="Your Niko passes up what it has learned about you. You decide what stays. It only shares what you’ve confirmed, never your mail, files or anyone else’s notes.">
+      <h3>Linked Nikos</h3>
+      <div className="sn-acc"><Orb /><div>Niko<div className="sn-m sn-s">Your mail, calendar, notes and chats</div></div>
+        {m?.linked && <Levels label="Niko" value={m.mode} disabled={busy} options={[['off', 'Off'], ['ask', 'Ask when needed'], ['learn', 'Learn from']] as ['off' | 'ask' | 'learn', string][]} onChange={setMode} />}
+        {m && !m.linked && m.canLink && <form className="sn-link" onSubmit={link}><input aria-label="Code from Niko" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={9} placeholder="Code from Niko" /><button className="sn-b sn-p" disabled={busy || code.replace(/[^A-Z0-9]/g, '').length !== 8}>Link</button></form>}
+        {m && !m.linked && !m.canLink && <span className="sn-m sn-s">Not ready yet</span>}
+      </div>
+      {m && !m.linked && m.canLink && <p className="sn-m sn-s sn-hint2">In Niko, open Settings, then Account, and choose “Link to Superior Niko”. It shows a code.</p>}
+      {m?.problem && <p className="sn-m sn-s sn-hint2" role="status">{m.problem}</p>}
+      <div className="sn-acc"><Orb home /><div>Niko at home<div className="sn-m sn-s">Your home, through irori</div></div><span className="sn-m sn-s">Not ready yet</span></div>
+
+      <h3 className="sn-gap">New from Niko</h3>
+      {m?.offers.length ? m.offers.map((o) => (
+        <div className="sn-acc" key={o.id}><div>{line(o)}<div className="sn-m sn-s">{o.now ? `I have “${o.now}”. Keeping this replaces it` : 'Niko learned this from you'}</div></div>
+          <div className="sn-row"><button className="sn-b sn-p" disabled={busy} onClick={() => void act(`/superior/mind/${o.id}/keep`, 'POST', 'Kept.')}>Keep</button><button className="sn-b" disabled={busy} onClick={() => void act(`/superior/mind/${o.id}/no`, 'POST', 'Not kept. I won’t ask about it again.')}>No</button></div></div>
+      )) : <p className="sn-m sn-none">Nothing new right now.</p>}
+
+      <h3 className="sn-gap">Kept</h3>
+      {m?.notes.length ? m.notes.map((x) => (
+        <div className="sn-acc" key={x.id}><div>{line(x)}<div className="sn-m sn-s">{x.how}</div></div><button className="sn-b" disabled={busy} onClick={() => void act(`/knowledge/learned/${x.id}`, 'DELETE', `Forgotten: ${line(x)}.`)}>Forget</button></div>
+      )) : <p className="sn-m sn-none">Nothing kept yet. Say “remember that…” and it shows up here.</p>}
+    </View>
+  );
+}
+
+export function Access() {
+  const { apps, reload, tell } = useShared();
+  const [err, setErr] = useState('');
+  const set = async (a: App, on: boolean) => { setErr(''); try { await api(`/superior/apps/${a.slug}`, { body: { on } }); await reload(); tell(on ? `${a.name} is back.` : `${a.name} is off. I won’t show it or bring it up.`); } catch (e) { setErr(message(e)); } };
+  return (
+    <View title="What Superior Niko may do" err={err} sub="On lets Niko find an app and open it for you. Off hides it from the orbit and from answers. Niko can’t read or change what’s inside your apps.">
+      {apps.map((a) => <div className="sn-acc" key={a.slug}><Logo app={a} /><div>{a.name}<div className="sn-m sn-s">{a.kind}</div></div><Levels label={a.name} value={a.on ? 'on' : 'off'} options={[['off', 'Off'], ['on', 'On']]} onChange={(v) => void set(a, v === 'on')} /></div>)}
+      <div className="sn-acc"><Orb /><div>Your mail, calendars and notes<div className="sn-m sn-s">Only the accounts you connect yourself</div></div><Link className="sn-b" to="/connections">Connections</Link></div>
+    </View>
+  );
+}
+
+export function Activity() {
+  const [items, setItems] = useState<{ id: string; at: string; text: string }[] | null>(null);
+  const [err, setErr] = useState('');
+  useEffect(() => { api('/superior/activity').then((r) => setItems(r.items)).catch((e) => setErr(message(e))); }, []);
+  const when = (d: string) => { const t = new Date(d), today = new Date().toDateString() === t.toDateString(); return `${today ? 'Today' : t.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}, ${t.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`; };
+  return (
+    <View title="What Superior Niko did" err={err} sub="Everything you asked for or agreed to, newest first.">
+      {items && (items.length ? <Rows items={items.map((x) => [x.text, when(x.at)])} /> : <p>Nothing yet. Open an app or keep a note, and it shows up here.</p>)}
+    </View>
+  );
+}
