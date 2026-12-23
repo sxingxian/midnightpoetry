@@ -1,0 +1,163 @@
+// Superior Niko's own screens: Apps, Mind, Access and Activity. Mounted under /api/superior, after sign-in and the plan check.
+import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
+import { Hono, type Context } from 'hono';
+import { auditLog, connections, linkedNikos, users } from '@niko/db';
+import { normalizeCode, searchWords } from '@niko/shared';
+import { isSuperior, type AppEnv } from '../env';
+import { KnError } from '../knowledge';
+import { listLearned, saveNote } from '../learned';
+import { seal, unseal } from '../lib/crypto';
+import { audit, tooMany } from '../lib/session';
+import { appsFor } from '../studio';
+import { notesStore, syncNotes } from './knowledge';
+
+type C = Context<AppEnv>;
+export const superior = new Hono<AppEnv>();
+superior.use('*', async (c, next) => { if (!isSuperior(c.env)) return c.json({ error: 'Not found.' }, 404); await next(); });
+
+const mine = (c: C) => appsFor(c.env, c.get('db'), c.get('user'), c.get('site').host, (p) => c.executionCtx.waitUntil(p));
+const canLink = (c: C) => !!c.env.NIKO_URL && !!c.env.LINK_SECRET;
+const linkOf = async (c: C) => (await c.get('db').select().from(linkedNikos).where(eq(linkedNikos.userId, c.get('user').id)).limit(1))[0];
+
+superior.get('/', async (c) => {
+  const [apps, l, [own]] = await Promise.all([mine(c), linkOf(c), c.get('db').select({ n: count() }).from(connections).where(eq(connections.userId, c.get('user').id))]);
+  return c.json({ apps: apps.map(({ logo, since, ...a }) => ({ ...a, logo: !!logo, fresh: Date.now() - since < 7 * 86400_000 })), linked: !!l, canLink: canLink(c), connected: !!own?.n });
+});
+superior.post('/apps/:slug', async (c) => {
+  const b = await c.req.json<{ on?: unknown }>().catch(() => ({} as { on?: unknown })), slug = c.req.param('slug');
+  const app = (await mine(c)).find((a) => a.slug === slug);
+  if (!app || typeof b.on !== 'boolean') return c.json({ error: 'No such app.' }, 404);
+  const u = c.get('user'), rest = u.appsOff.filter((s) => s !== slug);
+  await c.get('db').update(users).set({ appsOff: b.on ? rest : [...rest, slug] }).where(eq(users.id, u.id));
+  await audit(c, b.on ? 'superior.app_on' : 'superior.app_off', { slug }, u.id);
+  return c.json({ ok: true });
+});
+superior.post('/opened/:slug', async (c) => {
+  const app = (await mine(c)).find((a) => a.slug === c.req.param('slug') && a.on);
+  if (app) await audit(c, 'superior.open', { slug: app.slug }, c.get('user').id);
+  return c.json({ ok: true });
+});
+// Logos come through here, so the page only ever loads from its own address. An SVG opened on its own can run nothing.
+superior.get('/logo/:slug', async (c) => {
+  const app = (await mine(c)).find((a) => a.slug === c.req.param('slug'));
+  if (!app?.logo) return c.body(null, 404);
+  const r = await fetch(app.logo, { redirect: 'manual', signal: AbortSignal.timeout(8000), cf: { cacheEverything: true, cacheTtl: 86400 } } as RequestInit).catch(() => null);
+  const type = r?.headers.get('content-type')?.split(';')[0] ?? '';
+  if (!r?.ok || !/^image\/(svg\+xml|png|webp|jpeg)$/.test(type)) return c.body(null, 404);
+  return new Response(r.body, { headers: { 'content-type': type, 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" } });
+});
+
+// ---------------------------------------------------------------- Mind: what it knows, and what the linked Niko offers
+type Offer = { id: string; kind: 'person' | 'correction' | 'remembered' | 'playbook'; said: string; means: string };
+class LinkProblem extends Error {}
+async function askNiko(c: C, path: string, init: { method?: string; token?: string; body?: unknown } = {}): Promise<{ status: number; json: any }> {
+  if (!c.env.NIKO_URL || !c.env.LINK_SECRET) throw new LinkProblem('Linking isn’t set up yet.');
+  const r = await fetch(`${c.env.NIKO_URL}/api/link${path}`, {
+    method: init.method ?? 'GET', redirect: 'manual', signal: AbortSignal.timeout(10_000),
+    headers: { 'x-niko-link': c.env.LINK_SECRET, ...(init.token ? { authorization: `Bearer ${init.token}` } : {}), ...(init.body ? { 'content-type': 'application/json' } : {}) },
+    body: init.body ? JSON.stringify(init.body) : undefined,
+  }).catch(() => null);
+  if (!r || r.status === 429 || r.status >= 500) throw new LinkProblem('Niko didn’t answer. Try again in a moment.');
+  return { status: r.status, json: await r.json().catch(() => ({})) };
+}
+/** The notes the linked Niko has that this person hasn't answered yet. Read fresh each time; nothing is kept until they say so. */
+async function offers(c: C): Promise<{ linked: boolean; mode: 'learn' | 'ask'; problem: string | null; items: Offer[] }> {
+  const l = await linkOf(c);
+  if (!l) return { linked: false, mode: 'learn', problem: null, items: [] };
+  const mode = l.mode === 'ask' ? 'ask' as const : 'learn' as const;
+  try {
+    const r = await askNiko(c, '/notes', { token: (await unseal<string>(c.env.ENCRYPTION_KEY, l.token)) ?? '' });
+    if (r.status === 401) { await c.get('db').delete(linkedNikos).where(eq(linkedNikos.userId, l.userId)); return { linked: false, mode, problem: 'The link was ended in Niko.', items: [] }; }
+    if (r.status !== 200) throw new LinkProblem('Niko didn’t answer. Try again in a moment.');
+    const problem = r.json.place === 'device' ? 'Your Niko keeps its notes on your device, so they can’t be read here.' : r.json.place === 'paused' ? 'Your Niko has no time left, so its notes can’t be read right now.' : null;
+    return { linked: true, mode, problem, items: (Array.isArray(r.json.items) ? r.json.items as Offer[] : []).filter((o) => !l.answered.includes(o.id)) };
+  } catch (e) {
+    if (e instanceof LinkProblem) return { linked: true, mode, problem: e.message, items: [] };
+    throw e;
+  }
+}
+
+/** "Ask when needed": the linked Niko's notes that fit this question, used for this answer only. */
+export async function lentNotes(c: C, text: string) {
+  if (!isSuperior(c.env) || (await linkOf(c))?.mode !== 'ask') return [];
+  const t = text.toLowerCase(), words = searchWords(text).map((w) => w.toLowerCase()).filter((w) => w.length > 2);
+  const { items } = await offers(c).catch(() => ({ items: [] as Offer[] }));
+  return items.filter((o) => (o.said.length > 1 && t.includes(o.said.toLowerCase())) || words.some((w) => `${o.said} ${o.means}`.toLowerCase().includes(w))).slice(0, 8)
+    .map((o) => ({ kind: o.kind, said: o.said, means: o.means, level: 'sure', how: 'From your Niko' }));
+}
+
+superior.get('/mind', async (c) => {
+  const s = await notesStore(c);
+  if (s instanceof Response) return s;
+  const [notes, o] = await Promise.all([listLearned(s.k, c.get('user').id), offers(c)]);
+  // A note about the same words that says something else: keeping the offer replaces it, so both are shown.
+  const known = (x: Offer) => notes.find((n) => n.kind !== 'remembered' && n.said.toLowerCase() === x.said.toLowerCase());
+  const items = (o.mode === 'ask' ? [] : o.items).filter((x) => !notes.some((n) => n.said.toLowerCase() === x.said.toLowerCase() && n.means.toLowerCase() === x.means.toLowerCase()));
+  return c.json({ canLink: canLink(c), linked: o.linked, mode: o.mode, problem: o.problem, notes, offers: items.map((x) => ({ ...x, now: known(x)?.means ?? null })) });
+});
+superior.post('/mind/:id/:act{keep|no}', async (c) => {
+  const s = await notesStore(c);
+  if (s instanceof Response) return s;
+  const u = c.get('user'), id = c.req.param('id'), keep = c.req.param('act') === 'keep';
+  if (await tooMany(c, 'superior-mind:' + u.id, 600, 60)) return c.json({ error: 'That’s a lot at once. Try again in a little while.' }, 429);
+  const o = await offers(c), item = o.items.find((x) => x.id === id);
+  if (!item) return c.json({ error: o.problem ?? 'That note is no longer offered.' }, 404);
+  if (keep) {
+    try { await saveNote(s.k, c.env, u.id, { kind: item.kind, said: item.said, means: item.means, how: 'linked' }, { cloudflare: false }); }
+    catch (e) { if (e instanceof KnError) return c.json({ error: e.message }, e.status); throw e; }
+    await syncNotes(c, s.k);
+  }
+  await c.get('db').update(linkedNikos).set({ answered: sql`${linkedNikos.answered} || ${JSON.stringify([id])}::jsonb` }).where(eq(linkedNikos.userId, u.id));
+  await audit(c, keep ? 'superior.kept' : 'superior.declined', {}, u.id);
+  return c.json({ ok: true });
+});
+superior.post('/link', async (c) => {
+  const u = c.get('user');
+  if (await tooMany(c, 'superior-link:' + u.id, 10, 15)) return c.json({ error: 'Too many attempts. Try again in 15 minutes.' }, 429);
+  const b = await c.req.json<{ code?: unknown }>().catch(() => ({} as { code?: unknown })), code = normalizeCode(b.code);
+  if (code.length !== 8) return c.json({ error: 'Enter the 8 characters Niko shows you.' }, 400);
+  try {
+    const r = await askNiko(c, '/exchange', { method: 'POST', body: { code } });
+    if (r.status !== 200 || typeof r.json.token !== 'string') return c.json({ error: r.status === 400 ? String(r.json.error) : 'Niko didn’t accept the link.' }, 400);
+    const token = await seal(c.env.ENCRYPTION_KEY, r.json.token);
+    // Linking again keeps what was already answered.
+    await c.get('db').insert(linkedNikos).values({ userId: u.id, token }).onConflictDoUpdate({ target: linkedNikos.userId, set: { token, linkedAt: new Date() } });
+  } catch (e) { if (e instanceof LinkProblem) return c.json({ error: e.message }, 503); throw e; }
+  await audit(c, 'superior.linked', {}, u.id);
+  return c.json({ ok: true });
+});
+superior.put('/link', async (c) => {
+  const b = await c.req.json<{ mode?: unknown }>().catch(() => ({} as { mode?: unknown }));
+  if (b.mode !== 'learn' && b.mode !== 'ask') return c.json({ error: 'Choose how to use it.' }, 400);
+  await c.get('db').update(linkedNikos).set({ mode: b.mode }).where(eq(linkedNikos.userId, c.get('user').id));
+  return c.json({ ok: true });
+});
+superior.delete('/link', async (c) => {
+  const l = await linkOf(c), u = c.get('user');
+  if (l) {
+    const token = await unseal<string>(c.env.ENCRYPTION_KEY, l.token).catch(() => null);
+    // Ended here whatever Niko answers; the token is gone, so nothing can read with it again.
+    if (token) await askNiko(c, '/end', { method: 'POST', token }).catch((e) => console.warn('link end:', String(e?.message ?? e)));
+    await c.get('db').delete(linkedNikos).where(eq(linkedNikos.userId, u.id));
+    await audit(c, 'superior.unlinked', {}, u.id);
+  }
+  return c.json({ ok: true });
+});
+
+// ---------------------------------------------------------------- Activity: this person's own entries, in plain words
+const SAID: Record<string, string> = {
+  'superior.open': 'Opened', 'superior.app_on': 'Switched on', 'superior.app_off': 'Switched off', 'superior.kept': 'Kept a note from Niko', 'superior.declined': 'Turned down a note from Niko',
+  'superior.linked': 'Linked Niko', 'superior.unlinked': 'Ended the link with Niko', 'signup.joined': 'Joined Superior Niko', 'invite.accepted': 'Joined from an invite',
+};
+superior.get('/activity', async (c) => {
+  const [rows, apps] = await Promise.all([
+    c.get('db').select({ id: auditLog.id, action: auditLog.action, detail: auditLog.detail, at: auditLog.createdAt }).from(auditLog)
+      .where(and(eq(auditLog.userId, c.get('user').id), inArray(auditLog.action, Object.keys(SAID)))).orderBy(desc(auditLog.createdAt)).limit(100),
+    mine(c),
+  ]);
+  // An app that has been retired is not named here either.
+  return c.json({ items: rows.flatMap((r) => {
+    const slug = r.detail?.slug, app = slug ? apps.find((a) => a.slug === slug) : null;
+    return slug && !app ? [] : [{ id: r.id, at: r.at, text: app ? `${SAID[r.action]} ${app.name}` : SAID[r.action], slug: app?.slug ?? null }];
+  }) });
+});

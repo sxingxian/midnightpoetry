@@ -1,0 +1,1 @@
+{ "name": "niko-workbench-cloudflare", "private": true, "scripts": { "deploy": "wrangler deploy" }, "devDependencies": { "wrangler": "^4.0.0", "@cloudflare/workers-types": "^4.20261201.0" } }
