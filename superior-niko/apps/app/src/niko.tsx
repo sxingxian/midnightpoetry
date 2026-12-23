@@ -919,7 +919,7 @@ export function NikoProvider({ children }: { children: ReactNode }) {
       const seen = sightRef.current;
       const still = seen ? await stillOf(seen, sightVideoRef.current).catch(() => null) : null;
       const body = { message: text, tz: new Date().getTimezoneOffset(), ...(seen && still ? { sight: seen.kind, image: still } : {}), ...(where ? { where } : {}), ...(screen ? { screen } : {}), ...(knowledge ? { knowledge } : {}), ...(opts.pin ? { pin: opts.pin } : {}), ...(quietRef.current ? { quiet: true } : {}), ...(near && meRef.current?.knowledge?.situations ? { near } : {}), ...(meRef.current?.live ? { ...(/^[A-Z]{2}$/.test(mapCountryRef.current) ? { country: mapCountryRef.current } : {}), ...(near ? { here: near } : {}) } : {}), ...(stops ? { stops } : {}) };
-      const r = await chatWithTables<{ reply: string; app?: string; brief: Brief; weather?: WeatherCard; knowledge?: KnowledgeAnswer; learned?: { id: string; kind: string; said: string; means: string }[]; learn?: unknown; learnedCopy?: boolean; choices?: string[]; deeper?: boolean; task?: boolean; judge?: boolean; data?: DataUsed[]; near?: NearStop[]; held?: HeldReply[]; actions?: HeldAction[]; workbench?: WorkbenchPlan }>(meRef.current, body, opts.silent ? undefined : (s) => { if (mine === askId.current) setSteps((x) => [...x, s].slice(-6)); }).finally(() => { if (inFlight.current === mine) inFlight.current = 0; });
+      const r = await chatWithTables<{ reply: string; app?: string; screen?: string; brief: Brief; weather?: WeatherCard; knowledge?: KnowledgeAnswer; learned?: { id: string; kind: string; said: string; means: string }[]; learn?: unknown; learnedCopy?: boolean; choices?: string[]; deeper?: boolean; task?: boolean; judge?: boolean; data?: DataUsed[]; near?: NearStop[]; held?: HeldReply[]; actions?: HeldAction[]; workbench?: WorkbenchPlan }>(meRef.current, body, opts.silent ? undefined : (s) => { if (mine === askId.current) setSteps((x) => [...x, s].slice(-6)); }).finally(() => { if (inFlight.current === mine) inFlight.current = 0; });
       const kept = await keepDeviceNotes(meRef.current, r.learn);
       // The AI can also ask for a screen ([[open:calendar]]), for phrasings the list above doesn't know.
       // …or an item to open ([[item:notes:Testing 123]]): Niko goes to that screen and the workspace opens it.
@@ -943,7 +943,7 @@ export function NikoProvider({ children }: { children: ReactNode }) {
       if (mine !== askId.current) { if (last.current?.question === text) setResumable({ canContinue: true }); return; }
       setBrief(r.brief);
       // Superior Niko: the answer named one of the studio's apps; its frame shows the app's card.
-      if (r.app && !opts.silent) window.dispatchEvent(new CustomEvent('niko:app', { detail: r.app }));
+      if (r.app && !opts.silent) window.dispatchEvent(new CustomEvent('niko:app', { detail: { app: r.app, screen: r.screen } }));
       if (opts.silent && (wantMap || image || item || asked || wantBrowser)) return;
       if (wantBrowser) {
         say(answer || 'Opening it.', 0);

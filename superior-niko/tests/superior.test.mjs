@@ -214,6 +214,17 @@ await ok('a person switches an app off for themselves only, and Niko is no longe
   await mei.post('/superior/apps/zeno', { on: true });
   r = await mei.post('/chat', { message: 'open my bill splitter' }); assert.equal(r.data.app, 'zeno'); assert.match(prompt, /zeno: Zeno/);
 });
+await ok('an app opens where it really runs, and an answer can name one of its screens but never make one up', async () => {
+  const keep = studio; studio = [...keep, product('zotikos', 'Zotikos', { site_url: 'https://zotikos.midnightpoetry.studio/' })]; await stale(); await slugs(mei);
+  const apps = (await mei.get('/superior')).data.apps, z = apps.find((a) => a.slug === 'zotikos');
+  assert.equal(z.url, 'https://zotikosapp.midnightpoetry.studio/'); assert.ok(z.screens.some((s) => s.path === '/daily/expenses/new'));
+  assert.deepEqual([apps[0].url, apps[0].screens], ['https://zeno.example/', []], 'another site with a studio app’s short name keeps its own address');
+  const ask = async (a) => { answer = a; const { app, screen } = (await mei.post('/chat', { message: 'add an expense' })).data; return [app, screen]; };
+  assert.deepEqual(await ask('Here it is. [[app:zotikos/new-expense]]'), ['zotikos', 'new-expense']); assert.match(prompt, /new-expense \(New daily expense\)/);
+  assert.deepEqual(await ask('[[app:zotikos/transfer-money]]'), ['zotikos', undefined]); assert.deepEqual(await ask('[[app:zeno/new-expense]]'), ['zeno', undefined]);
+  await mei.post('/superior/apps/zotikos', { on: false }); assert.deepEqual(await ask('[[app:zotikos/new-expense]]'), [undefined, undefined], 'off means off');
+  answer = 'ok'; studio = keep; await stale(); await slugs(mei);
+});
 await ok('a product row that isn’t a safe app is dropped; its words can’t carry tags', () => {
   const S = 'https://studio.example';
   for (const bad of [{ site_url: 'javascript:alert(1)' }, { site_url: 'http://x.example' }, { site_url: 'https://user:pw@x.example' }, { slug: '../x' }, { name: '' }]) assert.equal(cleanApp(product('ok', 'Ok', bad), S), null, JSON.stringify(bad));

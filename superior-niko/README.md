@@ -13,6 +13,8 @@ It lives in this folder of the studio repository but is a separate service: its 
 
 **Apps.** A product set Live in the studio admin (midnightpoetry.studio/admin) appears by itself within about 5 minutes of someone using Superior Niko. Hide, unpublish or delete it there and it goes for everyone. Admin → Apps can also hide one here at once, or check now. If the studio can't be read, the last good list stays.
 
+**Screens.** `apps/api/src/screens.ts` lists where each app really runs and the screens a link can open there ("add an expense" opens Zotikos on a new expense). A new app works without an entry: it opens at the address the studio gives. When an app renames a screen, change it there.
+
 **Not yet.** It opens apps; it can't read or change what is inside them. Linking to a person's Niko is built and tested here (`routes/superior.ts`, and Niko's side in `routes/link.ts`), but stays off: it needs Niko's side added to Niko, and the same `LINK_SECRET` on both.
 
 ```

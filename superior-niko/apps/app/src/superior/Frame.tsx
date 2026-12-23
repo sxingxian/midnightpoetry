@@ -16,14 +16,14 @@ import { BrowserPanel } from '../browser/BrowserPanel';
 import { createOrbit, type Orbit } from './orbit.js';
 import './superior.css';
 
-export interface App { slug: string; name: string; kind: string; about: string; url: string; hex: string; group: string; label: string; logo: boolean; tile: string | null; headline: string; facts: { label: string; value: string }[]; fresh: boolean; on: boolean }
+export interface App { slug: string; name: string; kind: string; about: string; url: string; hex: string; group: string; label: string; logo: boolean; tile: string | null; headline: string; facts: { label: string; value: string }[]; screens: { key: string; label: string; path: string }[]; fresh: boolean; on: boolean }
 export type Offer = { id: string; kind: string; said: string; means: string; now: string | null };
 export type Mind = { canLink: boolean; linked: boolean; mode: 'learn' | 'ask'; problem: string | null; notes: KnLearnedItem[]; offers: Offer[] };
 type Base = { apps: App[]; linked: boolean; canLink: boolean; connected: boolean };
 export interface Shared {
   apps: App[]; linked: boolean; ready: boolean; mind: Mind | null; mindError: string;
   reload: () => Promise<void>; loadMind: () => Promise<void>;
-  open: (a: App) => void;
+  open: (a: App, screen?: string) => void;
   /** What Niko says beside the page, for something just done here. Shown, not spoken. */
   tell: (text: string) => void;
 }
@@ -37,6 +37,8 @@ const PAGES: [string, string, RegExp][] = [
   ['/access', 'Access', /^((show|open)( me)? )?(the )?access( page)?$|^what can you (see|reach|access)$/],
   ['/activity', 'Activity', /^((show|open)( me)? )?(my |the )?activity( page)?$|^what did you do$/],
 ];
+/** An app's page here, with the screen that was asked for put first. */
+const pageOf = (a: App, screen?: string) => `/apps/${a.slug}${a.screens.some((s) => s.key === screen) ? `?to=${screen}` : ''}`;
 const PACE = { idle: 1, listening: 1.7, speaking: 2.1, thinking: 3.4 };
 
 // An app's own colour, as a hue for the page and a brighter one for the orbit.
@@ -138,7 +140,7 @@ export function Frame() {
   }, [orbit, mode]);
 
   // ---------------------------------------------------------------- asking
-  const open = useCallback((a: App) => { n.dismissReply(); setAsked(''); setTold(''); nav(`/apps/${a.slug}`); }, [n, nav]);
+  const open = useCallback((a: App, screen?: string) => { n.dismissReply(); setAsked(''); setTold(''); nav(pageOf(a, screen)); }, [n, nav]);
   const goTo = useCallback((to: string) => { n.dismissReply(); setAsked(''); setTold(''); setShow(false); nav(to); root.current?.scrollTo(0, 0); }, [n, nav]);
   // Said or typed: opening an app, or one of these pages. Everything else goes on to Niko as usual.
   useEffect(() => {
@@ -147,15 +149,16 @@ export function Frame() {
       if (page) { goTo(page[0]); n.setStatus('Heard', page[1], 'idle'); return true; }
       const want = (/^(?:please )?(?:open|show(?: me)?|launch|start|go to|take me to)(?: up)?(?: the| my)? (.+?)(?: app)?(?: please)?$/.exec(p)?.[1] ?? p).trim();
       const a = apps.find((x) => x.on && (x.name.toLowerCase() === want || x.slug === want.replace(/ /g, '-')));
-      if (!a) return false;
-      open(a); n.setStatus('Heard', `Here’s ${a.name}.`, 'idle');
-      return true;
+      if (a) { open(a); n.setStatus('Heard', `Here’s ${a.name}.`, 'idle'); return true; }
+      // "Open Zotikos insights": the app and one of its screens, by their names.
+      for (const x of apps) for (const s of x.on ? x.screens : []) if (want === `${x.name} ${s.label}`.toLowerCase()) { open(x, s.key); n.setStatus('Heard', `Here’s ${x.name}.`, 'idle'); return true; }
+      return false;
     });
     return () => n.setCommandHandler(null);
   }, [apps, open, goTo]); // eslint-disable-line react-hooks/exhaustive-deps
   // Niko's answer named an app: its page opens, with the answer beside it.
   useEffect(() => {
-    const on = (e: Event) => { const a = apps.find((x) => x.on && x.slug === (e as CustomEvent<string>).detail); if (a) nav(`/apps/${a.slug}`); };
+    const on = (e: Event) => { const d = (e as CustomEvent<{ app: string; screen?: string }>).detail, a = apps.find((x) => x.on && x.slug === d.app); if (a) nav(pageOf(a, d.screen)); };
     window.addEventListener('niko:app', on);
     return () => window.removeEventListener('niko:app', on);
   }, [apps, nav]);

@@ -4,8 +4,10 @@
 import { eq } from 'drizzle-orm';
 import { appSettings, type Db, type User } from '@niko/db';
 import { isSuperior, type Env } from './env';
+import { placeOf, type AppScreen } from './screens';
 
 export interface StudioApp { slug: string; name: string; kind: string; about: string; url: string; hex: string; group: string; label: string; logo: string | null; tile: string | null; headline: string; facts: { label: string; value: string }[]; since: number }
+export type OpenableApp = StudioApp & { screens: AppScreen[] };
 interface Kept { at: number; tried: number; error: string | null; items: StudioApp[] }
 
 const APPS_KEY = 'studio-apps', HIDDEN_KEY = 'studio-hidden', STALE_MS = 5 * 60_000;
@@ -65,12 +67,12 @@ async function studio(env: Env, db: Db, later?: (p: Promise<unknown>) => void): 
 const hiddenApps = async (db: Db): Promise<string[]> => { const v = await read<unknown>(db, HIDDEN_KEY); return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []; };
 
 /** The apps this person can see, each on or off for them. The one list every screen and answer uses. */
-export async function appsFor(env: Env, db: Db, u: Pick<User, 'appsOff'>, host: string, later?: (p: Promise<unknown>) => void): Promise<(StudioApp & { on: boolean })[]> {
+export async function appsFor(env: Env, db: Db, u: Pick<User, 'appsOff'>, host: string, later?: (p: Promise<unknown>) => void): Promise<(OpenableApp & { on: boolean })[]> {
   if (!isSuperior(env)) return [];
   const [{ items }, hidden] = await Promise.all([studio(env, db, later), hiddenApps(db)]);
   const off = Array.isArray(u.appsOff) ? u.appsOff : [];
   // Superior Niko itself may be on the studio's list; it isn't an app to open from here.
-  return items.filter((a) => !hidden.includes(a.slug) && new URL(a.url).hostname !== host).map((a) => ({ ...a, on: !off.includes(a.slug) }));
+  return items.filter((a) => !hidden.includes(a.slug) && new URL(a.url).hostname !== host).map((a) => ({ ...a, ...placeOf(a.slug, a.url), on: !off.includes(a.slug) }));
 }
 
 // ---------------------------------------------------------------- admin
@@ -84,10 +86,11 @@ export async function hideApp(db: Db, slug: string, hide: boolean): Promise<void
 }
 
 // ---------------------------------------------------------------- answering
-export const APPS_RULE = 'You are Superior Niko: you know every app in APPS and help the user find and open the right one. When the user asks to open one, or one of them is clearly where to do what they ask, say so in a few words and end with [[app:<slug>]], such as [[app:zeno]]. Only slugs listed in APPS. You cannot see or change anything inside these apps yet: never claim to, and never make up what is in them.';
-export const appsBlock = (apps: StudioApp[]) => `<APPS>\n${apps.map((a) => `${a.slug}: ${a.name} · ${a.kind}. ${a.about}`).join('\n')}\n</APPS>`;
-/** The app an answer asks to open, if it is really one of this person's. */
-export function appIn(reply: string, apps: StudioApp[]): StudioApp | null {
-  const slug = /\[\[\s*app\s*:\s*([a-z0-9-]+)\s*\]\]/i.exec(reply)?.[1]?.toLowerCase();
-  return apps.find((a) => a.slug === slug) ?? null;
+export const APPS_RULE = 'You are Superior Niko: you know every app in APPS and help the user find and open the right one. When the user asks to open one, or one of them is clearly where to do what they ask, say so in a few words and end with [[app:<slug>]], such as [[app:zeno]]. Only slugs listed in APPS. If one of that app’s screens is where they do it, name the screen too: [[app:zotikos/new-expense]]. Only screens listed for that app. They fill it in and save it there themselves: never say that you filled in, added or sent anything. You cannot see or change anything inside these apps yet: never claim to, and never make up what is in them.';
+export const appsBlock = (apps: OpenableApp[]) => `<APPS>\n${apps.map((a) => `${a.slug}: ${a.name} · ${a.kind}. ${a.about}${a.screens.length ? ` Screens: ${a.screens.map((s) => `${s.key} (${s.label})`).join(', ')}.` : ''}`).join('\n')}\n</APPS>`;
+/** The app an answer asks to open, and the screen in it, if they are really among this person's. */
+export function appIn(reply: string, apps: OpenableApp[]): { app: string; screen?: string } | null {
+  const m = /\[\[\s*app\s*:\s*([a-z0-9-]+)(?:\s*\/\s*([a-z-]+))?\s*\]\]/i.exec(reply), app = apps.find((a) => a.slug === m?.[1]?.toLowerCase());
+  const screen = app?.screens.find((s) => s.key === m?.[2]?.toLowerCase())?.key;
+  return app ? { app: app.slug, ...(screen ? { screen } : {}) } : null;
 }

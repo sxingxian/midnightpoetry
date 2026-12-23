@@ -1,6 +1,6 @@
 // Superior Niko's glass pages: Apps, one app, Mind, Access and Activity, as in the approved prototype.
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, Navigate, useParams } from 'react-router-dom';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '@niko/ui';
 import { line, Logo, Orb, Rows, useShared, type App } from './Frame';
 
@@ -31,16 +31,23 @@ export function Apps() {
 
 export function AppPage() {
   const { slug } = useParams();
+  const [q] = useSearchParams();
   const { apps, ready } = useShared();
   const a = apps.find((x) => x.slug === slug && x.on);
   // Retired, switched off or never existed: back to the list.
   if (!a) return ready ? <Navigate to="/apps" replace /> : <div className="sn-view" />;
+  const opened = () => void api(`/superior/opened/${a.slug}`, { method: 'POST' }).catch(() => undefined);
+  const go = (label: string, url: string, first = false) => <a key={label} className={'sn-b' + (first ? ' sn-p' : '')} href={url} target="_blank" rel="noopener noreferrer" onClick={opened}>{label}</a>;
+  const at = (s: { path: string }) => new URL(s.path, a.url).href, full = go('Open full app', a.url);
+  // The screen Niko was asked for takes the top button, ready to press.
+  const want = a.screens.find((s) => s.key === q.get('to')), rest = a.screens.filter((s) => s !== want);
   return (
     <div className="sn-view" key={a.slug}>
       <div className="sn-vh"><Logo app={a} /><div><h2>{a.name}</h2><p className="sn-m sn-s">{a.kind}</p></div>
-        <a className="sn-b" href={a.url} target="_blank" rel="noopener noreferrer" onClick={() => void api(`/superior/opened/${a.slug}`, { method: 'POST' }).catch(() => undefined)}>Open full app</a></div>
+        {want ? go(`Open ${want.label[0]!.toLowerCase()}${want.label.slice(1)}`, at(want), true) : full}</div>
       {a.headline && <p className="sn-big">{a.headline}</p>}
       {a.about && <p className="sn-m sn-about">{a.about}</p>}
+      {a.screens.length > 0 && <nav className="sn-row sn-go2" aria-label={`Screens in ${a.name}`}>{rest.map((s) => go(s.label, at(s)))}{want && full}</nav>}
       <Rows items={[...a.facts.map((f) => [f.label, f.value] as [string, string]), ['Address', new URL(a.url).hostname]]} />
     </div>
   );
