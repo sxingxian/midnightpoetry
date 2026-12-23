@@ -5,7 +5,7 @@ Never commit any of these keys or paste them into a chat. Keep a copy in your pa
 ## 1. Before the first deploy
 
 ### 1a. Databases
-Two new Neon projects (Singapore, PostgreSQL 16 or later), one for accounts and one for Knowledge. **Never Niko's databases.** Copy each pooled connection string. The tables are created on every release by `npm run migrate`.
+Two Neon projects, created 24 Dec 2026 (Singapore, PostgreSQL 18): `superior-niko` → `DATABASE_URL`, and `superior-niko-knowledge` → `KNOWLEDGE_DATABASE_URL`. **Never Niko's databases.** In each: Connect → Connection pooling on → copy the connection string. Move them to a paid Neon plan before charging people: on Free, a project that uses its monthly compute stops until the next month. The tables are created on every release by `npm run migrate`.
 
 ### 1b. Address and email
 Check that nothing else answers at `app.midnightpoetry.studio` (Cloudflare → DNS). Mail records (MX, TXT) can stay; an A, AAAA or CNAME record there has to go first, or the deploy stops. Email is sent from `EMAIL_FROM` in `apps/api/wrangler.jsonc`; its domain must be verified in Resend.
@@ -43,6 +43,8 @@ A second Worker from the same repository; the studio site's Worker keeps its set
 | Build variables | `NODE_VERSION=22`; `DATABASE_URL` and `KNOWLEDGE_DATABASE_URL` as **Secret** |
 
 On the studio site's own Worker (`midnightpoetry`), add `superior-niko/*` under Build watch paths → **exclude**, so changes here never redeploy the landing page.
+
+**The first build is expected to end in "Release check failed".** It creates the Worker, which can't answer until it has its secrets. Add them (section 2), then press Retry build. The second build should pass.
 
 `npm run release` runs the tests, updates the databases, deploys, checks the site answers, and puts the previous version back if it doesn't.
 
