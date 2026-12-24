@@ -157,6 +157,8 @@ interface NikoState {
   voiceSupported: boolean;
   toggleMic: () => void;
   stop: () => void;
+  /** A story is being read outside the conversation, is paused, or has ended. */
+  reading: (s: 'on' | 'paused' | 'off') => void;
   ask: (text: string) => Promise<void>;
   /** Asks a live question again without speaking, so a live card on screen stays fresh. */
   refreshLive: () => Promise<void>;
@@ -301,6 +303,35 @@ function speakWith(source: VoiceSource, raw: string, engine: EnginePrefs | undef
   // The voice gets the text without symbols ("**", "#", "—"); the screen shows the answer itself.
   const text = speakable(raw) || raw;
   return source === 'kokoro' ? kokoroSpeak(text, engine?.kokoroVoice ?? 'af_heart') : serverSpeech(source, text);
+}
+
+/** Reads lines one at a time outside the conversation (a bedtime story), with the voices in the person's order. A voice
+ *  that can't speak is left out for the rest of it, so the voice doesn't keep changing. The device's own voice comes last.
+ *  `read` ends with 'none' when nothing here can speak. shortcut: each line is made when it's needed, so there is a short
+ *  gap between lines; make the next one ahead if that is too long. */
+export function lineReader(engine: EnginePrefs | undefined, off: readonly string[]) {
+  const voices = off.includes('sec:voices') ? [] : voiceOrder(engine).filter((s) => (s.startsWith('vkey:') || aiAllowed(off, voiceOption(s))) && (s === 'kokoro' ? kokoroReady() && !kokoroTooSlow() : !isResting(s, engine)));
+  let now: Speech | null = null, run = 0;
+  const stop = () => { run++; now?.stop(); now = null; window.speechSynthesis?.cancel(); };
+  const read = async (text: string): Promise<'done' | 'stopped' | 'none'> => {
+    stop();
+    const mine = run;
+    while (voices.length) {
+      const s = now = speakWith(voices[0]!, text, engine);
+      try { await s.started; if (mine !== run) { s.stop(); return 'stopped'; } await s.done; return mine === run ? 'done' : 'stopped'; }
+      catch { if (mine !== run) return 'stopped'; voices.shift(); }
+    }
+    if (!window.speechSynthesis) return 'none';
+    return new Promise((end) => {
+      const u = new SpeechSynthesisUtterance(speakable(text) || text);
+      // Some browsers have no voice installed and never say so.
+      const late = window.setTimeout(() => { if (mine === run) window.speechSynthesis.cancel(); end(mine === run ? 'none' : 'stopped'); }, 8000 + text.length * 150);
+      const over = (r: 'done' | 'none') => { window.clearTimeout(late); end(mine === run ? r : 'stopped'); };
+      u.onend = () => over('done'); u.onerror = () => over('none');
+      window.speechSynthesis.speak(u);
+    });
+  };
+  return { read, stop };
 }
 
 export function NikoProvider({ children }: { children: ReactNode }) {
@@ -473,7 +504,7 @@ export function NikoProvider({ children }: { children: ReactNode }) {
   // The on-device voice's engine starts in the background, so it is ready by the time Niko speaks.
   // Only on the screens where Niko speaks (Home and the workspace), not on Settings or sign-in pages.
   const path = useLocation().pathname;
-  const speaksHere = /^\/(inbox|calendar|notes)?$/.test(path.replace(/^\/app(?=\/|$)/, '') || '/');
+  const speaksHere = /^\/(inbox|calendar|notes|apps\/sxingxian)?$/.test(path.replace(/^\/app(?=\/|$)/, '') || '/');
   useEffect(() => { knowledgeAccount(me?.id); }, [me?.id]);
   useEffect(() => { if (me && speaksHere && voiceOrder(me.engine).includes('kokoro') && aiAllowed(me.aiOff ?? [], 'v:kokoro')) kokoroWarm(); }, [me, speaksHere]);
 
@@ -1309,6 +1340,12 @@ export function NikoProvider({ children }: { children: ReactNode }) {
     } else { wantRec.current = false; idle(); }
   }, [idle, listenForFollowUp]);
   stopRef.current = stop;
+  /** A story is being read: anything Niko was saying or hearing ends, and the mic stays off so the voice is never taken
+   *  for a question. While paused, the screen lock's clock runs as usual. */
+  const reading = useCallback((s: 'on' | 'paused' | 'off') => {
+    if (s === 'off') { speaking.current = false; idle(); return; }
+    if (s === 'on') { if (!speaking.current || progress.current) stop(); speaking.current = true; muteMic(); setMode('speaking'); setLabel('Reading'); setLine('Reading you a story.'); } else setMode('idle');
+  }, [idle, stop]);
 
   // ---------------------------------------------------------------- a fresh start on Inbox, Calendar and Notes
   // Each of them starts a new conversation: nothing said before carries on, is continued, or is remembered by the AI.
@@ -1605,7 +1642,7 @@ export function NikoProvider({ children }: { children: ReactNode }) {
   }, [me?.id, me?.knowledge?.study?.available, me?.knowledge?.study?.on]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const value = useMemo<NikoState>(() => ({
-    me, refreshMe, mode, label, line, steps, reply, weather, knowledge, followUp: nextStep, teach: teachFn, undoFollowUp: undoFollowUpFn, dismissFollowUp: () => setNextStep(null), quiet, setQuiet: setQuietFn, habitAsk, answerHabit: answerHabitFn, brief, micOn, talking, followUntil, typingPaused, typing, voiceSupported: !!SR || (hearsFor(me).length > 0 && captureSupported()), toggleMic, stop, ask,
+    me, refreshMe, mode, label, line, steps, reading, reply, weather, knowledge, followUp: nextStep, teach: teachFn, undoFollowUp: undoFollowUpFn, dismissFollowUp: () => setNextStep(null), quiet, setQuiet: setQuietFn, habitAsk, answerHabit: answerHabitFn, brief, micOn, talking, followUntil, typingPaused, typing, voiceSupported: !!SR || (hearsFor(me).length > 0 && captureSupported()), toggleMic, stop, ask,
     dismissReply: () => setReply(null),
     setCommandHandler: (fn) => { handler.current = fn; },
     setGlanceHandler: (fn) => { glanceHandler.current = fn; },

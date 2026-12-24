@@ -23,7 +23,9 @@ It lives in this folder of the studio repository but is a separate service: its 
 
 **What other apps send back, and AI.** Settings → Connections → "Let AI read what my other apps send back", off to begin with. Off: the AI sees the question and picks the days, code writes the answer, only voices that run on the device may say it, and the conversation keeps a placeholder. On: the AI reads it and writes the answer. Switching it off, or ending the link, clears the conversation so far.
 
-**Not yet.** Zyra is the only app it can read or change.
+**Stories.** sxingxian's page lists the newest public stories from sxingxian.com with the site's own tags, reads one aloud on a plain dark screen, or has the AI write a new one of about two minutes on any topic (`apps/api/src/stories.ts`, `apps/app/src/superior/Stories.tsx`). The site needed no change: titles and tags come from its feed (the newest 40), words from the story's own page. If that page's layout changes, update `storyLines`. No pictures are made. A story uses the person's own voice settings and monthly voice amount; a new one counts as one answer.
+
+**Not yet.** Zyra is the only app holding private data that it can read, and the only one it can change.
 
 **Link with Niko.** A person types a one-time code from Niko (Settings → Account) on the Mind page. Superior Niko then reads the notes their Niko confirmed about them, and keeps one only when they say so. Niko's side lives in `sxingxian/niko` (`routes/link.ts`). It is on when both Workers hold the same `LINK_SECRET`.
 

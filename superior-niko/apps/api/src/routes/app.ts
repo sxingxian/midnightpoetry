@@ -18,6 +18,7 @@ import { workbench } from './workbench';
 import { nikoMail } from './mail';
 import { lentNotes, superior } from './superior';
 import { appIn, APPS_RULE, appsBlock, appsFor } from '../studio';
+import { storiesOf, STORIES_RULE } from '../stories';
 import { asksZyra, lookZyra, sayZyra, stripZyra, unlinkZyra, ZYRA_KEPT, zyraBlock, zyraDays, zyraLink, zyraOf, ZyraProblem, zyraRule, type ZyraLook } from '../zyra';
 import { changeRule, prepareZyra, shiftAsk, ZYRA_CARD, type Prepared } from '../zyraChange';
 import { wbSettings, workbenchTool, WORKBENCH_RULE } from '../workbench';
@@ -1173,7 +1174,7 @@ async function chat(c: import('hono').Context<AppEnv>, b: ChatBody, onStep: (lab
     { role: 'user', content: text, ...(picture ? { image: picture } : {}) },
   ];
   // The brains are tried in the Engine screen's order; one that has reached its limit is skipped until it resets.
-  if (apps.length) msgs[0]!.content += `\n${APPS_RULE}\n${appsBlock(apps)}`;
+  if (apps.length) msgs[0]!.content += `\n${APPS_RULE}\n${appsBlock(apps)}${storiesOf(apps) ? `\n${STORIES_RULE}` : ''}`;
   // Zyra, when the person gave Niko a key to read it. Its answer goes to the AI only if they allow that.
   const zyra = zyraOf(apps) ? await zyraLink(db, u.id) : undefined, appsToAi = (u.permissions as Partial<Permissions>).appsToAi === true;
   if (zyra) msgs[0]!.content += `\n${zyraRule(zyra.zone, appsToAi)}\n${changeRule(zyra.changes)}`;

@@ -17,7 +17,7 @@ import { ChangeCard, type Found } from './Change';
 import { createOrbit, type Orbit } from './orbit.js';
 import './superior.css';
 
-export interface App { slug: string; name: string; kind: string; about: string; url: string; hex: string; group: string; label: string; logo: boolean; tile: string | null; headline: string; facts: { label: string; value: string }[]; screens: { key: string; label: string; path: string }[]; fresh: boolean; on: boolean; reads: { linked: boolean; until: string | null; changes: boolean } | null }
+export interface App { slug: string; name: string; kind: string; about: string; url: string; hex: string; group: string; label: string; logo: boolean; tile: string | null; headline: string; facts: { label: string; value: string }[]; screens: { key: string; label: string; path: string }[]; fresh: boolean; on: boolean; reads: { linked: boolean; until: string | null; changes: boolean } | null; stories: boolean }
 export type Offer = { id: string; kind: string; said: string; means: string; now: string | null; from: 'niko' | 'home' };
 export type Mind = { canLink: boolean; linked: boolean; mode: 'learn' | 'ask'; problem: string | null; home: { can: boolean; linked: boolean; sentAt: string | null }; notes: KnLearnedItem[]; offers: Offer[] };
 type Base = { apps: App[]; linked: boolean; home: boolean; canLink: boolean; connected: boolean };
@@ -38,6 +38,8 @@ const PAGES: [string, string, RegExp][] = [
   ['/access', 'Access', /^((show|open)( me)? )?(the )?access( page)?$|^what can you (see|reach|access)$/],
   ['/activity', 'Activity', /^((show|open)( me)? )?(my |the )?activity( page)?$|^what did you do$/],
 ];
+/** "Read me a bedtime story", "a story about trains", "what are the latest stories". */
+const STORY = /^(?:(?:can you |please )*(?:read|tell)(?: me)? )?(?:an? |the |another )?(?:new |calm |bedtime |scary |short )*story(?: (?:about|of|called) (.+?))?(?: please)?$|^(?:(?:what are|show|list|read)(?: me)? )?(?:the |your )?(?:latest|newest|new) stories$/;
 /** An app's page here, with the screen that was asked for put first. */
 const pageOf = (a: App, screen?: string) => `/apps/${a.slug}${a.screens.some((s) => s.key === screen) ? `?to=${screen}` : ''}`;
 const PACE = { idle: 1, listening: 1.7, speaking: 2.1, thinking: 3.4 };
@@ -63,7 +65,7 @@ function Said({ text }: { text: string }) {
 
 /** Beside each page: what Niko says about it, and what holds there. */
 function pageLine(path: string, m: Mind | null, app: App | undefined): [string, ReactNode?] {
-  if (app) return [`Here’s ${app.name}.`];
+  if (app) return [app.stories ? 'Pick a story, or give me a topic.' : `Here’s ${app.name}.`];
   if (path === '/apps') return ['Here’s everything. You can also just tell me where to go.'];
   if (path === '/mind') {
     const k = m?.offers.length ?? 0;
@@ -148,6 +150,9 @@ export function Frame() {
   useEffect(() => {
     n.setCommandHandler((p) => {
       const page = PAGES.find(([, , re]) => re.test(p));
+      // A story, asked for in words: its page opens with the topic filled in.
+      const told = STORY.exec(p), tales = told && apps.find((x) => x.on && x.stories);
+      if (tales) { goTo(`/apps/${tales.slug}${told[1] ? `?about=${encodeURIComponent(told[1].slice(0, 80))}` : ''}`); n.setStatus('Heard', 'Pick a story, or give me a topic.', 'idle'); return true; }
       if (page) { goTo(page[0]); n.setStatus('Heard', page[1], 'idle'); return true; }
       const want = (/^(?:please )?(?:open|show(?: me)?|launch|start|go to|take me to)(?: up)?(?: the| my)? (.+?)(?: app)?(?: please)?$/.exec(p)?.[1] ?? p).trim();
       const a = apps.find((x) => x.on && (x.name.toLowerCase() === want || x.slug === want.replace(/ /g, '-')));
@@ -205,7 +210,7 @@ export function Frame() {
   const off = n.me?.aiOff ?? [];
   const sights = (['camera', 'screen', 'photo'] as const).filter((k) => aiAllowed(off, `ag:sight:${k}`) && (k === 'photo' || (k === 'camera' ? canUseCamera() : canShareScreen())));
   const more = (app ? apps.filter((x) => x.on && x.slug !== app.slug && x.group === app.group) : apps.filter((x) => x.on)).slice(0, 2).map((x) => `Open ${x.name}`);
-  const chips = home ? ['Brief me', 'What have you learned?', 'What can you open?', ...more, 'What can you do?'] : app ? [...more, 'Home'] : ['Brief me', 'What can you do?', 'Home'];
+  const chips = home ? [...(apps.some((x) => x.on && x.stories) ? ['Read me a bedtime story'] : []), 'Brief me', 'What have you learned?', 'What can you open?', ...more, 'What can you do?'] : app ? [...more, 'Home'] : ['Brief me', 'What can you do?', 'Home'];
   // A card stays up when the answer to it was only "yes": it still waits for the tap.
   const mineNow = !!found && found.for === said, waiting = !!found && found.change?.kind === 'card' && !mineNow && !!n.reply && justYes(asked);
   const shared: Shared = { apps, linked: !!data?.linked, ready: !!data, mind, mindError, reload, loadMind, open, tell: (t) => { n.dismissReply(); setAsked(''); setTold(t); } };

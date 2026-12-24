@@ -8,7 +8,10 @@ import { KnError } from '../knowledge';
 import { listLearned, saveNote } from '../learned';
 import { seal, unseal } from '../lib/crypto';
 import { audit, tooMany } from '../lib/session';
-import { appsFor, homeLinkOn } from '../studio';
+import { offFor } from '../access';
+import { BrainFail, noAnswerMessage, think } from '../brains';
+import { latestStories, newStory, newStoryAsk, readStory, storiesOf, StoryProblem } from '../stories';
+import { appsFor, homeLinkOn, text } from '../studio';
 import { readPass } from '../mcpTools';
 import { linkZyra, stopChanges, unlinkZyra, zyraLink, zyraOf, ZyraProblem } from '../zyra';
 import { resumeZyra, runZyra, zyraPass } from '../zyraChange';
@@ -25,8 +28,8 @@ const linkOf = async (c: C) => (await c.get('db').select().from(linkedNikos).whe
 
 superior.get('/', async (c) => {
   const [apps, l, h, z, [own]] = await Promise.all([mine(c), linkOf(c), homeOf(c), zyraLink(c.get('db'), c.get('user').id), c.get('db').select({ n: count() }).from(connections).where(eq(connections.userId, c.get('user').id))]);
-  const reads = zyraOf(apps);
-  return c.json({ apps: apps.map(({ logo, since, ...a }) => ({ ...a, logo: !!logo, fresh: Date.now() - since < 7 * 86400_000, reads: a.slug === reads?.slug ? { linked: !!z, until: z?.expiresAt ?? null, changes: !!z?.changes } : null })), linked: !!l, home: !!h?.tokenHash, canLink: canLink(c), connected: !!own?.n });
+  const reads = zyraOf(apps), stories = storiesOf(apps);
+  return c.json({ apps: apps.map(({ logo, since, ...a }) => ({ ...a, logo: !!logo, fresh: Date.now() - since < 7 * 86400_000, reads: a.slug === reads?.slug ? { linked: !!z, until: z?.expiresAt ?? null, changes: !!z?.changes } : null, stories: a.slug === stories?.slug })), linked: !!l, home: !!h?.tokenHash, canLink: canLink(c), connected: !!own?.n });
 });
 superior.post('/apps/:slug', async (c) => {
   const b = await c.req.json<{ on?: unknown }>().catch(() => ({} as { on?: unknown })), slug = c.req.param('slug');
@@ -86,6 +89,28 @@ superior.delete('/apps/:slug/key', async (c) => {
   await db.delete(chatTurns).where(eq(chatTurns.userId, u.id));
   await audit(c, 'superior.app_unlinked', { slug: 'zyra' }, u.id);
   return c.json({ ok: true });
+});
+// Stories: the site's newest, the words of one, or a new one on a topic. Nothing here is kept.
+const storyAnswer = async (c: C, get: () => Promise<object>) => {
+  if (!storiesOf(await mine(c))) return c.json({ error: 'The stories are switched off.' }, 404);
+  try { return c.json(await get()); } catch (e) { if (e instanceof StoryProblem) return c.json({ error: e.message }, 409); throw e; }
+};
+superior.get('/stories', (c) => storyAnswer(c, async () => ({ items: await latestStories() })));
+superior.get('/stories/:id', async (c) => {
+  if (await tooMany(c, 'superior-story:' + c.get('user').id, 60, 15)) return c.json({ error: 'That’s a lot at once. Try again in a little while.' }, 429);
+  return storyAnswer(c, () => readStory(c.req.param('id')));
+});
+superior.post('/stories', async (c) => {
+  const u = c.get('user'), db = c.get('db'), b = await c.req.json<{ topic?: unknown }>().catch(() => ({} as { topic?: unknown })), topic = typeof b.topic === 'string' ? text(b.topic, 80) : '';
+  if (topic.length < 2) return c.json({ error: 'Give me a topic, such as trains or the sea.' }, 400);
+  if (await tooMany(c, 'superior-new-story:' + u.id, 12, 60)) return c.json({ error: 'That’s plenty of new stories for now. Try again in an hour.' }, 429);
+  return storyAnswer(c, async () => {
+    try { return newStory((await think(c.env, db, u, newStoryAsk(topic), await offFor(db, u))).reply); } catch (e) {
+      if (e instanceof StoryProblem) throw e;
+      console.error(`stories: no brain answered: ${String((e as Error)?.message ?? e).slice(0, 300)}`);
+      throw new StoryProblem(e instanceof BrainFail && e.message === 'included used up' ? e.detail : noAnswerMessage(e, false));
+    }
+  });
 });
 // Logos come through here, so the page only ever loads from its own address. An SVG opened on its own can run nothing.
 superior.get('/logo/:slug', async (c) => {

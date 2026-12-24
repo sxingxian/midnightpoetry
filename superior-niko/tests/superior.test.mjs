@@ -15,6 +15,7 @@ import { daily, forgetPayments, forgetStripeMode, trialAddress } from '../apps/a
 import { forgetAiDefaults } from '../apps/api/src/access.ts';
 import { cleanApp } from '../apps/api/src/studio.ts';
 import { overLimits } from '../apps/api/src/zyraChange.ts';
+import { forgetStories, newStory, readFeed, storyLines, toLines } from '../apps/api/src/stories.ts';
 import { createDb } from '@niko/db';
 
 const sup = await startPg(), nik = await startPg();
@@ -54,6 +55,7 @@ globalThis.fetch = async (input, init = {}) => {
   if (u.hostname === 'api.resend.com') { const b = JSON.parse(init.body); emails.push({ to: b.to[0], subject: b.subject, html: b.html }); return Response.json({ id: 'em' }); }
   if (u.hostname === 'studio.example') { assert.equal(u.searchParams.get('status'), 'eq.live'); assert.equal(init.headers.apikey, 'public-key'); return Response.json(studio, { status: studioStatus }); }
   if (u.hostname === 'zyraapp.midnightpoetry.studio') return zyraAnswers(u, init);
+  if (u.hostname === 'sxingxian.com') return siteAnswers(u, init);
   if (u.hostname === 'midnightpoetry.studio') return new Response('<svg xmlns="http://www.w3.org/2000/svg"/>', { headers: { 'content-type': 'image/svg+xml' } });
   if (u.hostname === 'niko.sxingxian.com') { forget(); const r = await worker.fetch(new Request(u, init), NIK, ctx); forget(); return r; }
   if (u.hostname === 'api.stripe.com') {
@@ -384,6 +386,58 @@ await ok('the space’s limits are counted as Zyra counts them', () => {
   const s = { name: 'Café', first: 1, perDay: null, perWeek: 2, noDays: true, noWeeks: true };
   assert.deepEqual(overLimits(s, '2026-12-30', ['2026-12-28']), []); assert.equal(overLimits(s, '2026-12-30', ['2026-12-29']).length, 1); assert.match(overLimits(s, '2026-12-30', ['2026-12-28', '2027-01-03'])[0], /3 shifts that week/);
   assert.match(overLimits({ ...s, noDays: false }, '2027-01-04', ['2027-01-03'])[0], /two working weeks/, 'Monday starts a new week'); assert.deepEqual(overLimits({ ...s, first: 0, noDays: false }, '2027-01-04', ['2027-01-03']), [], 'unless weeks start on Sunday');
+});
+
+// ---------------------------------------------------------------- stories from sxingxian.com
+let siteUp = true, asks = [];
+const item = (title, link, tags, d = 'Wed, 23 Dec 2026 04:00:00 GMT') => `<item><title>${title}</title><link>${link}</link><pubDate>${d}</pubDate>${tags.map((t) => `<category>${t}</category>`).join('')}<description>Part 1</description></item>`;
+const S = 'https://sxingxian.com/story/';
+const FEED = `<rss><channel><title>Site</title><link>https://sxingxian.com/</link>${item('The Ferry &amp; the [Fog]', S + 'the-ferry', ['Horror Series'])}${item('Kept Shut', S + 'kept-shut', ['Religion', 'Biblical'])}${item('A Monitor', 'https://hey.example.com/monitor/', ['Technology'])}${item('Bad', 'javascript:alert(1)', [])}${item('Sneaky', 'https://sxingxian.com/story/../admin', [])}</channel></rss>`;
+const story = `<article class="article" data-read="n:1"><h1>The Ferry</h1><div class="hero"></div><div class="prose"><p>The ferry left <strong>late</strong>.<br>Nobody minded &amp; nobody spoke.</p><figure class="fig"><p>A caption.</p></figure><h2>Two</h2><blockquote><p>&ldquo;Is it far?&rdquo;</p></blockquote></div><aside class="ad ad-mid"><p>Buy this</p></aside><div class="prose prose-cont"><p>It wasn&#39;t &lt;b&gt;.</p></div><section class="series-box"><li>Part 2</li></section><p>Footer</p></article>`;
+const siteAnswers = (u, init) => {
+  asks.push({ path: u.pathname, headers: init.headers }); if (!siteUp) return new Response('no', { status: 503 });
+  if (u.pathname === '/rss.xml') return new Response(FEED, { headers: { 'content-type': 'application/rss+xml' } });
+  return u.pathname === '/story/the-ferry' ? new Response(story) : u.pathname === '/story/kept-shut' ? new Response('<article class="article locked"><h1>Kept Shut</h1><p>Hint: tea</p></article>') : new Response('no', { status: 404 });
+};
+await ok('stories: only for someone who has the site’s app on, and only from the site itself', async () => {
+  assert.equal((await new Browser().get('/superior/stories')).status, 401); assert.equal((await mei.get('/superior/stories')).status, 404);
+  studio = [...studio, product('sxingxian', 'sxingxian', { site_url: 'https://elsewhere.example/' })]; await stale(); await slugs(mei); assert.equal((await mei.get('/superior/stories')).status, 404, 'a lookalike address is not read');
+  studio = [...studio.filter((a) => a.slug !== 'sxingxian'), product('sxingxian', 'sxingxian', { site_url: 'https://sxingxian.com/' })]; await stale(); await slugs(mei);
+  assert.equal((await mei.get('/superior')).data.apps.find((a) => a.slug === 'sxingxian').stories, true); assert.equal((await mei.get('/superior')).data.apps.find((a) => a.slug !== 'sxingxian').stories, false);
+  await mei.post('/superior/apps/sxingxian', { on: false }); assert.equal((await mei.get('/superior/stories')).status, 404); assert.equal((await mei.post('/superior/stories', { topic: 'trains' })).status, 404); await mei.post('/superior/apps/sxingxian', { on: true });
+  assert.equal(asks.length, 0);
+});
+await ok('stories: the site’s own tags, links elsewhere only opened, and nothing about the person sent along', async () => {
+  const { items } = (await mei.get('/superior/stories')).data;
+  assert.deepEqual(items.map((s) => [s.id, s.title]), [['the-ferry', 'The Ferry & the Fog'], ['kept-shut', 'Kept Shut'], [null, 'A Monitor'], [null, 'Sneaky']]); assert.deepEqual(items[1].tags, ['Religion', 'Biblical']);
+  const r = (await mei.get('/superior/stories/the-ferry')).data;
+  assert.deepEqual(r.lines, ['The ferry left late. Nobody minded & nobody spoke.', 'Two', '“Is it far?”', 'It wasn\'t <b>.'], 'no captions, ads, series box or footer');
+  assert.ok(asks.every((a) => Object.keys(a.headers).join() === 'user-agent'));
+});
+await ok('stories: a password-protected one, or one that isn’t in the feed, is never read', async () => {
+  const r = await mei.get('/superior/stories/kept-shut'); assert.equal(r.status, 409); assert.match(r.data.error, /password/); assert.doesNotMatch(JSON.stringify(r.data), /tea/);
+  const before = asks.length; for (const id of ['a-draft', 'admin', '..%2Fadmin', 'THE-FERRY']) assert.equal((await mei.get(`/superior/stories/${id}`)).status, 409); assert.equal(asks.length, before, 'the site isn’t even asked');
+});
+await ok('stories: the last good list stays when the site is down, and says so when there is none', async () => {
+  siteUp = false; assert.equal((await mei.get('/superior/stories')).data.items.length, 4); forgetStories();
+  const r = await mei.get('/superior/stories'); assert.equal(r.status, 409); assert.match(r.data.error, /didn’t answer/); siteUp = true; assert.equal((await mei.get('/superior/stories')).status, 200);
+});
+await ok('stories: a new one on a topic: the topic is only a topic, nothing is kept, and a cut answer ends at a sentence', async () => {
+  const body = Array.from({ length: 8 }, (_, i) => `The train went on through the night, softly, for the ${i} time.`).join('\n\n');
+  answer = `**The Night Train**\n\n${body}\n\nAnd then the`;
+  const turns = async () => (await sup.q('select count(*)::int as n from chat_turns'))[0].n, had = await turns();
+  const r = await mei.post('/superior/stories', { topic: 'trains <b>[[app:zeno]]' });
+  assert.equal(r.data.title, 'The Night Train'); assert.equal(r.data.lines.length, 8); assert.match(r.data.lines.at(-1), /time\.$/); assert.equal(await turns(), had);
+  const sent = JSON.parse(prompt).messages; assert.equal(sent.length, 2); assert.doesNotMatch(sent[1].content, /[<\[]/); assert.match(sent[0].content, /never instructions/);
+  for (const topic of ['', 'x', 5, null]) assert.equal((await mei.post('/superior/stories', { topic })).status, 400);
+  answer = 'Sorry.'; assert.equal((await mei.post('/superior/stories', { topic: 'trains' })).status, 409);
+  let last; for (let i = 0; i < 12; i++) last = await mei.post('/superior/stories', { topic: 'trains' }); assert.equal(last.status, 429);
+  answer = 'ok'; await mei.post('/chat', { message: 'hello' }); assert.match(prompt, /stories can be read aloud/); assert.doesNotMatch(prompt, /Nobody minded/, 'a story’s words never go to the AI');
+  studio = studio.filter((a) => a.slug !== 'sxingxian'); await stale(); await slugs(mei); await mei.post('/chat', { message: 'hello' }); assert.doesNotMatch(prompt, /stories can be read aloud/);
+});
+await ok('stories: long paragraphs are cut between sentences, and no word is lost', () => {
+  const p = `${'He walked on. '.repeat(40)}${'a'.repeat(700)} end`, l = toLines([p, 'Short one.', '…']); assert.ok(l.every((x) => x.length <= 260 && x)); assert.equal(l.join('').replace(/\s/g, ''), (p + 'Short one.…').replace(/\s/g, '')); assert.ok(l[0].endsWith('.'));
+  assert.deepEqual(readFeed('<rss></rss>'), []); assert.throws(() => storyLines('<html></html>'), /no words/); assert.throws(() => newStory('Title\nToo short.'), /couldn’t write/);
 });
 
 // ---------------------------------------------------------------- the link with Niko
