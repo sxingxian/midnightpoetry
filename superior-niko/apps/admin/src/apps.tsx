@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, Switch } from '@niko/ui';
 
 type Row = { slug: string; name: string; kind: string; url: string; hidden: boolean };
-type Reply = { at: string | null; error: string | null; apps: Row[] };
+type Reply = { homeLink: boolean; at: string | null; error: string | null; apps: Row[] };
 export function AppsAdmin({ guard }: { guard: (e: unknown) => void }) {
   const [d, setD] = useState<Reply | null>(null);
   const [busy, setBusy] = useState(false);
@@ -22,5 +22,12 @@ export function AppsAdmin({ guard }: { guard: (e: unknown) => void }) {
         </div>
       ))}
     </section>
+    {d && <section className="g card" aria-label="Niko at home">
+      <span className="k">Niko at home</span>
+      <div className="pay-row">
+        <Switch on={d.homeLink} onChange={(v) => void run(api<Reply>('/admin/home-link', { method: 'PUT', body: { on: v } }))} label="Let people link Niko at home" disabled={busy} />
+        <span className="pay-txt"><span>Let people link Niko at home</span><span className="sub small">{d.homeLink ? 'On. People can get a code on their Mind page and type it into irori.' : 'Off. The Mind page says “Coming with irori”. Turn it on once irori is released.'} Homes already linked carry on either way.</span></span>
+      </div>
+    </section>}
   </>;
 }

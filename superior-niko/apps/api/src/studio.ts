@@ -10,7 +10,7 @@ export interface StudioApp { slug: string; name: string; kind: string; about: st
 export type OpenableApp = StudioApp & { screens: AppScreen[] };
 interface Kept { at: number; tried: number; error: string | null; items: StudioApp[] }
 
-const APPS_KEY = 'studio-apps', HIDDEN_KEY = 'studio-hidden', STALE_MS = 5 * 60_000;
+const APPS_KEY = 'studio-apps', HIDDEN_KEY = 'studio-hidden', HOME_KEY = 'home-link', STALE_MS = 5 * 60_000;
 const COLS = 'slug,name,kind,description,cta_url,site_url,accent_dark,filter_group,status_label,logo_path,logo_tile,headline,headline_em,highlights';
 const text = (v: unknown, n: number) => String(v ?? '').replace(/[<>\[\]{}\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 
@@ -77,13 +77,17 @@ export async function appsFor(env: Env, db: Db, u: Pick<User, 'appsOff'>, host: 
 
 // ---------------------------------------------------------------- admin
 export async function adminApps(db: Db) {
-  const [kept, hidden] = await Promise.all([read<Kept>(db, APPS_KEY), hiddenApps(db)]);
-  return { at: kept?.at ? new Date(kept.at).toISOString() : null, error: kept?.error ?? null, apps: (kept?.items ?? []).map((a) => ({ slug: a.slug, name: a.name, kind: a.kind, url: a.url, hidden: hidden.includes(a.slug) })) };
+  const [kept, hidden, homeLink] = await Promise.all([read<Kept>(db, APPS_KEY), hiddenApps(db), homeLinkOn(db)]);
+  return { homeLink, at: kept?.at ? new Date(kept.at).toISOString() : null, error: kept?.error ?? null, apps: (kept?.items ?? []).map((a) => ({ slug: a.slug, name: a.name, kind: a.kind, url: a.url, hidden: hidden.includes(a.slug) })) };
 }
 export async function hideApp(db: Db, slug: string, hide: boolean): Promise<void> {
   const rest = (await hiddenApps(db)).filter((s) => s !== slug);
   await save(db, HIDDEN_KEY, hide ? [...rest, slug] : rest);
 }
+
+/** Whether people may link Niko at home. Off until the admin says so, because irori has to be out first. */
+export const homeLinkOn = async (db: Db): Promise<boolean> => (await read<unknown>(db, HOME_KEY)) === true;
+export const setHomeLink = (db: Db, on: boolean) => save(db, HOME_KEY, on);
 
 // ---------------------------------------------------------------- answering
 export const APPS_RULE = 'You are Superior Niko: you know every app in APPS and help the user find and open the right one. When the user asks to open one, or one of them is clearly where to do what they ask, say so in a few words and end with [[app:<slug>]], such as [[app:zeno]]. Only slugs listed in APPS. If one of that app’s screens is where they do it, name the screen too: [[app:zotikos/new-expense]]. Only screens listed for that app. They fill it in and save it there themselves: never say that you filled in, added or sent anything. You cannot see or change anything inside these apps yet: never claim to, and never make up what is in them.';

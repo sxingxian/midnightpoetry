@@ -19,7 +19,7 @@ It lives in this folder of the studio repository but is a separate service: its 
 
 **Link with Niko.** A person types a one-time code from Niko (Settings → Account) on the Mind page. Superior Niko then reads the notes their Niko confirmed about them, and keeps one only when they say so. Niko's side lives in `sxingxian/niko` (`routes/link.ts`). It is on when both Workers hold the same `LINK_SECRET`.
 
-**Link with Niko at home.** The other way round: the person gets a code here, on the Mind page, and types it into irori. Their home's hub then sends their own sentences to `/api/home` (`routes/home.ts`); nothing here ever calls into a home. They are stored encrypted and offered one by one. No shared secret is needed.
+**Link with Niko at home.** The other way round: the person gets a code here, on the Mind page, and types it into irori. Their home's hub then sends their own sentences to `/api/home` (`routes/home.ts`); nothing here ever calls into a home. They are stored encrypted and offered one by one. No shared secret is needed. New links are off until Admin → Apps → Niko at home is switched on, which waits for irori's first release.
 
 ```
 apps/api         Cloudflare Worker (Hono): API, address routing, static files

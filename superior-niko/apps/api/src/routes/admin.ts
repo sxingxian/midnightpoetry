@@ -6,7 +6,7 @@ import { connectInfo, connectStripe, dateLabel, forgetPayments, forgetStripeMode
 import { isMode, keysFor, modeStatus, stripe, StripeError, stripeReady } from '../stripe';
 import { forgetGlanceDefaults, GLANCE_DEFAULT_KEY, glanceDefaults } from '../glance';
 import { accountDefaults, ACCOUNT_LIMITS_KEY, forgetAccountDefaults } from '../limits';
-import { adminApps, hideApp, syncStudio } from '../studio';
+import { adminApps, setHomeLink, hideApp, syncStudio } from '../studio';
 import { AI_DEFAULT_KEY, aiDefaults, forgetAiDefaults } from '../access';
 import { databaseUsage, KN_SETTINGS_KEY, knowledgeDb, knowledgeSettings } from '../knowledge';
 import { aiToday, studyNow } from '../study';
@@ -475,6 +475,14 @@ admin.post('/apps/sync', requireAdmin, async (c) => {
   if (!isSuperior(c.env)) return c.json({ error: 'Not found.' }, 404);
   await syncStudio(c.env, c.get('db'));
   return c.json(await adminApps(c.get('db')));
+});
+admin.put('/home-link', requireAdmin, async (c) => {
+  const b = await c.req.json<{ on?: unknown }>().catch(() => ({} as { on?: unknown })), db = c.get('db');
+  if (!isSuperior(c.env)) return c.json({ error: 'Not found.' }, 404);
+  if (typeof b.on !== 'boolean') return c.json({ error: 'Choose on or off.' }, 400);
+  await setHomeLink(db, b.on);
+  await audit(c, b.on ? 'home_link.on' : 'home_link.off', {}, c.get('user').id);
+  return c.json(await adminApps(db));
 });
 admin.put('/apps/:slug', requireAdmin, async (c) => {
   const b = await c.req.json<{ hidden?: unknown }>().catch(() => ({} as { hidden?: unknown })), slug = c.req.param('slug'), db = c.get('db');

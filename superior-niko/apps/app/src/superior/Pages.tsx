@@ -87,7 +87,8 @@ export function MindPage() {
       {m?.problem && <p className="sn-m sn-s sn-hint2" role="status">{m.problem}</p>}
       <div className="sn-acc"><Orb home /><div>Niko at home<div className="sn-m sn-s">Your home, through irori</div></div>
         {m?.home.linked && <Levels label="Niko at home" value="learn" disabled={busy} options={[['off', 'Off'], ['learn', 'Learn from']] as ['off' | 'learn', string][]} onChange={(v) => { if (v === 'off') void act('/superior/home', 'DELETE', 'Niko at home is unlinked. I keep what you already agreed to.'); }} />}
-        {m && !m.home.linked && <button className="sn-b" disabled={busy} onClick={() => void makeHome()}>{homeCode ? 'New code' : 'Get a code'}</button>}
+        {m && !m.home.linked && !m.home.can && <span className="sn-m sn-s">Coming with irori</span>}
+        {m && !m.home.linked && m.home.can && <button className="sn-b" disabled={busy} onClick={() => void makeHome()}>{homeCode ? 'New code' : 'Get a code'}</button>}
       </div>
       {homeCode && !homeOn && <p className="sn-hint2" role="status"><b className="sn-code">{homeCode.code.slice(0, 4)} {homeCode.code.slice(4)}</b><br /><span className="sn-m sn-s">In irori, open your own accounts in Settings, find “What Niko remembers”, and type this in. It works once, for {homeCode.minutes} minutes.</span></p>}
 

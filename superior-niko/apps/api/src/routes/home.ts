@@ -8,6 +8,7 @@ import { CODE_ALPHABET, normalizeCode } from '@niko/shared';
 import { isSuperior, type AppEnv } from '../env';
 import { randomChars, randomToken, seal, sha256, unseal } from '../lib/crypto';
 import { audit, clientIp, tooMany } from '../lib/session';
+import { homeLinkOn } from '../studio';
 
 type C = Context<AppEnv>;
 const CODE_MINUTES = 10, MAX = 100, LEN = 200, MAX_BODY = 200_000;
@@ -26,6 +27,8 @@ const readBody = async (c: C): Promise<Record<string, unknown> | null> => {
 
 home.post('/exchange', async (c) => {
   if (await tooMany(c, 'home-exchange:' + clientIp(c), 10, 15) || await tooMany(c, 'home-exchange', 300, 15)) return c.json({ error: 'too_many' }, 429);
+  // Switched off by the admin: no new links. Homes already linked carry on.
+  if (!(await homeLinkOn(c.get('db')))) return c.json({ error: 'bad_code' }, 400);
   const code = normalizeCode((await readBody(c))?.code), token = randomToken();
   // One statement: a code works once, however many requests carry it. A newer home takes the older one's place.
   const [g] = code.length === 8 ? await c.get('db').update(homeNikos).set({ codeHash: null, codeExpiresAt: null, tokenHash: await sha256(token), notes: null, linkedAt: new Date(), sentAt: null })
@@ -60,6 +63,7 @@ home.post('/end', async (c) => {
 // ---------------------------------------------------------------- the person's side, used by routes/superior.ts
 export async function homeCode(c: C) {
   const u = c.get('user');
+  if (!(await homeLinkOn(c.get('db')))) return c.json({ error: 'Niko at home can’t be linked yet. It comes with irori.' }, 409);
   if (await tooMany(c, 'home-code:' + u.id, 10, 60)) return c.json({ error: 'Too many codes. Try again later.' }, 429);
   const code = randomChars(CODE_ALPHABET, 8), row = { codeHash: await codeHash(code), codeExpiresAt: new Date(Date.now() + CODE_MINUTES * 60_000) };
   await c.get('db').insert(homeNikos).values({ userId: u.id, ...row }).onConflictDoUpdate({ target: homeNikos.userId, set: row });
