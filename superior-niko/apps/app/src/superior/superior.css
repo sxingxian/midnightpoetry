@@ -30,8 +30,7 @@ main.sn-home:not(.sn-talk){display:block;padding-bottom:0}main.sn-home:not(.sn-t
 main.sn-home.sn-talk{display:block;padding-bottom:0}main.sn-home.sn-talk .sn-side{position:fixed;z-index:2;right:2.4vw;top:84px;width:clamp(290px,calc(50vw - 370px),420px);max-height:calc(100dvh - 250px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(206,222,255,.3) transparent}}
 @media(max-width:1239px){#sn-sig{display:flex;gap:10px;justify-content:center;margin-top:14px}#sn-sig .sn-sg{flex:1;width:auto}main.sn-home:not(.sn-talk) .sn-well{height:calc(100dvh - 430px)}main.sn-home:not(.sn-talk){display:flex;flex-direction:column;align-items:stretch;gap:0}main.sn-home:not(.sn-talk) .sn-stage{display:contents}main.sn-home:not(.sn-talk) #sn-sig{order:3;padding-bottom:180px;margin-top:18px}main.sn-home:not(.sn-talk) .sn-side{padding-bottom:0}}
 @media(max-width:960px){main{grid-template-columns:minmax(0,1fr);gap:14px}main .sn-side{order:-1}main.sn-home .sn-side{order:0}main.sn-home.sn-talk .sn-well{position:relative;height:320px;min-height:0}.sn-slot{height:216px}}
-@media(max-width:900px){header .sn-note{display:none}header>b{flex:1}}
-@media(max-width:640px){header .sn-note,.sn-sup,header a[href="/"]{display:none}header b{flex:1}header .sn-b{padding:0 10px;font-size:15px}header{gap:0}header b{letter-spacing:.24em}#sn-sig{flex-direction:column}main.sn-home:not(.sn-talk) .sn-well{height:min(470px,56dvh)}main.sn-home:not(.sn-talk) .sn-side{text-align:left}main.sn-home.sn-talk .sn-well{height:280px}.sn-slot{height:206px}}
+@media(max-width:640px){header{gap:0}header b{letter-spacing:.24em}#sn-sig{flex-direction:column}main.sn-home:not(.sn-talk) .sn-well{height:min(470px,56dvh)}main.sn-home:not(.sn-talk) .sn-side{text-align:left}main.sn-home.sn-talk .sn-well{height:280px}.sn-slot{height:206px}}
 .sn-panel{display:grid;gap:14px;align-content:start;padding-top:6px}
 .sn-panel h1{font-size:clamp(27px,3.1vw,42px);line-height:1.12;font-weight:300;letter-spacing:-.025em;text-wrap:balance}
 .sn-panel #sn-said{font-size:clamp(22px,2vw,27px);line-height:1.28;font-weight:400;letter-spacing:-.012em;text-wrap:pretty}#sn-said span{display:inline-block;animation:sn-w .5s var(--out) backwards}
@@ -63,6 +62,7 @@ main.sn-home.sn-talk{display:block;padding-bottom:0}main.sn-home.sn-talk .sn-sid
 .sn-view .sn-big{font-weight:300;text-shadow:0 0 60px hsl(var(--h) var(--s) 66% / .45)}.sn-view .sn-rows b{font-weight:500}
 }
 @keyframes sn-up{from{opacity:0;transform:translateY(14px)}}
+@keyframes sn-out{from{opacity:0;transform:translate(14px,-6px)}}
 @keyframes sn-w{from{opacity:0;transform:translateY(7px)}}
 @keyframes sn-sc{from{background-position:-100% 0,0 0}to{background-position:200% 0,0 0}}
 @keyframes sn-ask-run{to{background-position:-200% 0,200% 100%}}
@@ -75,6 +75,17 @@ main.sn-home.sn-talk{display:block;padding-bottom:0}main.sn-home.sn-talk .sn-sid
 .sn {
   header nav { display: flex; align-items: center; gap: 4px; }
   header .sn-set { padding: 0 12px; }
+  /* Where the whole bar doesn't fit, the pages move into a menu that opens out of the button at the far right. */
+  .sn-menu, .sn-setl { display: none; }
+  @media (max-width: 900px) {
+    header { padding-right: max(10px, 1.6vw); } header:has(.sn-menu[aria-expanded=true]) { z-index: 7; } header > b { flex: none; } header .sn-note { min-width: 0; text-align: right; margin: 0 6px 0 10px; line-height: 1.25; text-wrap: balance; } .sn-setl { display: inline; }
+    .sn-menu { display: grid; place-items: center; flex: none; margin-left: auto; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; background: rgba(206,222,255,.08); color: var(--ink); svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; } path { transform-box: fill-box; transform-origin: center; transition: transform .32s cubic-bezier(.2,.8,.2,1), opacity .16s; } }
+    .sn-menu[aria-expanded=true] { path:nth-child(1) { transform: translateY(6px) rotate(45deg); } path:nth-child(2) { opacity: 0; } path:nth-child(3) { transform: translateY(-6px) rotate(-45deg); } }
+    header nav { position: absolute; top: calc(100% - 2px); right: max(10px, 1.6vw); width: min(270px, calc(100vw - 20px)); max-height: calc(100dvh - 90px); overflow-y: auto; flex-direction: column; align-items: stretch; gap: 2px; padding: 10px; border-radius: 24px; background: #0c0e18; box-shadow: inset 0 0 0 1px var(--line), 0 24px 60px rgba(0,0,0,.6);
+      visibility: hidden; opacity: 0; transform: scale(.86); transform-origin: calc(100% - 23px) 0; transition: transform .2s ease-in, opacity .16s, visibility 0s .2s; }
+    .sn-menu[aria-expanded=true] + nav { visibility: visible; opacity: 1; transform: none; transition: transform .34s cubic-bezier(.2,.9,.25,1), opacity .18s; .sn-b { animation: sn-out .36s cubic-bezier(.2,.9,.25,1) backwards; animation-delay: calc(var(--i) * 32ms); } }
+    header nav .sn-b, header nav .sn-set { justify-content: flex-start; gap: 10px; height: auto; min-height: 50px; padding: 0 18px; border-radius: 16px; font-size: 18px; } header nav .sn-set { flex-direction: row-reverse; justify-content: space-between; }
+  }
   header .sn-note a { color: inherit; text-decoration: none; } header .sn-note a:hover { color: #fff; }
   .sn-go2 { margin: 0 0 22px; } .sn-lead { margin: 10px 0 20px; } .sn-about { margin: 0 0 22px; max-width: 58ch; } .sn-none { padding: 12px 0; } .sn-gap { margin-top: 28px; } .sn-hint2 { padding: 0 0 14px 58px; }
   .sn-view .sn-big { font-size: clamp(38px, 4.6vw, 64px); line-height: 1.05; margin: 0 0 18px; text-wrap: balance; }
@@ -101,7 +112,7 @@ main.sn-home.sn-talk{display:block;padding-bottom:0}main.sn-home.sn-talk .sn-sid
   .pri { color: #07080d; } .pri, .sec, .bt { height: 44px; padding: 0 19px; font-size: 16px; font-weight: 500; }
   .k { font: 400 14px 'Space Grotesk', system-ui, sans-serif; letter-spacing: 0; text-transform: none; } .sub, .hint { font-family: inherit; }
   .glance-stack { position: fixed; top: 84px; }
-  @media (max-width: 640px) { header nav { gap: 0; } header .sn-b, header .sn-set { padding: 0 8px; } header { padding-right: 8px; } .sn-hint2 { padding-left: 0; } .sn-link, .sn-acc .sn-lv { width: 100%; } .sn-link input, .sn-acc .sn-lv button { flex: 1; } }
+  @media (max-width: 640px) {  .sn-hint2 { padding-left: 0; } .sn-link, .sn-acc .sn-lv { width: 100%; } .sn-link input, .sn-acc .sn-lv button { flex: 1; } }
 }
 
 /* Before the app opens: the orbit in the place of Niko's sphere. */
