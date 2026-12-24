@@ -297,6 +297,10 @@ await ok('ending the link in Niko stops the reading at once; ending it here does
 });
 const hub = (method, path, body, token) => { const h = new Browser(); return h.call(method, '/home' + path, body, token ? { authorization: `Bearer ${token}`, origin: '' } : { origin: '' }); };
 await ok('Niko at home: a code links once, the hub sends only its person’s sentences, and each is kept only on a yes', async () => {
+  // Off until the admin says so: no code, and none is taken.
+  assert.equal((await mei.get('/superior/mind')).data.home.can, false); assert.equal((await mei.post('/superior/home')).status, 409);
+  assert.equal((await mei.put('/admin/home-link', { on: true })).status, 401); assert.equal((await admin.put('/admin/home-link', { on: 'yes' })).status, 400);
+  assert.equal((await admin.put('/admin/home-link', { on: true })).data.homeLink, true); assert.equal((await mei.get('/superior/mind')).data.home.can, true);
   const { code } = (await mei.post('/superior/home')).data;
   assert.equal((await mei.get('/superior')).data.home, false, 'a code alone links nothing'); assert.equal((await hub('POST', '/exchange', { code: 'AAAAAAAA' })).status, 400);
   const { token } = (await hub('POST', '/exchange', { code })).data; assert.ok(token); assert.equal((await hub('POST', '/exchange', { code })).status, 400, 'once only');
@@ -309,7 +313,8 @@ await ok('Niko at home: a code links once, the hub sends only its person’s sen
   await hub('PUT', '/notes', { notes: ['Bins go out on Tuesday', 'I like the hall light low', 'Gas meter is under the stairs'] }, token);
   m = (await mei.get('/superior/mind')).data; assert.deepEqual(home().map((o) => o.means), ['Gas meter is under the stairs']);
   assert.match(m.notes.find((x) => /Tuesday/.test(x.means)).how, /Niko at home/);
-  await hub('PUT', '/notes', { notes: [] }, token); m = (await mei.get('/superior/mind')).data; assert.equal(home().length, 0, 'removed at home, withdrawn here');
+  await admin.put('/admin/home-link', { on: false }); await mei.post('/superior/home'); assert.equal((await hub('POST', '/exchange', { code })).status, 400);
+  assert.equal((await hub('PUT', '/notes', { notes: [] }, token)).status, 200, 'a linked home carries on while new links are off'); await admin.put('/admin/home-link', { on: true }); m = (await mei.get('/superior/mind')).data; assert.equal(home().length, 0, 'removed at home, withdrawn here');
   assert.equal((await mei.del('/superior/home')).status, 200); assert.equal((await hub('PUT', '/notes', { notes: [] }, token)).status, 401); assert.equal((await sup.q('select 1 from home_nikos')).length, 0);
   const again = (await hub('POST', '/exchange', { code: (await mei.post('/superior/home')).data.code })).data.token; assert.equal((await hub('POST', '/end', {}, again)).status, 200); assert.equal((await mei.get('/superior')).data.home, false);
 });

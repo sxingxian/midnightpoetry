@@ -8,7 +8,7 @@ import { KnError } from '../knowledge';
 import { listLearned, saveNote } from '../learned';
 import { seal, unseal } from '../lib/crypto';
 import { audit, tooMany } from '../lib/session';
-import { appsFor } from '../studio';
+import { appsFor, homeLinkOn } from '../studio';
 import { homeCode, homeOf, homeOffers } from './home';
 import { notesStore, syncNotes } from './knowledge';
 
@@ -90,11 +90,11 @@ export async function lentNotes(c: C, text: string) {
 superior.get('/mind', async (c) => {
   const s = await notesStore(c);
   if (s instanceof Response) return s;
-  const [notes, o, h] = await Promise.all([listLearned(s.k, c.get('user').id), offers(c), homeOffers(c)]);
+  const [notes, o, h, can] = await Promise.all([listLearned(s.k, c.get('user').id), offers(c), homeOffers(c), homeLinkOn(c.get('db'))]);
   // A note about the same words that says something else: keeping the offer replaces it, so both are shown.
   const known = (x: Offer) => notes.find((n) => n.kind !== 'remembered' && n.said.toLowerCase() === x.said.toLowerCase());
   const items = [...(o.mode === 'ask' ? [] : o.items).map((x) => ({ ...x, from: 'niko' })), ...h.items.map((x) => ({ ...x, from: 'home' }))].filter((x) => !notes.some((n) => n.said.toLowerCase() === x.said.toLowerCase() && n.means.toLowerCase() === x.means.toLowerCase()));
-  return c.json({ canLink: canLink(c), linked: o.linked, mode: o.mode, problem: o.problem, home: { linked: h.linked, sentAt: h.sentAt }, notes, offers: items.map((x) => ({ ...x, now: known(x)?.means ?? null })) });
+  return c.json({ canLink: canLink(c), linked: o.linked, mode: o.mode, problem: o.problem, home: { can, linked: h.linked, sentAt: h.sentAt }, notes, offers: items.map((x) => ({ ...x, now: known(x)?.means ?? null })) });
 });
 superior.post('/mind/:id/:act{keep|no}', async (c) => {
   const s = await notesStore(c);
