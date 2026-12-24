@@ -1,7 +1,7 @@
 // Superior Niko's own screens: Apps, Mind, Access and Activity. Mounted under /api/superior, after sign-in and the plan check.
 import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
-import { auditLog, chatTurns, connections, homeNikos, linkedNikos, users } from '@niko/db';
+import { auditLog, chatTurns, connections, homeNikos, linkedNikos, mcpDone, users } from '@niko/db';
 import { normalizeCode, searchWords } from '@niko/shared';
 import { isSuperior, type AppEnv } from '../env';
 import { KnError } from '../knowledge';
@@ -9,7 +9,9 @@ import { listLearned, saveNote } from '../learned';
 import { seal, unseal } from '../lib/crypto';
 import { audit, tooMany } from '../lib/session';
 import { appsFor, homeLinkOn } from '../studio';
-import { linkZyra, unlinkZyra, zyraLink, zyraOf, ZyraProblem } from '../zyra';
+import { readPass } from '../mcpTools';
+import { linkZyra, stopChanges, unlinkZyra, zyraLink, zyraOf, ZyraProblem } from '../zyra';
+import { resumeZyra, runZyra, zyraPass } from '../zyraChange';
 import { homeCode, homeOf, homeOffers } from './home';
 import { notesStore, syncNotes } from './knowledge';
 
@@ -24,7 +26,7 @@ const linkOf = async (c: C) => (await c.get('db').select().from(linkedNikos).whe
 superior.get('/', async (c) => {
   const [apps, l, h, z, [own]] = await Promise.all([mine(c), linkOf(c), homeOf(c), zyraLink(c.get('db'), c.get('user').id), c.get('db').select({ n: count() }).from(connections).where(eq(connections.userId, c.get('user').id))]);
   const reads = zyraOf(apps);
-  return c.json({ apps: apps.map(({ logo, since, ...a }) => ({ ...a, logo: !!logo, fresh: Date.now() - since < 7 * 86400_000, reads: a.slug === reads?.slug ? { linked: !!z, until: z?.expiresAt ?? null } : null })), linked: !!l, home: !!h?.tokenHash, canLink: canLink(c), connected: !!own?.n });
+  return c.json({ apps: apps.map(({ logo, since, ...a }) => ({ ...a, logo: !!logo, fresh: Date.now() - since < 7 * 86400_000, reads: a.slug === reads?.slug ? { linked: !!z, until: z?.expiresAt ?? null, changes: !!z?.changes } : null })), linked: !!l, home: !!h?.tokenHash, canLink: canLink(c), connected: !!own?.n });
 });
 superior.post('/apps/:slug', async (c) => {
   const b = await c.req.json<{ on?: unknown }>().catch(() => ({} as { on?: unknown })), slug = c.req.param('slug');
@@ -45,10 +47,36 @@ superior.post('/apps/:slug/key', async (c) => {
   const u = c.get('user'), db = c.get('db');
   if (c.req.param('slug') !== 'zyra' || !zyraOf(await mine(c))) return c.json({ error: 'Niko can’t read that app.' }, 404);
   if (await tooMany(c, 'superior-key:' + u.id, 10, 15)) return c.json({ error: 'Too many attempts. Try again in 15 minutes.' }, 429);
-  const b = await c.req.json<{ key?: unknown }>().catch(() => ({} as { key?: unknown }));
-  try { await linkZyra(c.env, db, u.id, b.key); } catch (e) { if (e instanceof ZyraProblem) return c.json({ error: e.message }, 400); throw e; }
-  await audit(c, 'superior.app_linked', { slug: 'zyra' }, u.id);
+  const b = await c.req.json<{ key?: unknown; changes?: unknown }>().catch(() => ({} as { key?: unknown; changes?: unknown }));
+  try { await linkZyra(c.env, db, u.id, b.key, b.changes === true); } catch (e) { if (e instanceof ZyraProblem) return c.json({ error: e.message }, 400); throw e; }
+  await audit(c, b.changes === true ? 'superior.changes_on' : 'superior.app_linked', { slug: 'zyra' }, u.id);
   return c.json({ ok: true });
+});
+// Only ever down, to reading. Changing again takes a key again.
+superior.put('/apps/:slug/key', async (c) => {
+  const b = await c.req.json<{ changes?: unknown }>().catch(() => ({} as { changes?: unknown })), u = c.get('user');
+  if (c.req.param('slug') !== 'zyra' || b.changes !== false) return c.json({ error: 'Link a key to allow that.' }, 400);
+  await stopChanges(c.get('db'), u.id);
+  await audit(c, 'superior.changes_off', { slug: 'zyra' }, u.id);
+  return c.json({ ok: true });
+});
+// A prepared change in Zyra: `next` goes on with a choice from a list or makes the card to move a shift back; `run` does
+// what a card says. Both only with the server's own pass for these values, for this person, in time; `run` once.
+superior.post('/zyra/:step{next|run}', async (c) => {
+  const u = c.get('user'), db = c.get('db'), run = c.req.param('step') === 'run';
+  if (await tooMany(c, 'superior-zyra:' + u.id, 60, 15)) return c.json({ error: 'That’s a lot at once. Try again in a little while.' }, 429);
+  const { token } = await c.req.json<{ token?: unknown }>().catch(() => ({} as { token?: unknown })), p = zyraPass(await readPass(c.env, token), u.id);
+  if (!p || run !== (p.v === 'move' || p.v === 'add')) return c.json({ error: 'That card has run out. Ask me again.' }, 403);
+  const link = zyraOf(await mine(c)) ? await zyraLink(db, u.id) : undefined;
+  if (!link?.changes) return c.json({ error: 'Niko may not change Zyra. You can allow it on Zyra’s page.' }, 409);
+  try {
+    if (!run) return c.json(await resumeZyra(c.env, db, link, p));
+    const once = String(token).split('.')[1]!;
+    if (!(await db.insert(mcpDone).values({ hash: once }).onConflictDoNothing().returning()).length) return c.json({ error: 'That was already done.' }, 409);
+    const r = await runZyra(c.env, link, p, once);
+    await audit(c, p.v === 'add' ? 'superior.shift_added' : 'superior.shift_moved', { slug: 'zyra' }, u.id);
+    return c.json(r);
+  } catch (e) { if (!(e instanceof ZyraProblem)) throw e; if (e.ended) await unlinkZyra(db, u.id); return c.json({ error: e.message }, 409); }
 });
 // Ending it also ends the conversation so far, so nothing the app said stays in it.
 superior.delete('/apps/:slug/key', async (c) => {
@@ -179,7 +207,7 @@ superior.delete('/home', async (c) => {
 
 // ---------------------------------------------------------------- Activity: this person's own entries, in plain words
 const SAID: Record<string, string> = {
-  'superior.open': 'Opened', 'superior.app_on': 'Switched on', 'superior.app_off': 'Switched off', 'superior.app_linked': 'Let Niko read', 'superior.app_unlinked': 'Stopped Niko reading', 'superior.read': 'Looked something up in', 'superior.kept': 'Kept a note from Niko', 'superior.declined': 'Turned down a note from Niko',
+  'superior.open': 'Opened', 'superior.app_on': 'Switched on', 'superior.app_off': 'Switched off', 'superior.app_linked': 'Let Niko read', 'superior.app_unlinked': 'Stopped Niko reading', 'superior.changes_on': 'Let Niko prepare changes in', 'superior.changes_off': 'Stopped Niko changing', 'superior.shift_moved': 'You moved a shift in', 'superior.shift_added': 'You added a shift in', 'superior.read': 'Looked something up in', 'superior.kept': 'Kept a note from Niko', 'superior.declined': 'Turned down a note from Niko',
   'superior.linked': 'Linked Niko', 'superior.unlinked': 'Ended the link with Niko', 'superior.home_linked': 'Linked Niko at home', 'superior.home_unlinked': 'Ended the link with Niko at home', 'signup.joined': 'Joined Superior Niko', 'invite.accepted': 'Joined from an invite',
 };
 superior.get('/activity', async (c) => {

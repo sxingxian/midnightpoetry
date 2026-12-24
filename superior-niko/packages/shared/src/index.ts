@@ -584,6 +584,14 @@ export interface Brief { mail: MailItem[]; events: EventItem[]; notes: NoteItem[
 export interface HeldReply { provider: string; chatId: string; to: string; source: string; body: string }
 /** A tool from an MCP server that changes things, held for the person's OK with the exact values it will send. The
  *  token is the server's signed pass for those values; /mcp/run checks it. */
+/** On Superior Niko: a change prepared in one of the other apps. Nothing is done before the person taps its button; the
+ *  token is the server's signed pass for exactly these values. A pick is the one thing still open (which shift?). */
+export interface AppWhen { day: string; date: string; time: string }
+export type AppChange =
+  | { kind: 'card'; title: string; about: string; now: AppWhen | null; after: AppWhen; notes: string[]; button: string; token: string }
+  | { kind: 'pick'; options: { title: string; about: string; token: string }[] };
+/** A yes on its own. Changes in other apps never take one, spoken or typed. */
+export const justYes = (t: string) => /^\W*(yes|yeah|yep|yup|ok|okay|sure|approve|confirm|do it|go ahead|move it|add it|please do)(,? please)?\W*$/i.test(t);
 export interface HeldAction { server: string; tool: string; description: string; args: Record<string, unknown>; token: string }
 /** A Workbench job the agent planned, held for the person's OK: what it installs (Debian packages and Python
  *  packages, free and open source), the script it runs, the files it needs from the person, and its time limit. The

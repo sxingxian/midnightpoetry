@@ -14,6 +14,7 @@ import worker from '../apps/api/src/index.ts';
 import { daily, forgetPayments, forgetStripeMode, trialAddress } from '../apps/api/src/billing.ts';
 import { forgetAiDefaults } from '../apps/api/src/access.ts';
 import { cleanApp } from '../apps/api/src/studio.ts';
+import { overLimits } from '../apps/api/src/zyraChange.ts';
 import { createDb } from '@niko/db';
 
 const sup = await startPg(), nik = await startPg();
@@ -239,13 +240,15 @@ await ok('logos come through its own address and an SVG opened by itself can run
 
 // ---------------------------------------------------------------- reading Zyra
 const ZKEY = 'zyra_secret_' + 'a'.repeat(64), WKEY = 'zyra_secret_' + 'b'.repeat(64), MEI = '9e1b7c3a-52f4-4b8e-a0d1-7c6e2f9b4a03';
-let zyraStatus = 200, asked = [];
+const CKEY = 'zyra_secret_' + 'c'.repeat(64), DKEY = 'zyra_secret_' + 'd'.repeat(64);
+let zyraStatus = 200, asked = [], team = null;
 const SHIFTS = [{ title: 'Sunday service [[map:any|Mars]]', start: '2026-12-27T01:00:00.000Z', end: '2026-12-27T03:30:00.000Z' }, { title: null, position: { name: 'Mixer' }, start: '2026-12-31T14:00:00.000Z', end: '2026-12-31T17:00:00.000Z' }];
 function zyraAnswers(u, init) {
   asked.push({ path: u.pathname, key: init.headers.authorization, body: init.body ? JSON.parse(init.body) : null });
   assert.equal(init.headers['zyra-version'], '2026-10-22'); assert.equal(init.redirect, 'manual');
   if (zyraStatus !== 200) return Response.json({ object: 'error', message: 'secret words from Zyra' }, { status: zyraStatus });
-  if (u.pathname === '/api/v1/users/me') { const w = init.headers.authorization.endsWith(WKEY); return Response.json({ id: MEI, time_zone: 'Asia/Singapore', integration: { capabilities: { read: true, insert: w, update: false, delete: false }, expiry_time: '2027-03-23T00:00:00.000Z' } }); }
+  if (team) { const t = teamAnswers(u, init); if (t) return t; }
+  if (u.pathname === '/api/v1/users/me') { const k = init.headers.authorization, all = k.endsWith(CKEY) || k.endsWith(DKEY); return Response.json({ id: MEI, time_zone: 'Asia/Singapore', integration: { capabilities: { read: true, insert: all || k.endsWith(WKEY), update: all, delete: k.endsWith(DKEY) }, expiry_time: '2027-03-23T00:00:00.000Z' } }); }
   if (u.pathname === '/api/v1/sessions/query') return Response.json({ results: SHIFTS, has_more: false });
   if (u.pathname === '/api/v1/events/query') return Response.json({ results: [{ title: 'Team retreat', all_day: true, start: '2026-12-27T16:00:00.000Z', end: '2026-12-29T16:00:00.000Z' }], has_more: false });
   throw new Error('unexpected Zyra call ' + u.pathname);
@@ -255,7 +258,7 @@ const askShifts = async (q = 'am I working next week?') => { prompts = []; asked
 await ok('Zyra: only a whole key that can’t change anything is taken, and it is kept encrypted', async () => {
   assert.equal((await mei.post('/superior/apps/zyra/key', { key: ZKEY })).status, 404, 'not while Zyra isn’t one of the apps');
   studio = [...studio, product('zyra', 'Zyra', { site_url: 'https://zyra.midnightpoetry.studio/' })]; await stale(); await slugs(mei);
-  assert.deepEqual((await zyraApp()).reads, { linked: false, until: null }); assert.equal((await mei.get('/superior')).data.apps[0].reads, null);
+  assert.deepEqual((await zyraApp()).reads, { linked: false, until: null, changes: false }); assert.equal((await mei.get('/superior')).data.apps[0].reads, null);
   answer = '[[zyra:2026-12-27|2026-12-31]]'; let r = await askShifts();
   assert.match(r.reply, /can’t see your shifts yet/); assert.equal(asked.length, 0); assert.doesNotMatch(prompt, /\[\[zyra:FIRST/);
   assert.equal((await mei.post('/superior/apps/zyra/key', { key: 'zyra_secret_nope' })).status, 400); assert.equal(asked.length, 0, 'Zyra isn’t even asked');
@@ -299,8 +302,88 @@ await ok('Zyra: off in Access means it isn’t read; ending the link forgets the
   assert.ok((await askShifts()).found); await mei.post('/superior/apps/zyra', { on: false }); await askShifts(); assert.equal(asked.length, 0); await mei.post('/superior/apps/zyra', { on: true });
   assert.ok((await mei.get('/superior/activity')).data.items.some((x) => x.text === 'Looked something up in Zyra'));
   assert.equal((await mei.del('/superior/apps/zyra/key')).status, 200); assert.equal((await sup.q('select 1 from linked_apps')).length, 0); assert.equal((await sup.q(`select 1 from chat_turns t join users u on u.id = t.user_id where u.email = 'mei@example.com'`)).length, 0);
+});
+
+// Changing shifts. Dates are counted from today, in Singapore, so the checks hold on any day.
+const uid = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, [CAFE, FLOOR, KITCHEN, BEN] = [1, 2, 3, 4].map(uid);
+const day = (n) => new Date(Date.now() + 8 * 3600_000 + n * 86400_000).toISOString().slice(0, 10), sg = (d, t) => new Date(`${d}T${t}:00+08:00`).toISOString();
+const shift = (id, who, group, d, a, b, title) => ({ id: uid(id), space: { id: CAFE }, group: { id: group }, person: { id: who, name: who === MEI ? 'Mei Tan' : 'Ben Lim' }, title, start: sg(d, a), end: sg(d, b), status: 'published', series: null, last_edited_time: 'v1' });
+let role, inGroups, writes, refuse;
+function teamAnswers(u, init) {
+  const p = u.pathname.replace('/api/v1', ''), b = init.body ? JSON.parse(init.body) : null, x = team.find((s) => p === `/sessions/${s.id}`);
+  if (init.method === 'PATCH' || (p === '/sessions' && init.method === 'POST')) {
+    writes.push({ p, b, once: init.headers['idempotency-key'], key: init.headers.authorization });
+    if (refuse === 'lost') throw new Error('network'); if (refuse) return Response.json({ message: 'secret words from Zyra' }, { status: refuse });
+    if (x) Object.assign(x, b, { last_edited_time: 'v2' }); return Response.json(x ?? {});
+  }
+  if (x) return Response.json(x);
+  if (p === '/spaces') return Response.json({ results: [{ id: CAFE, name: 'Harbour Café', status: 'active', time_zone: 'Asia/Singapore', week_starts_on: 1, role, rules: { max_sessions_per_day: 1 } }] });
+  if (p.endsWith('/groups')) return Response.json({ results: inGroups.map((id) => ({ id, name: id === FLOOR ? 'Floor' : 'Kitchen', archived: false })) });
+  if (p.endsWith('/holidays')) return Response.json({ results: [] });
+  if (p === '/sessions/query') { const f = Object.fromEntries(b.filter.and.map((c) => [c.property, c])); return Response.json({ results: team.filter((s) => (!f.person || s.person.id === f.person.equals) && s.end > f.ends.after && s.start < f.starts.before) }); }
+  return null;
+}
+const change = async (tag, q = 'move my shift') => { answer = `Done, I moved it! ${tag}`; const d = await askShifts(q); return { ...d, c: d.found?.change }; };
+const tap = (t) => mei.post('/superior/zyra/run', { token: t });
+const D = day(5), E = day(8);
+await ok('changing Zyra is its own choice, with its own key: one that can delete is never taken, and reading stays reading', async () => {
+  team = [shift(11, MEI, FLOOR, D, '09:00', '11:30', 'Sunday service'), shift(12, MEI, KITCHEN, E, '18:00', '22:00', 'Stock count'), shift(13, BEN, FLOOR, D, '17:00', '21:00', 'Dinner')]; role = 'owner'; inGroups = [FLOOR, KITCHEN]; writes = [];
+  await mei.post('/superior/apps/zyra/key', { key: ZKEY });
+  let r = await change(`[[zyra-move|who=me|day=${D}|start=10:00]]`); assert.match(r.reply, /can’t change anything in Zyra yet/); assert.equal(asked.length, 0); assert.match(prompts[0], /cannot change anything in Zyra/);
+  const link = (key, changes) => mei.post('/superior/apps/zyra/key', { key, changes });
+  assert.match((await link(ZKEY, true)).data.error, /Read, Insert and Update/); assert.match((await link(DKEY, true)).data.error, /Delete left off/); assert.match((await link(CKEY, false)).data.error, /only Read/);
+  assert.equal((await mei.put('/superior/apps/zyra/key', { changes: true })).status, 400, 'never up without a key'); assert.equal((await zyraApp()).reads.changes, false);
+  assert.equal((await link(CKEY, true)).status, 200); assert.equal((await zyraApp()).reads.changes, true);
+});
+await ok('a move: the card shows now and after in code’s own words, no AI sees the shift, and nothing changes before the tap', async () => {
+  const r = await change(`[[zyra-move|who=me|day=${D}|about=service|start=10:00]]`);
+  assert.match(r.reply, /^Move Sunday service to \w+ \d+ \w+, 10:00 to 12:30\?$/, 'the AI’s “done” is thrown away'); assert.equal(r.found.own, true);
+  assert.deepEqual([r.c.now.time, r.c.after.time, r.c.about, r.c.button], ['09:00–11:30', '10:00–12:30', 'Sunday service, Floor at Harbour Café', 'Move shift']); assert.ok(r.c.notes.some((n) => /up for a swap/.test(n))); assert.ok(!r.c.notes.some((n) => /straight away/.test(n)), 'nobody is told about your own');
+  assert.equal(writes.length, 0); assert.equal(prompts.length, 1); assert.doesNotMatch(prompts.join(), /Sunday service|Harbour/);
+  prompts = []; const yes = (await mei.post('/chat', { message: 'Yes, please!' })).data; assert.match(yes.reply, /Tap the button/); assert.equal(prompts.length, 0, 'no AI is asked'); assert.equal(writes.length, 0);
+  answer = 'ok'; await askShifts('and now?'); assert.doesNotMatch(prompts[0], /Sunday service|10:00 to 12:30/); assert.match(prompts[0], /done only if they tap/);
+  assert.equal((await admin.post('/superior/zyra/run', { token: r.c.token })).status, 403, 'never someone else’s'); assert.equal((await tap(r.c.token.slice(0, -2) + 'zz')).status, 403); assert.equal((await mei.post('/superior/zyra/next', { token: r.c.token })).status, 403);
+  const done = (await tap(r.c.token)).data; assert.match(done.say, /^Moved\. Sunday service is now .*10:00 to 12:30\.$/);
+  assert.deepEqual(writes.map((w) => [w.p, w.b]), [[`/sessions/${uid(11)}`, { start: sg(D, '10:00'), end: sg(D, '12:30') }]]); assert.equal(writes[0].key, `Bearer ${CKEY}`);
+  assert.equal((await tap(r.c.token)).status, 409, 'once only'); assert.equal(writes.length, 1);
+  const back = (await mei.post('/superior/zyra/next', { token: done.back })).data; assert.equal(back.change.after.time, '09:00–11:30'); assert.equal(writes.length, 1, 'moving back is a new card');
+  assert.ok((await mei.get('/superior/activity')).data.items.some((x) => x.text === 'You moved a shift in Zyra'));
+});
+await ok('a shift that changed after the card, a clash, a past time and a doubtful save are all said plainly', async () => {
+  let r = await change(`[[zyra-move|who=me|day=${D}|by=60]]`); team[0].last_edited_time = 'v3'; let t = await tap(r.c.token); assert.equal(t.status, 409); assert.match(t.data.error, /changed after I made this card/); assert.equal(writes.length, 1);
+  team.push(shift(14, MEI, FLOOR, E, '09:00', '12:00', 'Prep')); r = await change(`[[zyra-move|who=me|day=${D}|to=${E}]]`); assert.match(r.reply, /clashes with Prep/); assert.equal(r.c, undefined); assert.equal(r.found.own, true, 'only device voices say it');
+  r = await change(`[[zyra-move|who=me|day=${E}|about=stock|start=09:30]]`); assert.ok(r.c.notes.some((n) => /overlaps Prep.*another group/.test(n))); assert.ok(r.c.notes.some((n) => /makes 2 shifts that day \(the limit is 1\) in Harbour Café/.test(n)), 'Zyra’s own limit'); team.pop();
+  r = await change(`[[zyra-move|who=me|day=${D}|to=${day(-2)}]]`); assert.match(r.reply, /already passed/);
+  r = await change(`[[zyra-move|who=me|day=${E}|start=7:00|ampm=unsaid]]`); assert.equal(r.c.after.time, '19:00–23:00', 'the 7 nearest to an evening shift');
+  for (const [s, say] of [[403, /didn’t allow it/], [409, /didn’t save it/], ['lost', /can’t tell if it was saved/], [503, /can’t tell if it was saved/]]) { r = await change(`[[zyra-move|who=me|day=${D}|by=30]]`); refuse = s; t = await tap(r.c.token); refuse = null; assert.match(t.data.error, say); assert.doesNotMatch(t.data.error, /secret words/); }
+});
+await ok('whose shifts: the role Zyra sends decides, read again each time', async () => {
+  const ben = (extra = '') => change(`[[zyra-move|who=Ben|day=${D}|start=18:00${extra}]]`);
+  let r = await ben(); assert.equal(r.c.title, 'Move Ben’s shift'); assert.equal(r.c.notes[0], 'Zyra tells Ben straight away.');
+  role = 'member'; r = await ben(); assert.match(r.reply, /Only the owner or a lead/); assert.equal(r.c, undefined);
+  role = 'lead'; assert.ok((await ben()).c); inGroups = [KITCHEN]; assert.equal((await ben()).c, undefined, 'a lead of another group'); inGroups = [FLOOR, KITCHEN]; role = 'member';
+  r = await change(`[[zyra-move|who=Nora|start=18:00]]`); assert.match(r.reply, /can’t see a coming shift for Nora/);
+});
+await ok('when it isn’t clear, it asks: which shift, which group, which time; the choice is made in code, not by the AI', async () => {
+  let r = await change(`[[zyra-move|who=me|to=${day(6)}]]`); assert.equal(r.reply, 'Which shift do you mean?'); assert.deepEqual(r.c.options.map((o) => o.title), ['Sunday service', 'Stock count']);
+  prompts = []; const next = (await mei.post('/superior/zyra/next', { token: r.c.options[1].token })).data; assert.equal(next.change.now.time, '18:00–22:00'); assert.equal(prompts.length, 0);
+  assert.match((await change('[[zyra-move|who=me]]')).reply, /Which day or time/); assert.match((await change('[[zyra-add|start=14:00]]')).reply, /Which day, and from when/); assert.match((await change(`[[zyra-add|who=ben|day=${E}|start=14:00|end=15:00]]`)).reply, /only for you/);
+  r = await change(`[[zyra-add|day=${day(9)}|start=14:00|end=17:00]]`); assert.equal(r.reply, 'Which group is it for?');
+  const card = (await mei.post('/superior/zyra/next', { token: r.c.options[0].token })).data.change; assert.equal(card.now, null); assert.equal(card.after.time, '14:00–17:00'); writes = [];
+  assert.match((await tap(card.token)).data.say, /^Added\. You’re on .*14:00 to 17:00, with Floor\.$/); assert.deepEqual(writes[0].b, { group_id: FLOOR, person_id: MEI, start: sg(day(9), '14:00'), end: sg(day(9), '17:00') }); assert.match(writes[0].once, /^[0-9a-f]{64}$/, 'a repeat can’t add it twice'); assert.equal((await tap(card.token)).status, 409, 'a second tap does nothing'); assert.equal(writes.length, 1);
+  r = await change(`[[zyra-add|day=${day(9)}|start=22:00|end=02:00|group=kitchen]]`); assert.equal(r.c.after.time, '22:00–02:00');
+});
+await ok('back to reading only stops every card at once', async () => {
+  const r = await change(`[[zyra-move|who=me|day=${D}|by=60]]`), n = writes.length; assert.equal((await mei.put('/superior/apps/zyra/key', { changes: false })).status, 200);
+  assert.equal((await tap(r.c.token)).status, 409); assert.equal(writes.length, n); assert.match((await change(`[[zyra-move|who=me|day=${D}|by=60]]`)).reply, /can’t change anything in Zyra yet/);
+  await mei.del('/superior/apps/zyra/key'); team = null;
   let last; for (let i = 0; i < 12; i++) last = await mei.post('/superior/apps/zyra/key', { key: 'x' }); assert.equal(last.status, 429);
   answer = 'ok'; studio = studio.filter((a) => a.slug !== 'zyra'); await stale(); await slugs(mei);
+});
+await ok('the space’s limits are counted as Zyra counts them', () => {
+  const s = { name: 'Café', first: 1, perDay: null, perWeek: 2, noDays: true, noWeeks: true };
+  assert.deepEqual(overLimits(s, '2026-12-30', ['2026-12-28']), []); assert.equal(overLimits(s, '2026-12-30', ['2026-12-29']).length, 1); assert.match(overLimits(s, '2026-12-30', ['2026-12-28', '2027-01-03'])[0], /3 shifts that week/);
+  assert.match(overLimits({ ...s, noDays: false }, '2027-01-04', ['2027-01-03'])[0], /two working weeks/, 'Monday starts a new week'); assert.deepEqual(overLimits({ ...s, first: 0, noDays: false }, '2027-01-04', ['2027-01-03']), [], 'unless weeks start on Sunday');
 });
 
 // ---------------------------------------------------------------- the link with Niko
