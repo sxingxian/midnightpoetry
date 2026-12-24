@@ -25,6 +25,7 @@ Cloudflare → Workers & Pages → `superior-niko` → Settings → Variables an
 | `RESEND_API_KEY` | Resend, sending access only |
 | `STRIPE_TEST_SECRET_KEY`, `STRIPE_LIVE_SECRET_KEY` | section 1c |
 | `STUDIO_URL`, `STUDIO_KEY` | the studio site's `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` (public values) |
+| `LINK_SECRET` | `openssl rand -hex 32`. The same value on Niko's Worker (`niko`): lets people link the two. Without it on both, linking is off |
 
 `DATABASE_URL` and `KNOWLEDGE_DATABASE_URL` are set by the release itself, from the build secrets below.
 

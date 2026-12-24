@@ -15,7 +15,9 @@ It lives in this folder of the studio repository but is a separate service: its 
 
 **Screens.** `apps/api/src/screens.ts` lists where each app really runs and the screens a link can open there ("add an expense" opens Zotikos on a new expense). A new app works without an entry: it opens at the address the studio gives. When an app renames a screen, change it there.
 
-**Not yet.** It opens apps; it can't read or change what is inside them. Linking to a person's Niko is built and tested here (`routes/superior.ts`, and Niko's side in `routes/link.ts`), but stays off: it needs Niko's side added to Niko, and the same `LINK_SECRET` on both.
+**Not yet.** It opens apps; it can't read or change what is inside them.
+
+**Link with Niko.** A person types a one-time code from Niko (Settings → Account) on the Mind page. Superior Niko then reads the notes their Niko confirmed about them, and keeps one only when they say so. Niko's side lives in `sxingxian/niko` (`routes/link.ts`). It is on when both Workers hold the same `LINK_SECRET`.
 
 ```
 apps/api         Cloudflare Worker (Hono): API, address routing, static files
