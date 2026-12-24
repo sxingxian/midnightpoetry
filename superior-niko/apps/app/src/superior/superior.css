@@ -62,13 +62,13 @@ main.sn-home.sn-talk{display:block;padding-bottom:0}main.sn-home.sn-talk .sn-sid
 .sn-view .sn-big{font-weight:300;text-shadow:0 0 60px hsl(var(--h) var(--s) 66% / .45)}.sn-view .sn-rows b{font-weight:500}
 }
 @keyframes sn-up{from{opacity:0;transform:translateY(14px)}}
-@keyframes sn-out{from{opacity:0;transform:translate(14px,-6px)}}
 @keyframes sn-w{from{opacity:0;transform:translateY(7px)}}
 @keyframes sn-sc{from{background-position:-100% 0,0 0}to{background-position:200% 0,0 0}}
 @keyframes sn-ask-run{to{background-position:-200% 0,200% 100%}}
 @keyframes sn-ask-drift{from{transform:translateX(-50%)}to{transform:none}}
 @keyframes sn-ask-grow{from{opacity:.34;transform:scale(.95,.72)}to{opacity:.86;transform:scale(1.04,1.18)}}
 @keyframes sn-tu{to{rotate:1turn}}
+@keyframes sn-out{from{opacity:0;transform:translate(14px,-6px)}}
 @keyframes sn-holo{from{opacity:0;clip-path:inset(48% 0 48% 0 round 30px);transform:perspective(1400px) rotateY(7deg) scale(.97)}45%{opacity:1}to{clip-path:inset(0 0 0 0 round 30px);transform:none}}
 
 /* What the real app adds to it. */
