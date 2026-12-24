@@ -1,7 +1,7 @@
 import { and, desc, eq, gt, inArray, ne, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { chatTurns, connections, glanceState, mailBoxes, mailItems, messages, oauthStates, pendingSends, providerApps, sessions, users, type Db } from '@niko/db';
-import { passwordProblem, thinkOrder, wantsDeep, cleanGlancePrefs, GLANCE_PARTS, glanceEvery, type GlancePart, aiAllowed, brainOption, hearOption, imageOption, voiceOption, aiProviderOf, brainKind, brainOrder, BRAIN_ENTRY, HEAR_ENTRY, hearOrder, IMAGE_ENTRY, imageOrder, MAX_IMAGE_KEYS, type ImageShape, type ImageSource, isWeatherQuestion, isTransportQuestion, MAP_ENTRY, MAP_MODES, type MapAskMode, mapOption, mapPreset, mapsOn, mapChain, mapCountryLists, MAX_MAP_COUNTRIES, MAX_MAP_KEYS, type MapMode, type MapSource, MAX_HEAR_KEYS, PAGE_SIZES, type HearSource, MAX_AI_KEYS, MAX_VOICE_KEYS, VOICE_ENTRY, type BrainEntry, type BrainRest, type VoiceSource, type WeatherCard, plainText, stripTags, cleanKnowledgePrefs, knowledgeAccess, stripTableTags, tableTags, isRemotePlace, knLearnPlaceOf, knPlaceOf, knRemoteOf, knSearchOf, cleanDeviceKnowledge, cleanTableResults, cleanTarget, learnTags, learnAllowed, forgetTags, asksToForget, notesToForget, splitFacts, stripLearnTags, choicesTag, stripChoicesTag, situationOf, judgeTag, stripJudgeTag, type KnHow, type KnLearnAsk, dataBlock, dataTags, stripDataTags, DATA_RULE, LIVE_RULE, liveOrder, placesBlock, studyAccess, toldInterest, findsAsk, topicTag, stripTopicTag, localParts, zoneOk, studyJobOn } from '@niko/shared';
+import { justYes, passwordProblem, thinkOrder, wantsDeep, cleanGlancePrefs, GLANCE_PARTS, glanceEvery, type GlancePart, aiAllowed, brainOption, hearOption, imageOption, voiceOption, aiProviderOf, brainKind, brainOrder, BRAIN_ENTRY, HEAR_ENTRY, hearOrder, IMAGE_ENTRY, imageOrder, MAX_IMAGE_KEYS, type ImageShape, type ImageSource, isWeatherQuestion, isTransportQuestion, MAP_ENTRY, MAP_MODES, type MapAskMode, mapOption, mapPreset, mapsOn, mapChain, mapCountryLists, MAX_MAP_COUNTRIES, MAX_MAP_KEYS, type MapMode, type MapSource, MAX_HEAR_KEYS, PAGE_SIZES, type HearSource, MAX_AI_KEYS, MAX_VOICE_KEYS, VOICE_ENTRY, type BrainEntry, type BrainRest, type VoiceSource, type WeatherCard, plainText, stripTags, cleanKnowledgePrefs, knowledgeAccess, stripTableTags, tableTags, isRemotePlace, knLearnPlaceOf, knPlaceOf, knRemoteOf, knSearchOf, cleanDeviceKnowledge, cleanTableResults, cleanTarget, learnTags, learnAllowed, forgetTags, asksToForget, notesToForget, splitFacts, stripLearnTags, choicesTag, stripChoicesTag, situationOf, judgeTag, stripJudgeTag, type KnHow, type KnLearnAsk, dataBlock, dataTags, stripDataTags, DATA_RULE, LIVE_RULE, liveOrder, placesBlock, studyAccess, toldInterest, findsAsk, topicTag, stripTopicTag, localParts, zoneOk, studyJobOn } from '@niko/shared';
 import { accessState, APPS, BRIEF_PARTS, checkAppKey, KOKORO_VOICES, MAX_RELAY_BYTES, voiceOrder, WORKERS_VOICES, PROVIDERS, SEND_COUNTDOWN_SECONDS, type Appearance, type Brief, type HeldReply, type HeldAction, type WorkbenchPlan, type BriefPart, type BriefProblem, type EnginePrefs, type Permissions, type GlanceItem, cleanMailPrefs } from '@niko/shared';
 import { oauthRedirects, type AppEnv, type Env } from '../env';
 import { hmacSha256Hex, randomToken, seal, unseal } from '../lib/crypto';
@@ -18,7 +18,8 @@ import { workbench } from './workbench';
 import { nikoMail } from './mail';
 import { lentNotes, superior } from './superior';
 import { appIn, APPS_RULE, appsBlock, appsFor } from '../studio';
-import { asksZyra, lookZyra, sayZyra, stripZyra, ZYRA_KEPT, zyraBlock, zyraDays, zyraLink, zyraOf, ZyraProblem, zyraRule, type ZyraLook } from '../zyra';
+import { asksZyra, lookZyra, sayZyra, stripZyra, unlinkZyra, ZYRA_KEPT, zyraBlock, zyraDays, zyraLink, zyraOf, ZyraProblem, zyraRule, type ZyraLook } from '../zyra';
+import { changeRule, prepareZyra, shiftAsk, ZYRA_CARD, type Prepared } from '../zyraChange';
 import { wbSettings, workbenchTool, WORKBENCH_RULE } from '../workbench';
 import { filedLines, openContent } from '../nikoMail';
 import type { TaskStart } from '../agentKeeper';
@@ -1175,8 +1176,10 @@ async function chat(c: import('hono').Context<AppEnv>, b: ChatBody, onStep: (lab
   if (apps.length) msgs[0]!.content += `\n${APPS_RULE}\n${appsBlock(apps)}`;
   // Zyra, when the person gave Niko a key to read it. Its answer goes to the AI only if they allow that.
   const zyra = zyraOf(apps) ? await zyraLink(db, u.id) : undefined, appsToAi = (u.permissions as Partial<Permissions>).appsToAi === true;
-  if (zyra) msgs[0]!.content += `\n${zyraRule(zyra.zone, appsToAi)}`;
-  let look: ZyraLook | null = null, own = '';
+  if (zyra) msgs[0]!.content += `\n${zyraRule(zyra.zone, appsToAi)}\n${changeRule(zyra.changes)}`;
+  let look: ZyraLook | null = null, prepared: Prepared | null = null, own = '';
+  // A bare yes after a card never does the change, and no AI gets to say that it did.  Both turns: they share a time.
+  if (zyra && justYes(text) && history.slice(-2).some((h) => h.content.endsWith(ZYRA_CARD))) return c.json({ reply: 'Tap the button on the card to do it. I don’t take a spoken or typed yes for changes.', engine: 'workers-ai', switched: false, brief });
   let reply = '', used = 'workers-ai', first = 'workers-ai', thought = false;
   let toLearn: (KnLearnAsk & { how: KnHow })[] = [], choices: string[] = [], judge = false;
   // Notes forgotten because the person asked (shown to them; shortcut: notes kept on the device are forgotten in Settings).
@@ -1258,9 +1261,16 @@ async function chat(c: import('hono').Context<AppEnv>, b: ChatBody, onStep: (lab
     }
     reply = stripWeatherTags(reply) || 'I couldn’t get that forecast just now.';
     if (asksZyra(reply)) {
-      const days = zyraDays(reply);
-      reply = stripZyra(reply);
-      if (zyra && days) {
+      const days = zyraDays(reply), ask = shiftAsk(reply);
+      // For a change the words are written here, never by the AI: it could say that something is done.
+      reply = ask ? '' : stripZyra(reply);
+      if (zyra?.changes && ask) {
+        onStep(appsToAi ? 'Checking Zyra' : 'Checking Zyra (not sent to the AI)');
+        try { prepared = await prepareZyra(c.env, db, zyra, ask); await audit(c, 'superior.read', { slug: 'zyra' }, u.id); }
+        catch (e) { if (!(e instanceof ZyraProblem)) throw e; if (e.ended) await unlinkZyra(db, u.id); prepared = { say: e.message }; }
+        own = prepared.say;
+      } else if (ask) reply = 'I can’t change anything in Zyra yet. You can allow it on its page in Apps.';
+      else if (zyra && days) {
         onStep(appsToAi ? 'Checking Zyra (the AI reads it)' : 'Checking Zyra (not sent to the AI)');
         try {
           look = await lookZyra(c.env, db, zyra, days);
@@ -1314,7 +1324,7 @@ async function chat(c: import('hono').Context<AppEnv>, b: ChatBody, onStep: (lab
     if (lastTwo.length === 2 && lastTwo[1]!.role === 'user' && lastTwo[1]!.content === text) await db.delete(chatTurns).where(inArray(chatTurns.id, lastTwo.map((t) => t.id)));
   }
   // What the AI may not read is not kept in the conversation either: it re-reads that with the next question.
-  if (!oneOff) await db.insert(chatTurns).values([{ userId: u.id, role: 'user', content: picture ? `${text} [picture]` : text }, { userId: u.id, role: 'assistant', content: own ? `${reply} ${ZYRA_KEPT}`.trim() : reply }]);
+  if (!oneOff) await db.insert(chatTurns).values([{ userId: u.id, role: 'user', content: picture ? `${text} [picture]` : text }, { userId: u.id, role: 'assistant', content: own ? `${reply} ${prepared?.change ? ZYRA_CARD : ZYRA_KEPT}`.trim() : reply }]);
   if (own) reply = `${reply} ${own}`.trim();
   // New notes: kept in Niko, or handed to the browser to keep when what Niko learns is kept on this device.
   let learnedNow: { id: string; kind: string; said: string; means: string }[] = [];
@@ -1342,7 +1352,7 @@ async function chat(c: import('hono').Context<AppEnv>, b: ChatBody, onStep: (lab
   const knowledge = kn && !oneOff && kn.sources.length ? { lead: kn.lead, only: kn.only, taught: kn.taught, ...(kn.ask ? { ask: kn.ask } : {}), ...(knCheck.length ? { check: knCheck } : {}), sources: kn.sources.slice(0, 4).map(({ n, file, heading, collection }) => ({ n, file, heading, collection })) } : null;
   const openApp = appIn(reply, apps);
   return c.json({ reply, ...openApp, engine: used, switched: used !== first, ...(oneOff ? {} : { brief }), ...(card ? { weather: card } : {}), ...(knowledge ? { knowledge } : {}),
-    ...(learnedNow.length ? { learned: learnedNow } : {}), ...(toLearn.length && notesHere ? { learn: toLearn } : {}), ...(learnedNow.length && isRemotePlace(learnPlace) ? { learnedCopy: true } : {}), ...(choices.length && !oneOff ? { choices } : {}), ...(judge ? { judge: true } : {}), ...(situated ? { situation: { people: sit.people } } : {}), ...(nearStops.length && !oneOff ? { near: nearStops } : {}), ...(dataUsed.length && !oneOff ? { data: dataUsed } : {}), ...(held.length ? { held } : {}), ...(actions.length ? { actions } : {}), ...(wbPlan ? { workbench: wbPlan } : {}), ...(thought ? { deep: true } : {}), ...(forgot.length ? { forgot } : {}), ...(taskStarted ? { task: true } : {}), ...(look ? { found: { rows: [...look.shifts, ...look.events.map(([a, b]) => [a, `Event, ${b}`])], own: !!own } } : {}), ...(offerDeeper ? { deeper: true } : {}) });
+    ...(learnedNow.length ? { learned: learnedNow } : {}), ...(toLearn.length && notesHere ? { learn: toLearn } : {}), ...(learnedNow.length && isRemotePlace(learnPlace) ? { learnedCopy: true } : {}), ...(choices.length && !oneOff ? { choices } : {}), ...(judge ? { judge: true } : {}), ...(situated ? { situation: { people: sit.people } } : {}), ...(nearStops.length && !oneOff ? { near: nearStops } : {}), ...(dataUsed.length && !oneOff ? { data: dataUsed } : {}), ...(held.length ? { held } : {}), ...(actions.length ? { actions } : {}), ...(wbPlan ? { workbench: wbPlan } : {}), ...(thought ? { deep: true } : {}), ...(forgot.length ? { forgot } : {}), ...(taskStarted ? { task: true } : {}), ...(look ? { found: { rows: [...look.shifts, ...look.events.map(([a, b]) => [a, `Event, ${b}`])], own: !!own } } : prepared ? { found: { rows: [], own: !appsToAi, ...(prepared.change ? { change: prepared.change } : {}) } } : {}), ...(offerDeeper ? { deeper: true } : {}) });
 }
 
 // ---------------------------------------------------------------- sending, with the countdown rule enforced here

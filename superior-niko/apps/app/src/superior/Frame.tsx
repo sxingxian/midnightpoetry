@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import { api, Icon } from '@niko/ui';
-import { aiAllowed, type Brief, type KnLearnedItem } from '@niko/shared';
+import { aiAllowed, justYes, type Brief, type KnLearnedItem } from '@niko/shared';
 import { useNiko } from '../niko';
 import { canShareScreen, canUseCamera } from '../sight';
 import { enterFullscreen } from '../fullscreen';
@@ -13,10 +13,11 @@ import { GlanceStack } from '../pages/Glance';
 import { MapCard } from '../pages/Map';
 import { PictureCard } from '../pages/Picture';
 import { BrowserPanel } from '../browser/BrowserPanel';
+import { ChangeCard, type Found } from './Change';
 import { createOrbit, type Orbit } from './orbit.js';
 import './superior.css';
 
-export interface App { slug: string; name: string; kind: string; about: string; url: string; hex: string; group: string; label: string; logo: boolean; tile: string | null; headline: string; facts: { label: string; value: string }[]; screens: { key: string; label: string; path: string }[]; fresh: boolean; on: boolean; reads: { linked: boolean; until: string | null } | null }
+export interface App { slug: string; name: string; kind: string; about: string; url: string; hex: string; group: string; label: string; logo: boolean; tile: string | null; headline: string; facts: { label: string; value: string }[]; screens: { key: string; label: string; path: string }[]; fresh: boolean; on: boolean; reads: { linked: boolean; until: string | null; changes: boolean } | null }
 export type Offer = { id: string; kind: string; said: string; means: string; now: string | null; from: 'niko' | 'home' };
 export type Mind = { canLink: boolean; linked: boolean; mode: 'learn' | 'ask'; problem: string | null; home: { can: boolean; linked: boolean; sentAt: string | null }; notes: KnLearnedItem[]; offers: Offer[] };
 type Base = { apps: App[]; linked: boolean; home: boolean; canLink: boolean; connected: boolean };
@@ -69,7 +70,7 @@ function pageLine(path: string, m: Mind | null, app: App | undefined): [string, 
     return [!m ? 'Looking at what I know.' : k ? `${m.offers.every((o) => o.from === 'home') ? 'Niko at home has' : m.offers.some((o) => o.from === 'home') ? 'Your Nikos have' : 'Niko has'} ${things(k)} for me. Shall I keep ${k === 1 ? 'it' : 'them'}?` : m.linked || m.home.linked ? `I’m up to date with ${m.linked && m.home.linked ? 'both your Nikos' : m.linked ? 'Niko' : 'Niko at home'}.` : m.canLink ? 'Link your Niko, and I’ll learn what it knows.' : 'This is what I know about you.',
       <Rows items={[['Only what you’ve confirmed', 'Never your mail, files or messages'], ['Only yours', 'Nobody else’s notes, ever'], ['One way', 'Niko teaches me. I don’t change it']]} />];
   }
-  if (path === '/access') return ['Some things stay locked for everyone.', <Rows items={[['Inside your apps', 'I read only the ones you link, and change nothing'], ['Moving money', 'You do it in the app'], ['Sign-in codes', 'I never see them'], ['Admin and deleting accounts', 'Not reachable from here']]} />];
+  if (path === '/access') return ['Some things stay locked for everyone.', <Rows items={[['Inside your apps', 'I read only the ones you link. I change one only when you tap the card'], ['Moving money', 'You do it in the app'], ['Sign-in codes', 'I never see them'], ['Admin and deleting accounts', 'Not reachable from here']]} />];
   return ['Here’s what I’ve done for you.', <p className="sn-m">Looking something up isn’t a change, so it isn’t listed.</p>];
 }
 
@@ -157,9 +158,10 @@ export function Frame() {
     });
     return () => n.setCommandHandler(null);
   }, [apps, open, goTo]); // eslint-disable-line react-hooks/exhaustive-deps
-  // What an app sent back for an answer, listed under it.
-  const [found, setFound] = useState<{ for: string; rows: [string, string][] } | null>(null);
-  useEffect(() => { const on = (e: Event) => setFound((e as CustomEvent<{ for: string; rows: [string, string][] }>).detail); window.addEventListener('niko:found', on); return () => window.removeEventListener('niko:found', on); }, []);
+  // What an app sent back for an answer, or a change prepared there: shown under the answer it belongs to.
+  const [found, setFound] = useState<Found | null>(null);
+  useEffect(() => { const on = (e: Event) => setFound((e as CustomEvent<Found>).detail); window.addEventListener('niko:found', on); return () => window.removeEventListener('niko:found', on); }, []);
+  const showChange = (say: string, more?: Pick<Found, 'change' | 'back'>) => { n.dismissReply(); setAsked(''); setTold(say); setFound({ for: say, rows: [], ...more }); root.current?.scrollTo(0, 0); };
   // Niko's answer named an app: its page opens, with the answer beside it.
   useEffect(() => {
     const on = (e: Event) => { const d = (e as CustomEvent<{ app: string; screen?: string }>).detail, a = apps.find((x) => x.on && x.slug === d.app); if (a) nav(pageOf(a, d.screen)); };
@@ -177,7 +179,7 @@ export function Frame() {
   const big = n.browser ? <BrowserPanel s={n.browser} d={n.browserDriver} phone={innerWidth < 901} onClose={n.closeBrowser} onHandToNiko={n.handToNiko} /> : n.map ? <MapCard v={n.map} tabbable /> : n.picture ? <PictureCard pic={n.picture} tabbable /> : null;
   const home = pathname === '/' && !big;
   const busyTasks = n.jobs.length > 0 || n.tasks.some((t) => t.status === 'running' || Date.now() - t.updated < 86_400_000);
-  const talk = !home || !!n.reply || thinking || !!n.sight || busyTasks;
+  const talk = !home || !!n.reply || (!!told && found?.for === told) || thinking || !!n.sight || busyTasks;
   const [page, note] = home ? ['', null] : pageLine(pathname, mind, app);
   const said = n.reply ?? (thinking ? '' : told || page);
 
@@ -204,6 +206,8 @@ export function Frame() {
   const sights = (['camera', 'screen', 'photo'] as const).filter((k) => aiAllowed(off, `ag:sight:${k}`) && (k === 'photo' || (k === 'camera' ? canUseCamera() : canShareScreen())));
   const more = (app ? apps.filter((x) => x.on && x.slug !== app.slug && x.group === app.group) : apps.filter((x) => x.on)).slice(0, 2).map((x) => `Open ${x.name}`);
   const chips = home ? ['Brief me', 'What have you learned?', 'What can you open?', ...more, 'What can you do?'] : app ? [...more, 'Home'] : ['Brief me', 'What can you do?', 'Home'];
+  // A card stays up when the answer to it was only "yes": it still waits for the tap.
+  const mineNow = !!found && found.for === said, waiting = !!found && found.change?.kind === 'card' && !mineNow && !!n.reply && justYes(asked);
   const shared: Shared = { apps, linked: !!data?.linked, ready: !!data, mind, mindError, reload, loadMind, open, tell: (t) => { n.dismissReply(); setAsked(''); setTold(t); } };
   const tone = app ? { '--h': hue(app.hex).toFixed(0), '--s': `${Math.max(30, Math.min(95, sat(app.hex))).toFixed(0)}%` } as CSSProperties : undefined;
   return (
@@ -228,9 +232,10 @@ export function Frame() {
                 {thinking && <div className="sn-card"><ul className="sn-steps">{(n.steps.length ? n.steps : ['Thinking it over']).map((s, i, all) => <li key={i} className={i === all.length - 1 ? 'sn-now' : ''}><span>{s}</span></li>)}</ul></div>}
                 {n.reply && n.steps.length > 0 && !thinking && <p className="sn-you sn-s">{[...new Set(n.steps)].join(', ')}</p>}
                 {said && <Said text={said} />}
-                {found && n.reply === found.for && found.rows.length > 0 && <div className="sn-card"><Rows items={found.rows} /></div>}
+                {mineNow && found.rows.length > 0 && <div className="sn-card"><Rows items={found.rows} /></div>}
+                {(mineNow || waiting) && (found.change || found.back) && <ChangeCard key={found.for + (found.back ?? '')} f={found} show={showChange} />}
                 {n.reply && n.voiceProblem && <p className="sn-you sn-s">Your first voice couldn’t speak, so I used the next one. <Link to="/voice">Voice settings</Link></p>}
-                {n.reply ? <ResumeRow /> : !thinking && note && <div className="sn-card sn-note">{note}</div>}
+                {(mineNow || waiting) && found.change ? null : n.reply ? <ResumeRow /> : !thinking && note && <div className="sn-card sn-note">{note}</div>}
                 <div className="sn-extras"><AnswerCards onCorrect={() => type('No, ')} /></div>
               </>}
             {!locked && n.habitAsk && <><p>{n.line}</p><HabitRow /></>}

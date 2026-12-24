@@ -147,6 +147,8 @@ export const linkedApps = pgTable('linked_apps', {
   token: text('token').notNull(),
   person: text('person').notNull(),
   zone: text('zone').notNull(),
+  /** Whether Niko may also prepare changes there (the key then has more rights, never to delete). */
+  changes: boolean('changes').notNull().default(false),
   expiresAt: ts('expires_at'),
   linkedAt: ts('linked_at').notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.userId, t.slug] })]);
