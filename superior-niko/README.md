@@ -15,7 +15,11 @@ It lives in this folder of the studio repository but is a separate service: its 
 
 **Screens.** `apps/api/src/screens.ts` lists where each app really runs and the screens a link can open there ("add an expense" opens Zotikos on a new expense). A new app works without an entry: it opens at the address the studio gives. When an app renames a screen, change it there.
 
-**Not yet.** It opens apps; it can't read or change what is inside them.
+**Reading Zyra.** On Zyra's page a person can paste a key they made in Zyra (Developers, only Read ticked). Keys that can change anything are refused. Niko then looks up their own shifts and their spaces' events when a question needs them (`apps/api/src/zyra.ts`). The key is kept encrypted; what Zyra answers is not stored.
+
+**What other apps send back, and AI.** Settings → Connections → "Let AI read what my other apps send back", off to begin with. Off: the AI sees the question and picks the days, code writes the answer, only voices that run on the device may say it, and the conversation keeps a placeholder. On: the AI reads it and writes the answer. Switching it off, or ending the link, clears the conversation so far.
+
+**Not yet.** It can't change what is inside apps, and can read only Zyra.
 
 **Link with Niko.** A person types a one-time code from Niko (Settings → Account) on the Mind page. Superior Niko then reads the notes their Niko confirmed about them, and keeps one only when they say so. Niko's side lives in `sxingxian/niko` (`routes/link.ts`). It is on when both Workers hold the same `LINK_SECRET`.
 

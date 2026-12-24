@@ -12,7 +12,8 @@ interface Kept { at: number; tried: number; error: string | null; items: StudioA
 
 const APPS_KEY = 'studio-apps', HIDDEN_KEY = 'studio-hidden', HOME_KEY = 'home-link', STALE_MS = 5 * 60_000;
 const COLS = 'slug,name,kind,description,cta_url,site_url,accent_dark,filter_group,status_label,logo_path,logo_tile,headline,headline_em,highlights';
-const text = (v: unknown, n: number) => String(v ?? '').replace(/[<>\[\]{}\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+/** Words from another service, with nothing in them that could pass as a tag or markup. */
+export const text = (v: unknown, n: number) => String(v ?? '').replace(/[<>\[\]{}\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 
 /** One product row, checked field by field; null when it can't be an app someone opens. */
 export function cleanApp(r: Record<string, unknown>, studioUrl: string): StudioApp | null {
@@ -90,7 +91,7 @@ export const homeLinkOn = async (db: Db): Promise<boolean> => (await read<unknow
 export const setHomeLink = (db: Db, on: boolean) => save(db, HOME_KEY, on);
 
 // ---------------------------------------------------------------- answering
-export const APPS_RULE = 'You are Superior Niko: you know every app in APPS and help the user find and open the right one. When the user asks to open one, or one of them is clearly where to do what they ask, say so in a few words and end with [[app:<slug>]], such as [[app:zeno]]. Only slugs listed in APPS. If one of that app’s screens is where they do it, name the screen too: [[app:zotikos/new-expense]]. Only screens listed for that app. They fill it in and save it there themselves: never say that you filled in, added or sent anything. You cannot see or change anything inside these apps yet: never claim to, and never make up what is in them.';
+export const APPS_RULE = 'You are Superior Niko: you know every app in APPS and help the user find and open the right one. When the user asks to open one, or one of them is clearly where to do what they ask, say so in a few words and end with [[app:<slug>]], such as [[app:zeno]]. Only slugs listed in APPS. If one of that app’s screens is where they do it, name the screen too: [[app:zotikos/new-expense]]. Only screens listed for that app. They fill it in and save it there themselves: never say that you filled in, added or sent anything. You cannot change anything inside these apps, and cannot see inside them unless you are told how to look something up: never claim to, and never make up what is in them.';
 export const appsBlock = (apps: OpenableApp[]) => `<APPS>\n${apps.map((a) => `${a.slug}: ${a.name} · ${a.kind}. ${a.about}${a.screens.length ? ` Screens: ${a.screens.map((s) => `${s.key} (${s.label})`).join(', ')}.` : ''}`).join('\n')}\n</APPS>`;
 /** The app an answer asks to open, and the screen in it, if they are really among this person's. */
 export function appIn(reply: string, apps: OpenableApp[]): { app: string; screen?: string } | null {

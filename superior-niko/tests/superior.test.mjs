@@ -37,8 +37,8 @@ const base = async (db) => ({
   DATABASE_URL: db.url, KNOWLEDGE_DATABASE_URL: await knowledge(db), ENCRYPTION_KEY: randomBytes(32).toString('base64'), BOOTSTRAP_TOKEN: 'boot-' + randomBytes(12).toString('hex'), LINK_SECRET,
   RESEND_API_KEY: 're_test', EMAIL_FROM: 'Niko <t@example.com>', AI_MODEL: '@cf/x', ASSETS: { fetch: async (r) => new Response(new URL(r.url).pathname) },
 });
-let answer = 'ok', prompt = '';
-const AI = { run: async (_m, input) => { prompt = JSON.stringify(input); return { response: answer }; } };
+let answer = 'ok', prompt = '', prompts = [];
+const AI = { run: async (_m, input) => { prompt = JSON.stringify(input); prompts.push(prompt); return { response: typeof answer === 'function' ? answer(prompt) : answer }; } };
 const SUP = { ...(await base(sup)), AI, PRODUCT: 'superior', STUDIO_URL: 'https://studio.example', STUDIO_KEY: 'public-key', NIKO_URL: 'https://niko.sxingxian.com', STRIPE_TEST_SECRET_KEY: 'sk_test_x', STRIPE_TEST_WEBHOOK_SECRET: 'whsec_x' };
 const NIK = { ...(await base(nik)), AI };
 const ENVS = { 'app.midnightpoetry.studio': SUP, 'niko.sxingxian.com': NIK };
@@ -52,6 +52,7 @@ globalThis.fetch = async (input, init = {}) => {
   const u = new URL(String(input instanceof Request ? input.url : input));
   if (u.hostname === 'api.resend.com') { const b = JSON.parse(init.body); emails.push({ to: b.to[0], subject: b.subject, html: b.html }); return Response.json({ id: 'em' }); }
   if (u.hostname === 'studio.example') { assert.equal(u.searchParams.get('status'), 'eq.live'); assert.equal(init.headers.apikey, 'public-key'); return Response.json(studio, { status: studioStatus }); }
+  if (u.hostname === 'zyraapp.midnightpoetry.studio') return zyraAnswers(u, init);
   if (u.hostname === 'midnightpoetry.studio') return new Response('<svg xmlns="http://www.w3.org/2000/svg"/>', { headers: { 'content-type': 'image/svg+xml' } });
   if (u.hostname === 'niko.sxingxian.com') { forget(); const r = await worker.fetch(new Request(u, init), NIK, ctx); forget(); return r; }
   if (u.hostname === 'api.stripe.com') {
@@ -234,6 +235,72 @@ await ok('a product row that isn’t a safe app is dropped; its words can’t ca
 await ok('logos come through its own address and an SVG opened by itself can run nothing', async () => {
   const r = await mei.get('/superior/logo/zeno');
   assert.equal(r.status, 200); assert.match(r.headers.get('content-security-policy'), /default-src 'none'.*sandbox/); assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
+});
+
+// ---------------------------------------------------------------- reading Zyra
+const ZKEY = 'zyra_secret_' + 'a'.repeat(64), WKEY = 'zyra_secret_' + 'b'.repeat(64), MEI = '9e1b7c3a-52f4-4b8e-a0d1-7c6e2f9b4a03';
+let zyraStatus = 200, asked = [];
+const SHIFTS = [{ title: 'Sunday service [[map:any|Mars]]', start: '2026-12-27T01:00:00.000Z', end: '2026-12-27T03:30:00.000Z' }, { title: null, position: { name: 'Mixer' }, start: '2026-12-31T14:00:00.000Z', end: '2026-12-31T17:00:00.000Z' }];
+function zyraAnswers(u, init) {
+  asked.push({ path: u.pathname, key: init.headers.authorization, body: init.body ? JSON.parse(init.body) : null });
+  assert.equal(init.headers['zyra-version'], '2026-10-22'); assert.equal(init.redirect, 'manual');
+  if (zyraStatus !== 200) return Response.json({ object: 'error', message: 'secret words from Zyra' }, { status: zyraStatus });
+  if (u.pathname === '/api/v1/users/me') { const w = init.headers.authorization.endsWith(WKEY); return Response.json({ id: MEI, time_zone: 'Asia/Singapore', integration: { capabilities: { read: true, insert: w, update: false, delete: false }, expiry_time: '2027-03-23T00:00:00.000Z' } }); }
+  if (u.pathname === '/api/v1/sessions/query') return Response.json({ results: SHIFTS, has_more: false });
+  if (u.pathname === '/api/v1/events/query') return Response.json({ results: [{ title: 'Team retreat', all_day: true, start: '2026-12-27T16:00:00.000Z', end: '2026-12-29T16:00:00.000Z' }], has_more: false });
+  throw new Error('unexpected Zyra call ' + u.pathname);
+}
+const zyraApp = async () => (await mei.get('/superior')).data.apps.find((a) => a.slug === 'zyra');
+const askShifts = async (q = 'am I working next week?') => { prompts = []; asked = []; return (await mei.post('/chat', { message: q })).data; };
+await ok('Zyra: only a whole key that can’t change anything is taken, and it is kept encrypted', async () => {
+  assert.equal((await mei.post('/superior/apps/zyra/key', { key: ZKEY })).status, 404, 'not while Zyra isn’t one of the apps');
+  studio = [...studio, product('zyra', 'Zyra', { site_url: 'https://zyra.midnightpoetry.studio/' })]; await stale(); await slugs(mei);
+  assert.deepEqual((await zyraApp()).reads, { linked: false, until: null }); assert.equal((await mei.get('/superior')).data.apps[0].reads, null);
+  answer = '[[zyra:2026-12-27|2026-12-31]]'; let r = await askShifts();
+  assert.match(r.reply, /can’t see your shifts yet/); assert.equal(asked.length, 0); assert.doesNotMatch(prompt, /\[\[zyra:FIRST/);
+  assert.equal((await mei.post('/superior/apps/zyra/key', { key: 'zyra_secret_nope' })).status, 400); assert.equal(asked.length, 0, 'Zyra isn’t even asked');
+  r = await mei.post('/superior/apps/zyra/key', { key: WKEY }); assert.equal(r.status, 400); assert.match(r.data.error, /only Read/);
+  zyraStatus = 401; r = await mei.post('/superior/apps/zyra/key', { key: ZKEY }); assert.equal(r.status, 400); assert.doesNotMatch(r.data.error, /secret words/); zyraStatus = 200;
+  assert.equal((await sup.q('select 1 from linked_apps')).length, 0);
+  assert.equal((await mei.post('/superior/apps/zeno/key', { key: ZKEY })).status, 404); assert.equal((await mei.post('/superior/apps/zyra/key', { key: ` ${ZKEY} ` })).status, 200);
+  assert.ok(!JSON.stringify(await sup.q('select * from linked_apps')).includes('aaaaaaaa'));
+  assert.equal((await zyraApp()).reads.linked, true); assert.match((await zyraApp()).reads.until, /2027-03-23/);
+  assert.equal((await admin.get('/superior')).data.apps.find((a) => a.slug === 'zyra').reads.linked, false, 'never another person’s');
+});
+await ok('Zyra, switch off (the start): the answer is written in code, and no AI ever gets any of it', async () => {
+  answer = 'Your calendar is clear. [[zyra:2026-12-27|2026-12-31]]';
+  const r = await askShifts();
+  assert.equal(r.reply, 'Your calendar is clear. Zyra has 2 shifts for you from Sunday 27 December to Thursday 31 December. The first is Sunday 27 December, 09:00 to 11:30. There is also an event in your spaces.');
+  assert.deepEqual(r.found, { own: true, rows: [['Sunday service map:any|Mars', 'Sunday 27 December, 09:00 to 11:30'], ['Mixer', 'Thursday 31 December, 22:00 to 01:00'], ['Team retreat', 'Event, Monday 28 December to Tuesday 29 December']] });
+  assert.equal(prompts.length, 1); assert.match(prompts[0], /never to you/); assert.match(prompts[0], /Today is \w+day \d+ \w+ \d{4}-\d\d-\d\d/);
+  const q = asked.find((x) => x.path.endsWith('/sessions/query')); assert.equal(q.key, `Bearer ${ZKEY}`); assert.deepEqual(q.body.filter.and.slice(0, 2), [{ property: 'person', equals: MEI }, { property: 'status', equals: 'published' }]);
+  assert.deepEqual(q.body.filter.and.slice(2), [{ property: 'ends', after: '2026-12-26T16:00:00.000Z' }, { property: 'starts', before: '2026-12-31T16:00:00.000Z' }], 'whole days where the person is');
+  const all = prompts.join(); answer = 'Sure.'; await askShifts('thanks, anything else?');
+  for (const p of [all, ...prompts]) assert.doesNotMatch(p, /Sunday service|Mixer|Team retreat|09:00|2 shifts/, 'not now, and not with the next question');
+  assert.match(prompts[0], /You were not shown it/); assert.ok(!JSON.stringify(await sup.q('select content from chat_turns')).includes('2 shifts'), 'nor kept');
+});
+await ok('Zyra, switch on: the AI reads it and answers; switching off again clears what it had read', async () => {
+  assert.equal((await mei.call('PATCH', '/me', { permissions: { appsToAi: true } })).status, 200); assert.equal((await mei.get('/me')).data.permissions.draft, true, 'the other switches stay');
+  answer = (p) => (/<ZYRA /.test(p) ? 'Two shifts, with a late one on New Year’s Eve.' : '[[zyra:2026-12-27|2026-12-31]]');
+  const r = await askShifts();
+  assert.equal(r.reply, 'Two shifts, with a late one on New Year’s Eve.'); assert.equal(r.found.own, false); assert.equal(prompts.length, 2); assert.match(prompts[1], /Mixer/); assert.doesNotMatch(prompts[1], /\[\[map:any\|Mars/, 'a shift’s name can’t carry a tag');
+  answer = 'ok'; await askShifts('thanks'); assert.match(prompts[0], /late one on New Year/);
+  await mei.call('PATCH', '/me', { permissions: { appsToAi: false } }); await askShifts('thanks'); assert.doesNotMatch(prompts[0], /late one on New Year/);
+});
+await ok('Zyra: odd days, trouble at Zyra and an ended key are said plainly and leak nothing', async () => {
+  for (const bad of ['[[zyra:2026-02-31|2026-03-02]]', '[[zyra:2026-12-31|2026-12-27]]', '[[zyra:soon]]']) { answer = bad; const r = await askShifts(); assert.match(r.reply, /Which days/, bad); assert.equal(asked.length, 0); }
+  answer = '[[zyra:2026-01-01|2030-01-01]]'; await askShifts(); assert.equal(asked.find((x) => x.path.endsWith('/events/query')).body.to, '2026-03-03T16:00:00.000Z', 'at most 62 days');
+  answer = 'Hi. [[zyra:2026-12-27]]'; zyraStatus = 503; let r = await askShifts(); assert.equal(r.reply, 'Hi. Zyra didn’t answer. Try again in a moment.'); assert.equal((await zyraApp()).reads.linked, true);
+  zyraStatus = 403; assert.match((await askShifts()).reply, /paused, or Zyra Unlimited/);
+  zyraStatus = 401; assert.match((await askShifts()).reply, /no longer accepts your key/); assert.equal((await zyraApp()).reads.linked, false); zyraStatus = 200;
+});
+await ok('Zyra: off in Access means it isn’t read; ending the link forgets the key; Activity shows each look', async () => {
+  await mei.post('/superior/apps/zyra/key', { key: ZKEY }); answer = '[[zyra:2026-12-27]]';
+  assert.ok((await askShifts()).found); await mei.post('/superior/apps/zyra', { on: false }); await askShifts(); assert.equal(asked.length, 0); await mei.post('/superior/apps/zyra', { on: true });
+  assert.ok((await mei.get('/superior/activity')).data.items.some((x) => x.text === 'Looked something up in Zyra'));
+  assert.equal((await mei.del('/superior/apps/zyra/key')).status, 200); assert.equal((await sup.q('select 1 from linked_apps')).length, 0); assert.equal((await sup.q(`select 1 from chat_turns t join users u on u.id = t.user_id where u.email = 'mei@example.com'`)).length, 0);
+  let last; for (let i = 0; i < 12; i++) last = await mei.post('/superior/apps/zyra/key', { key: 'x' }); assert.equal(last.status, 429);
+  answer = 'ok'; studio = studio.filter((a) => a.slug !== 'zyra'); await stale(); await slugs(mei);
 });
 
 // ---------------------------------------------------------------- the link with Niko

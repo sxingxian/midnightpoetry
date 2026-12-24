@@ -18,6 +18,7 @@ import { workbench } from './workbench';
 import { nikoMail } from './mail';
 import { lentNotes, superior } from './superior';
 import { appIn, APPS_RULE, appsBlock, appsFor } from '../studio';
+import { asksZyra, lookZyra, sayZyra, stripZyra, ZYRA_KEPT, zyraBlock, zyraDays, zyraLink, zyraOf, ZyraProblem, zyraRule, type ZyraLook } from '../zyra';
 import { wbSettings, workbenchTool, WORKBENCH_RULE } from '../workbench';
 import { filedLines, openContent } from '../nikoMail';
 import type { TaskStart } from '../agentKeeper';
@@ -245,9 +246,12 @@ app.patch('/me', async (c) => {
       ...(typeof p.draft === 'boolean' ? { draft: p.draft } : {}),
       ...(typeof p.chatReply === 'boolean' ? { chatReply: p.chatReply } : {}),
       ...(typeof p.files === 'boolean' ? { files: p.files } : {}),
+      ...(typeof p.appsToAi === 'boolean' ? { appsToAi: p.appsToAi } : {}),
     };
   }
   if (Object.keys(set).length) await c.get('db').update(users).set(set).where(eq(users.id, u.id));
+  // Apps' answers may no longer go to the AI: the conversation it re-reads may hold some, so it starts afresh.
+  if (b.permissions?.appsToAi === false && (u.permissions as Partial<Permissions>).appsToAi) await c.get('db').delete(chatTurns).where(eq(chatTurns.userId, u.id));
   return c.json({ ok: true });
 });
 
@@ -1169,6 +1173,10 @@ async function chat(c: import('hono').Context<AppEnv>, b: ChatBody, onStep: (lab
   ];
   // The brains are tried in the Engine screen's order; one that has reached its limit is skipped until it resets.
   if (apps.length) msgs[0]!.content += `\n${APPS_RULE}\n${appsBlock(apps)}`;
+  // Zyra, when the person gave Niko a key to read it. Its answer goes to the AI only if they allow that.
+  const zyra = zyraOf(apps) ? await zyraLink(db, u.id) : undefined, appsToAi = (u.permissions as Partial<Permissions>).appsToAi === true;
+  if (zyra) msgs[0]!.content += `\n${zyraRule(zyra.zone, appsToAi)}`;
+  let look: ZyraLook | null = null, own = '';
   let reply = '', used = 'workers-ai', first = 'workers-ai', thought = false;
   let toLearn: (KnLearnAsk & { how: KnHow })[] = [], choices: string[] = [], judge = false;
   // Notes forgotten because the person asked (shown to them; shortcut: notes kept on the device are forgotten in Settings).
@@ -1249,6 +1257,23 @@ async function chat(c: import('hono').Context<AppEnv>, b: ChatBody, onStep: (lab
       ({ reply, used, first } = await think(c.env, db, u, again, off, { deep: thought }));
     }
     reply = stripWeatherTags(reply) || 'I couldn’t get that forecast just now.';
+    if (asksZyra(reply)) {
+      const days = zyraDays(reply);
+      reply = stripZyra(reply);
+      if (zyra && days) {
+        onStep(appsToAi ? 'Checking Zyra (the AI reads it)' : 'Checking Zyra (not sent to the AI)');
+        try {
+          look = await lookZyra(c.env, db, zyra, days);
+          await audit(c, 'superior.read', { slug: 'zyra' }, u.id);
+          if (appsToAi) {
+            const again = [{ ...msgs[0]!, content: `${msgs[0]!.content}\n${zyraBlock(look)}` }, ...msgs.slice(1)];
+            ({ reply, used, first } = await think(c.env, db, u, again, off, { deep: thought }));
+            reply = stripZyra(reply) || sayZyra(look);
+          } else own = sayZyra(look);
+        } catch (e) { if (!(e instanceof ZyraProblem)) throw e; own = e.message; }
+      }
+      if (!reply && !own) reply = zyra ? 'Which days should I look at in Zyra?' : 'I can’t see your shifts yet. You can let me read Zyra on its page in Apps.';
+    }
     // Notes the AI asked to save are kept only when their words come from the person's own messages.
     if (learnSave) {
       const before = [...history].reverse().find((h) => h.role === 'user')?.content ?? '';
@@ -1288,7 +1313,9 @@ async function chat(c: import('hono').Context<AppEnv>, b: ChatBody, onStep: (lab
     const lastTwo = await db.select().from(chatTurns).where(eq(chatTurns.userId, u.id)).orderBy(desc(chatTurns.createdAt)).limit(2);
     if (lastTwo.length === 2 && lastTwo[1]!.role === 'user' && lastTwo[1]!.content === text) await db.delete(chatTurns).where(inArray(chatTurns.id, lastTwo.map((t) => t.id)));
   }
-  if (!oneOff) await db.insert(chatTurns).values([{ userId: u.id, role: 'user', content: picture ? `${text} [picture]` : text }, { userId: u.id, role: 'assistant', content: reply }]);
+  // What the AI may not read is not kept in the conversation either: it re-reads that with the next question.
+  if (!oneOff) await db.insert(chatTurns).values([{ userId: u.id, role: 'user', content: picture ? `${text} [picture]` : text }, { userId: u.id, role: 'assistant', content: own ? `${reply} ${ZYRA_KEPT}`.trim() : reply }]);
+  if (own) reply = `${reply} ${own}`.trim();
   // New notes: kept in Niko, or handed to the browser to keep when what Niko learns is kept on this device.
   let learnedNow: { id: string; kind: string; said: string; means: string }[] = [];
   if (toLearn.length && !notesHere && knAccess.learnPlaces.niko) {
@@ -1315,7 +1342,7 @@ async function chat(c: import('hono').Context<AppEnv>, b: ChatBody, onStep: (lab
   const knowledge = kn && !oneOff && kn.sources.length ? { lead: kn.lead, only: kn.only, taught: kn.taught, ...(kn.ask ? { ask: kn.ask } : {}), ...(knCheck.length ? { check: knCheck } : {}), sources: kn.sources.slice(0, 4).map(({ n, file, heading, collection }) => ({ n, file, heading, collection })) } : null;
   const openApp = appIn(reply, apps);
   return c.json({ reply, ...openApp, engine: used, switched: used !== first, ...(oneOff ? {} : { brief }), ...(card ? { weather: card } : {}), ...(knowledge ? { knowledge } : {}),
-    ...(learnedNow.length ? { learned: learnedNow } : {}), ...(toLearn.length && notesHere ? { learn: toLearn } : {}), ...(learnedNow.length && isRemotePlace(learnPlace) ? { learnedCopy: true } : {}), ...(choices.length && !oneOff ? { choices } : {}), ...(judge ? { judge: true } : {}), ...(situated ? { situation: { people: sit.people } } : {}), ...(nearStops.length && !oneOff ? { near: nearStops } : {}), ...(dataUsed.length && !oneOff ? { data: dataUsed } : {}), ...(held.length ? { held } : {}), ...(actions.length ? { actions } : {}), ...(wbPlan ? { workbench: wbPlan } : {}), ...(thought ? { deep: true } : {}), ...(forgot.length ? { forgot } : {}), ...(taskStarted ? { task: true } : {}), ...(offerDeeper ? { deeper: true } : {}) });
+    ...(learnedNow.length ? { learned: learnedNow } : {}), ...(toLearn.length && notesHere ? { learn: toLearn } : {}), ...(learnedNow.length && isRemotePlace(learnPlace) ? { learnedCopy: true } : {}), ...(choices.length && !oneOff ? { choices } : {}), ...(judge ? { judge: true } : {}), ...(situated ? { situation: { people: sit.people } } : {}), ...(nearStops.length && !oneOff ? { near: nearStops } : {}), ...(dataUsed.length && !oneOff ? { data: dataUsed } : {}), ...(held.length ? { held } : {}), ...(actions.length ? { actions } : {}), ...(wbPlan ? { workbench: wbPlan } : {}), ...(thought ? { deep: true } : {}), ...(forgot.length ? { forgot } : {}), ...(taskStarted ? { task: true } : {}), ...(look ? { found: { rows: [...look.shifts, ...look.events.map(([a, b]) => [a, `Event, ${b}`])], own: !!own } } : {}), ...(offerDeeper ? { deeper: true } : {}) });
 }
 
 // ---------------------------------------------------------------- sending, with the countdown rule enforced here

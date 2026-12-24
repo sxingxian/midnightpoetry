@@ -1,7 +1,7 @@
 // Superior Niko's own screens: Apps, Mind, Access and Activity. Mounted under /api/superior, after sign-in and the plan check.
 import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
-import { auditLog, connections, homeNikos, linkedNikos, users } from '@niko/db';
+import { auditLog, chatTurns, connections, homeNikos, linkedNikos, users } from '@niko/db';
 import { normalizeCode, searchWords } from '@niko/shared';
 import { isSuperior, type AppEnv } from '../env';
 import { KnError } from '../knowledge';
@@ -9,6 +9,7 @@ import { listLearned, saveNote } from '../learned';
 import { seal, unseal } from '../lib/crypto';
 import { audit, tooMany } from '../lib/session';
 import { appsFor, homeLinkOn } from '../studio';
+import { linkZyra, unlinkZyra, zyraLink, zyraOf, ZyraProblem } from '../zyra';
 import { homeCode, homeOf, homeOffers } from './home';
 import { notesStore, syncNotes } from './knowledge';
 
@@ -21,8 +22,9 @@ const canLink = (c: C) => !!c.env.NIKO_URL && !!c.env.LINK_SECRET;
 const linkOf = async (c: C) => (await c.get('db').select().from(linkedNikos).where(eq(linkedNikos.userId, c.get('user').id)).limit(1))[0];
 
 superior.get('/', async (c) => {
-  const [apps, l, h, [own]] = await Promise.all([mine(c), linkOf(c), homeOf(c), c.get('db').select({ n: count() }).from(connections).where(eq(connections.userId, c.get('user').id))]);
-  return c.json({ apps: apps.map(({ logo, since, ...a }) => ({ ...a, logo: !!logo, fresh: Date.now() - since < 7 * 86400_000 })), linked: !!l, home: !!h?.tokenHash, canLink: canLink(c), connected: !!own?.n });
+  const [apps, l, h, z, [own]] = await Promise.all([mine(c), linkOf(c), homeOf(c), zyraLink(c.get('db'), c.get('user').id), c.get('db').select({ n: count() }).from(connections).where(eq(connections.userId, c.get('user').id))]);
+  const reads = zyraOf(apps);
+  return c.json({ apps: apps.map(({ logo, since, ...a }) => ({ ...a, logo: !!logo, fresh: Date.now() - since < 7 * 86400_000, reads: a.slug === reads?.slug ? { linked: !!z, until: z?.expiresAt ?? null } : null })), linked: !!l, home: !!h?.tokenHash, canLink: canLink(c), connected: !!own?.n });
 });
 superior.post('/apps/:slug', async (c) => {
   const b = await c.req.json<{ on?: unknown }>().catch(() => ({} as { on?: unknown })), slug = c.req.param('slug');
@@ -36,6 +38,25 @@ superior.post('/apps/:slug', async (c) => {
 superior.post('/opened/:slug', async (c) => {
   const app = (await mine(c)).find((a) => a.slug === c.req.param('slug') && a.on);
   if (app) await audit(c, 'superior.open', { slug: app.slug }, c.get('user').id);
+  return c.json({ ok: true });
+});
+// Letting Niko read an app: a read-only key the person made there. Zyra is the first app that offers one.
+superior.post('/apps/:slug/key', async (c) => {
+  const u = c.get('user'), db = c.get('db');
+  if (c.req.param('slug') !== 'zyra' || !zyraOf(await mine(c))) return c.json({ error: 'Niko can’t read that app.' }, 404);
+  if (await tooMany(c, 'superior-key:' + u.id, 10, 15)) return c.json({ error: 'Too many attempts. Try again in 15 minutes.' }, 429);
+  const b = await c.req.json<{ key?: unknown }>().catch(() => ({} as { key?: unknown }));
+  try { await linkZyra(c.env, db, u.id, b.key); } catch (e) { if (e instanceof ZyraProblem) return c.json({ error: e.message }, 400); throw e; }
+  await audit(c, 'superior.app_linked', { slug: 'zyra' }, u.id);
+  return c.json({ ok: true });
+});
+// Ending it also ends the conversation so far, so nothing the app said stays in it.
+superior.delete('/apps/:slug/key', async (c) => {
+  const u = c.get('user'), db = c.get('db');
+  if (c.req.param('slug') !== 'zyra') return c.json({ error: 'Niko can’t read that app.' }, 404);
+  await unlinkZyra(db, u.id);
+  await db.delete(chatTurns).where(eq(chatTurns.userId, u.id));
+  await audit(c, 'superior.app_unlinked', { slug: 'zyra' }, u.id);
   return c.json({ ok: true });
 });
 // Logos come through here, so the page only ever loads from its own address. An SVG opened on its own can run nothing.
@@ -158,7 +179,7 @@ superior.delete('/home', async (c) => {
 
 // ---------------------------------------------------------------- Activity: this person's own entries, in plain words
 const SAID: Record<string, string> = {
-  'superior.open': 'Opened', 'superior.app_on': 'Switched on', 'superior.app_off': 'Switched off', 'superior.kept': 'Kept a note from Niko', 'superior.declined': 'Turned down a note from Niko',
+  'superior.open': 'Opened', 'superior.app_on': 'Switched on', 'superior.app_off': 'Switched off', 'superior.app_linked': 'Let Niko read', 'superior.app_unlinked': 'Stopped Niko reading', 'superior.read': 'Looked something up in', 'superior.kept': 'Kept a note from Niko', 'superior.declined': 'Turned down a note from Niko',
   'superior.linked': 'Linked Niko', 'superior.unlinked': 'Ended the link with Niko', 'superior.home_linked': 'Linked Niko at home', 'superior.home_unlinked': 'Ended the link with Niko at home', 'signup.joined': 'Joined Superior Niko', 'invite.accepted': 'Joined from an invite',
 };
 superior.get('/activity', async (c) => {

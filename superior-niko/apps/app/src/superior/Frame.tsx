@@ -16,7 +16,7 @@ import { BrowserPanel } from '../browser/BrowserPanel';
 import { createOrbit, type Orbit } from './orbit.js';
 import './superior.css';
 
-export interface App { slug: string; name: string; kind: string; about: string; url: string; hex: string; group: string; label: string; logo: boolean; tile: string | null; headline: string; facts: { label: string; value: string }[]; screens: { key: string; label: string; path: string }[]; fresh: boolean; on: boolean }
+export interface App { slug: string; name: string; kind: string; about: string; url: string; hex: string; group: string; label: string; logo: boolean; tile: string | null; headline: string; facts: { label: string; value: string }[]; screens: { key: string; label: string; path: string }[]; fresh: boolean; on: boolean; reads: { linked: boolean; until: string | null } | null }
 export type Offer = { id: string; kind: string; said: string; means: string; now: string | null; from: 'niko' | 'home' };
 export type Mind = { canLink: boolean; linked: boolean; mode: 'learn' | 'ask'; problem: string | null; home: { can: boolean; linked: boolean; sentAt: string | null }; notes: KnLearnedItem[]; offers: Offer[] };
 type Base = { apps: App[]; linked: boolean; home: boolean; canLink: boolean; connected: boolean };
@@ -69,7 +69,7 @@ function pageLine(path: string, m: Mind | null, app: App | undefined): [string, 
     return [!m ? 'Looking at what I know.' : k ? `${m.offers.every((o) => o.from === 'home') ? 'Niko at home has' : m.offers.some((o) => o.from === 'home') ? 'Your Nikos have' : 'Niko has'} ${things(k)} for me. Shall I keep ${k === 1 ? 'it' : 'them'}?` : m.linked || m.home.linked ? `I’m up to date with ${m.linked && m.home.linked ? 'both your Nikos' : m.linked ? 'Niko' : 'Niko at home'}.` : m.canLink ? 'Link your Niko, and I’ll learn what it knows.' : 'This is what I know about you.',
       <Rows items={[['Only what you’ve confirmed', 'Never your mail, files or messages'], ['Only yours', 'Nobody else’s notes, ever'], ['One way', 'Niko teaches me. I don’t change it']]} />];
   }
-  if (path === '/access') return ['Some things stay locked for everyone.', <Rows items={[['Inside your apps', 'I can open them. I can’t read or change them'], ['Moving money', 'You do it in the app'], ['Sign-in codes', 'I never see them'], ['Admin and deleting accounts', 'Not reachable from here']]} />];
+  if (path === '/access') return ['Some things stay locked for everyone.', <Rows items={[['Inside your apps', 'I read only the ones you link, and change nothing'], ['Moving money', 'You do it in the app'], ['Sign-in codes', 'I never see them'], ['Admin and deleting accounts', 'Not reachable from here']]} />];
   return ['Here’s what I’ve done for you.', <p className="sn-m">Looking something up isn’t a change, so it isn’t listed.</p>];
 }
 
@@ -157,6 +157,9 @@ export function Frame() {
     });
     return () => n.setCommandHandler(null);
   }, [apps, open, goTo]); // eslint-disable-line react-hooks/exhaustive-deps
+  // What an app sent back for an answer, listed under it.
+  const [found, setFound] = useState<{ for: string; rows: [string, string][] } | null>(null);
+  useEffect(() => { const on = (e: Event) => setFound((e as CustomEvent<{ for: string; rows: [string, string][] }>).detail); window.addEventListener('niko:found', on); return () => window.removeEventListener('niko:found', on); }, []);
   // Niko's answer named an app: its page opens, with the answer beside it.
   useEffect(() => {
     const on = (e: Event) => { const d = (e as CustomEvent<{ app: string; screen?: string }>).detail, a = apps.find((x) => x.on && x.slug === d.app); if (a) nav(pageOf(a, d.screen)); };
@@ -225,6 +228,7 @@ export function Frame() {
                 {thinking && <div className="sn-card"><ul className="sn-steps">{(n.steps.length ? n.steps : ['Thinking it over']).map((s, i, all) => <li key={i} className={i === all.length - 1 ? 'sn-now' : ''}><span>{s}</span></li>)}</ul></div>}
                 {n.reply && n.steps.length > 0 && !thinking && <p className="sn-you sn-s">{[...new Set(n.steps)].join(', ')}</p>}
                 {said && <Said text={said} />}
+                {found && n.reply === found.for && found.rows.length > 0 && <div className="sn-card"><Rows items={found.rows} /></div>}
                 {n.reply && n.voiceProblem && <p className="sn-you sn-s">Your first voice couldn’t speak, so I used the next one. <Link to="/voice">Voice settings</Link></p>}
                 {n.reply ? <ResumeRow /> : !thinking && note && <div className="sn-card sn-note">{note}</div>}
                 <div className="sn-extras"><AnswerCards onCorrect={() => type('No, ')} /></div>
