@@ -140,6 +140,17 @@ export const linkedNikos = pgTable('linked_nikos', {
   mode: text('mode').notNull().default('learn'),
   linkedAt: ts('linked_at').notNull().defaultNow(),
 });
+/** On Superior Niko: the link with Niko at home, whose hub sends the person's sentences here (sealed). */
+export const homeNikos = pgTable('home_nikos', {
+  userId: uuid('user_id').primaryKey(),
+  codeHash: text('code_hash'),
+  codeExpiresAt: ts('code_expires_at'),
+  tokenHash: text('token_hash'),
+  notes: text('notes'),
+  answered: jsonb('answered').notNull().default([]).$type<string[]>(),
+  linkedAt: ts('linked_at'),
+  sentAt: ts('sent_at'),
+});
 export const signups = pgTable('signups', {
   userId: uuid('user_id').primaryKey(),
   tokenHash: text('token_hash').notNull(),
@@ -341,7 +352,7 @@ export const mailServiceDaily = pgTable('mail_service_daily', {
 
 export const schema = {
   users, sessions, invites, passwordResets, passkeys, webauthnChallenges, appSettings,
-  connections, oauthStates, messages, pendingSends, chatTurns, auditLog, authAttempts, recoveryCodes, providerApps, signups, stripeEvents, trials, linkGrants, linkedNikos,
+  connections, oauthStates, messages, pendingSends, chatTurns, auditLog, authAttempts, recoveryCodes, providerApps, signups, stripeEvents, trials, linkGrants, linkedNikos, homeNikos,
 };
 
 export function createDb(databaseUrl: string) {

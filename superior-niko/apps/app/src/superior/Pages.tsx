@@ -58,7 +58,17 @@ export function MindPage() {
   const [err, setErr] = useState('');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
+  const [homeCode, setHomeCode] = useState<{ code: string; minutes: number } | null>(null);
   useEffect(() => { void loadMind(); }, [loadMind]);
+  // While a code for home is showing, look every few seconds: irori is where it gets typed in.
+  const homeOn = !!m?.home.linked;
+  useEffect(() => {
+    if (!homeCode) return;
+    if (homeOn) { setHomeCode(null); void reload(); tell('Linked. Here’s what Niko at home knows.'); return; }
+    const t = window.setInterval(() => void loadMind(), 4000), end = window.setTimeout(() => setHomeCode(null), homeCode.minutes * 60_000);
+    return () => { window.clearInterval(t); window.clearTimeout(end); };
+  }, [homeCode, homeOn]); // eslint-disable-line react-hooks/exhaustive-deps
+  const makeHome = async () => { setBusy(true); setErr(''); try { setHomeCode(await api('/superior/home', { method: 'POST' })); } catch (e) { setErr(message(e)); } finally { setBusy(false); } };
   const act = async (path: string, method: string, said: string, body?: unknown) => {
     setBusy(true); setErr('');
     try { await api(path, { method, body }); await Promise.all([loadMind(), reload()]); tell(said); return true; } catch (e) { setErr(message(e)); return false; } finally { setBusy(false); }
@@ -75,11 +85,15 @@ export function MindPage() {
       </div>
       {m && !m.linked && m.canLink && <p className="sn-m sn-s sn-hint2">In Niko, open Settings, then Account, and choose “Link to Superior Niko”. It shows a code.</p>}
       {m?.problem && <p className="sn-m sn-s sn-hint2" role="status">{m.problem}</p>}
-      <div className="sn-acc"><Orb home /><div>Niko at home<div className="sn-m sn-s">Your home, through irori</div></div><span className="sn-m sn-s">Not ready yet</span></div>
+      <div className="sn-acc"><Orb home /><div>Niko at home<div className="sn-m sn-s">Your home, through irori</div></div>
+        {m?.home.linked && <Levels label="Niko at home" value="learn" disabled={busy} options={[['off', 'Off'], ['learn', 'Learn from']] as ['off' | 'learn', string][]} onChange={(v) => { if (v === 'off') void act('/superior/home', 'DELETE', 'Niko at home is unlinked. I keep what you already agreed to.'); }} />}
+        {m && !m.home.linked && <button className="sn-b" disabled={busy} onClick={() => void makeHome()}>{homeCode ? 'New code' : 'Get a code'}</button>}
+      </div>
+      {homeCode && !homeOn && <p className="sn-hint2" role="status"><b className="sn-code">{homeCode.code.slice(0, 4)} {homeCode.code.slice(4)}</b><br /><span className="sn-m sn-s">In irori, open your own accounts in Settings, find “What Niko remembers”, and type this in. It works once, for {homeCode.minutes} minutes.</span></p>}
 
-      <h3 className="sn-gap">New from Niko</h3>
+      <h3 className="sn-gap">New from your Nikos</h3>
       {m?.offers.length ? m.offers.map((o) => (
-        <div className="sn-acc" key={o.id}><div>{line(o)}<div className="sn-m sn-s">{o.now ? `I have “${o.now}”. Keeping this replaces it` : 'Niko learned this from you'}</div></div>
+        <div className="sn-acc" key={o.id}><div>{line(o)}<div className="sn-m sn-s">{o.now ? `I have “${o.now}”. Keeping this replaces it` : o.from === 'home' ? 'You asked Niko at home to remember this' : 'Niko learned this from you'}</div></div>
           <div className="sn-row"><button className="sn-b sn-p" disabled={busy} onClick={() => void act(`/superior/mind/${o.id}/keep`, 'POST', 'Kept.')}>Keep</button><button className="sn-b" disabled={busy} onClick={() => void act(`/superior/mind/${o.id}/no`, 'POST', 'Not kept. I won’t ask about it again.')}>No</button></div></div>
       )) : <p className="sn-m sn-none">Nothing new right now.</p>}
 

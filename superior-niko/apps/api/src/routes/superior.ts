@@ -1,7 +1,7 @@
 // Superior Niko's own screens: Apps, Mind, Access and Activity. Mounted under /api/superior, after sign-in and the plan check.
 import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
-import { auditLog, connections, linkedNikos, users } from '@niko/db';
+import { auditLog, connections, homeNikos, linkedNikos, users } from '@niko/db';
 import { normalizeCode, searchWords } from '@niko/shared';
 import { isSuperior, type AppEnv } from '../env';
 import { KnError } from '../knowledge';
@@ -9,6 +9,7 @@ import { listLearned, saveNote } from '../learned';
 import { seal, unseal } from '../lib/crypto';
 import { audit, tooMany } from '../lib/session';
 import { appsFor } from '../studio';
+import { homeCode, homeOf, homeOffers } from './home';
 import { notesStore, syncNotes } from './knowledge';
 
 type C = Context<AppEnv>;
@@ -20,8 +21,8 @@ const canLink = (c: C) => !!c.env.NIKO_URL && !!c.env.LINK_SECRET;
 const linkOf = async (c: C) => (await c.get('db').select().from(linkedNikos).where(eq(linkedNikos.userId, c.get('user').id)).limit(1))[0];
 
 superior.get('/', async (c) => {
-  const [apps, l, [own]] = await Promise.all([mine(c), linkOf(c), c.get('db').select({ n: count() }).from(connections).where(eq(connections.userId, c.get('user').id))]);
-  return c.json({ apps: apps.map(({ logo, since, ...a }) => ({ ...a, logo: !!logo, fresh: Date.now() - since < 7 * 86400_000 })), linked: !!l, canLink: canLink(c), connected: !!own?.n });
+  const [apps, l, h, [own]] = await Promise.all([mine(c), linkOf(c), homeOf(c), c.get('db').select({ n: count() }).from(connections).where(eq(connections.userId, c.get('user').id))]);
+  return c.json({ apps: apps.map(({ logo, since, ...a }) => ({ ...a, logo: !!logo, fresh: Date.now() - since < 7 * 86400_000 })), linked: !!l, home: !!h?.tokenHash, canLink: canLink(c), connected: !!own?.n });
 });
 superior.post('/apps/:slug', async (c) => {
   const b = await c.req.json<{ on?: unknown }>().catch(() => ({} as { on?: unknown })), slug = c.req.param('slug');
@@ -89,25 +90,27 @@ export async function lentNotes(c: C, text: string) {
 superior.get('/mind', async (c) => {
   const s = await notesStore(c);
   if (s instanceof Response) return s;
-  const [notes, o] = await Promise.all([listLearned(s.k, c.get('user').id), offers(c)]);
+  const [notes, o, h] = await Promise.all([listLearned(s.k, c.get('user').id), offers(c), homeOffers(c)]);
   // A note about the same words that says something else: keeping the offer replaces it, so both are shown.
   const known = (x: Offer) => notes.find((n) => n.kind !== 'remembered' && n.said.toLowerCase() === x.said.toLowerCase());
-  const items = (o.mode === 'ask' ? [] : o.items).filter((x) => !notes.some((n) => n.said.toLowerCase() === x.said.toLowerCase() && n.means.toLowerCase() === x.means.toLowerCase()));
-  return c.json({ canLink: canLink(c), linked: o.linked, mode: o.mode, problem: o.problem, notes, offers: items.map((x) => ({ ...x, now: known(x)?.means ?? null })) });
+  const items = [...(o.mode === 'ask' ? [] : o.items).map((x) => ({ ...x, from: 'niko' })), ...h.items.map((x) => ({ ...x, from: 'home' }))].filter((x) => !notes.some((n) => n.said.toLowerCase() === x.said.toLowerCase() && n.means.toLowerCase() === x.means.toLowerCase()));
+  return c.json({ canLink: canLink(c), linked: o.linked, mode: o.mode, problem: o.problem, home: { linked: h.linked, sentAt: h.sentAt }, notes, offers: items.map((x) => ({ ...x, now: known(x)?.means ?? null })) });
 });
 superior.post('/mind/:id/:act{keep|no}', async (c) => {
   const s = await notesStore(c);
   if (s instanceof Response) return s;
   const u = c.get('user'), id = c.req.param('id'), keep = c.req.param('act') === 'keep';
   if (await tooMany(c, 'superior-mind:' + u.id, 600, 60)) return c.json({ error: 'That’s a lot at once. Try again in a little while.' }, 429);
-  const o = await offers(c), item = o.items.find((x) => x.id === id);
+  // A sentence from home has an id of its own shape; everything else is the linked Niko's.
+  const atHome = /^h[0-9a-f]{40}$/.test(id), o = atHome ? { ...(await homeOffers(c)), problem: null } : await offers(c), item = o.items.find((x) => x.id === id);
   if (!item) return c.json({ error: o.problem ?? 'That note is no longer offered.' }, 404);
   if (keep) {
-    try { await saveNote(s.k, c.env, u.id, { kind: item.kind, said: item.said, means: item.means, how: 'linked' }, { cloudflare: false }); }
+    try { await saveNote(s.k, c.env, u.id, { kind: item.kind, said: item.said, means: item.means, how: atHome ? 'home' : 'linked' }, { cloudflare: false }); }
     catch (e) { if (e instanceof KnError) return c.json({ error: e.message }, e.status); throw e; }
     await syncNotes(c, s.k);
   }
-  await c.get('db').update(linkedNikos).set({ answered: sql`${linkedNikos.answered} || ${JSON.stringify([id])}::jsonb` }).where(eq(linkedNikos.userId, u.id));
+  const t = atHome ? homeNikos : linkedNikos;
+  await c.get('db').update(t).set({ answered: sql`${t.answered} || ${JSON.stringify([id])}::jsonb` }).where(eq(t.userId, u.id));
   await audit(c, keep ? 'superior.kept' : 'superior.declined', {}, u.id);
   return c.json({ ok: true });
 });
@@ -144,10 +147,19 @@ superior.delete('/link', async (c) => {
   return c.json({ ok: true });
 });
 
+// Niko at home: a code to type into irori, and the end of the link (its hub's next call is refused, so it stops too).
+superior.post('/home', homeCode);
+superior.delete('/home', async (c) => {
+  const u = c.get('user');
+  const gone = await c.get('db').delete(homeNikos).where(eq(homeNikos.userId, u.id)).returning({ t: homeNikos.tokenHash });
+  if (gone[0]?.t) await audit(c, 'superior.home_unlinked', {}, u.id);
+  return c.json({ ok: true });
+});
+
 // ---------------------------------------------------------------- Activity: this person's own entries, in plain words
 const SAID: Record<string, string> = {
   'superior.open': 'Opened', 'superior.app_on': 'Switched on', 'superior.app_off': 'Switched off', 'superior.kept': 'Kept a note from Niko', 'superior.declined': 'Turned down a note from Niko',
-  'superior.linked': 'Linked Niko', 'superior.unlinked': 'Ended the link with Niko', 'signup.joined': 'Joined Superior Niko', 'invite.accepted': 'Joined from an invite',
+  'superior.linked': 'Linked Niko', 'superior.unlinked': 'Ended the link with Niko', 'superior.home_linked': 'Linked Niko at home', 'superior.home_unlinked': 'Ended the link with Niko at home', 'signup.joined': 'Joined Superior Niko', 'invite.accepted': 'Joined from an invite',
 };
 superior.get('/activity', async (c) => {
   const [rows, apps] = await Promise.all([

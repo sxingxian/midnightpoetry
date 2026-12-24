@@ -178,10 +178,10 @@ export function wordsAlike(a: string, b: string): number {
 export const KN_TAUGHT_WORDS = 0.5;
 
 /** How a note was learned, as shown in What Niko learned. */
-export type KnHow = 'told' | 'corrected' | 'chose' | 'yes' | 'no' | 'remember' | 'confirmed' | 'agreed' | 'noticed' | 'suggested' | 'studied' | 'linked';
+export type KnHow = 'told' | 'corrected' | 'chose' | 'yes' | 'no' | 'remember' | 'confirmed' | 'agreed' | 'noticed' | 'suggested' | 'studied' | 'linked' | 'home';
 export const KN_HOW_NAMES: Record<KnHow, string> = {
   told: 'You told Niko', corrected: 'You corrected Niko', chose: 'You chose it when Niko asked', yes: '“That’s the one”', no: '“Not this one”', remember: 'You asked Niko to remember',
-  confirmed: 'You confirmed Niko’s answer', agreed: 'You said yes when Niko offered', noticed: 'Noticed · not confirmed', suggested: 'You said yes to a suggestion', studied: 'Niko worked this out · you kept it', linked: 'From your Niko · you kept it',
+  confirmed: 'You confirmed Niko’s answer', agreed: 'You said yes when Niko offered', noticed: 'Noticed · not confirmed', suggested: 'You said yes to a suggestion', studied: 'Niko worked this out · you kept it', linked: 'From your Niko · you kept it', home: 'From Niko at home · you kept it',
 };
 export const knHowName = (how: string) => KN_HOW_NAMES[how as KnHow] ?? 'You told Niko';
 

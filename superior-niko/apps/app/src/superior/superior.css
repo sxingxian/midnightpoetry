@@ -79,7 +79,7 @@ main.sn-home.sn-talk{display:block;padding-bottom:0}main.sn-home.sn-talk .sn-sid
   .sn-go2 { margin: 0 0 22px; } .sn-lead { margin: 10px 0 20px; } .sn-about { margin: 0 0 22px; max-width: 58ch; } .sn-none { padding: 12px 0; } .sn-gap { margin-top: 28px; } .sn-hint2 { padding: 0 0 14px 58px; }
   .sn-view .sn-big { font-size: clamp(38px, 4.6vw, 64px); line-height: 1.05; margin: 0 0 18px; text-wrap: balance; }
   .sn-acc > div:first-child { flex: 1 1 210px; } .sn-acc .sn-row { margin: 0; } .sn-lv button { min-width: 52px; }
-  .sn-link { display: flex; gap: 8px; } .sn-link input { width: 170px; height: 44px; border-radius: 99px; border: 1px solid var(--line); background: rgba(0,0,0,.34); padding: 0 18px; } .sn-b:disabled { opacity: .45; cursor: default; }
+  .sn-code { font-size: 26px; font-weight: 500; letter-spacing: .14em; } .sn-link { display: flex; gap: 8px; } .sn-link input { width: 170px; height: 44px; border-radius: 99px; border: 1px solid var(--line); background: rgba(0,0,0,.34); padding: 0 18px; } .sn-b:disabled { opacity: .45; cursor: default; }
   .sn-you { overflow-wrap: anywhere; } .sn-panel a { color: inherit; } .sn-steps li span { flex: 1; }
   .sn-card .sn-rows li:first-child { border-top: 0; padding-top: 2px; } .sn-card .sn-rows li:last-child { padding-bottom: 2px; }
   .sn-ask .micbtn { width: 48px; height: 48px; border: 0; background: none; color: inherit; box-shadow: none; display: grid; place-items: center; border-radius: 50%; flex: none; } .sn-ask .micbtn:is(.live, .send) { background: var(--ink); color: #07080d; } .sn-ask .micbtn.paused { opacity: .5; }
