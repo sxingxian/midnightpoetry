@@ -295,6 +295,24 @@ await ok('ending the link in Niko stops the reading at once; ending it here does
   assert.equal((await mei.post('/superior/link', { code: await makeCode() })).status, 200); assert.equal((await mei.del('/superior/link')).status, 200);
   assert.equal((await niko.get('/me/link')).data.linked, false);
 });
+const hub = (method, path, body, token) => { const h = new Browser(); return h.call(method, '/home' + path, body, token ? { authorization: `Bearer ${token}`, origin: '' } : { origin: '' }); };
+await ok('Niko at home: a code links once, the hub sends only its person’s sentences, and each is kept only on a yes', async () => {
+  const { code } = (await mei.post('/superior/home')).data;
+  assert.equal((await mei.get('/superior')).data.home, false, 'a code alone links nothing'); assert.equal((await hub('POST', '/exchange', { code: 'AAAAAAAA' })).status, 400);
+  const { token } = (await hub('POST', '/exchange', { code })).data; assert.ok(token); assert.equal((await hub('POST', '/exchange', { code })).status, 400, 'once only');
+  assert.equal((await hub('PUT', '/notes', { notes: ['I am vegetarian'] })).status, 401); assert.equal((await hub('PUT', '/notes', { notes: 'x' }, token)).status, 400); assert.equal((await hub('PUT', '/notes', { notes: Array(101).fill('a') }, token)).status, 400);
+  assert.equal((await hub('PUT', '/notes', { notes: ['Bins go out on Tuesday', 'I like the hall light low', 'x'.repeat(201)] }, token)).status, 200);
+  const [row] = await sup.q('select * from home_nikos'); assert.ok(!JSON.stringify(row).includes('Tuesday') && !JSON.stringify(row).includes(token), 'sealed, and only a hash of the token');
+  let m = (await mei.get('/superior/mind')).data; const home = () => m.offers.filter((o) => o.from === 'home');
+  assert.deepEqual(home().map((o) => o.means), ['Bins go out on Tuesday', 'I like the hall light low']); assert.equal(m.home.linked, true); assert.ok(!(await admin.get('/superior/mind')).data.offers.some((o) => o.from === 'home'), 'never another person’s');
+  await mei.post(`/superior/mind/${home()[0].id}/keep`); await mei.post(`/superior/mind/${home()[1].id}/no`);
+  await hub('PUT', '/notes', { notes: ['Bins go out on Tuesday', 'I like the hall light low', 'Gas meter is under the stairs'] }, token);
+  m = (await mei.get('/superior/mind')).data; assert.deepEqual(home().map((o) => o.means), ['Gas meter is under the stairs']);
+  assert.match(m.notes.find((x) => /Tuesday/.test(x.means)).how, /Niko at home/);
+  await hub('PUT', '/notes', { notes: [] }, token); m = (await mei.get('/superior/mind')).data; assert.equal(home().length, 0, 'removed at home, withdrawn here');
+  assert.equal((await mei.del('/superior/home')).status, 200); assert.equal((await hub('PUT', '/notes', { notes: [] }, token)).status, 401); assert.equal((await sup.q('select 1 from home_nikos')).length, 0);
+  const again = (await hub('POST', '/exchange', { code: (await mei.post('/superior/home')).data.code })).data.token; assert.equal((await hub('POST', '/end', {}, again)).status, 200); assert.equal((await mei.get('/superior')).data.home, false);
+});
 await ok('activity shows this person’s own entries, and not a retired app’s name', async () => {
   await mei.post('/superior/opened/zeno'); await mei.post('/superior/opened/newapp');
   const text = async () => (await mei.get('/superior/activity')).data.items.map((x) => x.text);
@@ -306,7 +324,7 @@ await ok('activity shows this person’s own entries, and not a retired app’s 
 // ---------------------------------------------------------------- Niko itself is unchanged
 await ok('Niko keeps its own rules: no trial, no Superior pages, lifetime invites as before', async () => {
   const c = (await new Browser('niko.sxingxian.com').get('/auth/config')).data; assert.equal(c.trial, undefined);
-  assert.equal((await niko.get('/superior')).status, 404); assert.equal((await niko.get('/admin/apps')).status, 404);
+  assert.equal((await niko.get('/superior')).status, 404); assert.equal((await niko.get('/admin/apps')).status, 404); assert.equal((await niko.call('POST', '/home/exchange', { code: 'AAAAAAAA' })).status, 404);
   const r = await niko.post('/admin/invites', { email: 'friend@example.com', access: 'life' }); assert.equal(r.data.access, 'life'); assert.doesNotMatch(emails.at(-1).subject, /Superior/);
   await niko.post('/chat', { message: 'hello' }); assert.doesNotMatch(prompt, /APPS|Superior/);
 });

@@ -17,9 +17,9 @@ import { createOrbit, type Orbit } from './orbit.js';
 import './superior.css';
 
 export interface App { slug: string; name: string; kind: string; about: string; url: string; hex: string; group: string; label: string; logo: boolean; tile: string | null; headline: string; facts: { label: string; value: string }[]; screens: { key: string; label: string; path: string }[]; fresh: boolean; on: boolean }
-export type Offer = { id: string; kind: string; said: string; means: string; now: string | null };
-export type Mind = { canLink: boolean; linked: boolean; mode: 'learn' | 'ask'; problem: string | null; notes: KnLearnedItem[]; offers: Offer[] };
-type Base = { apps: App[]; linked: boolean; canLink: boolean; connected: boolean };
+export type Offer = { id: string; kind: string; said: string; means: string; now: string | null; from: 'niko' | 'home' };
+export type Mind = { canLink: boolean; linked: boolean; mode: 'learn' | 'ask'; problem: string | null; home: { linked: boolean; sentAt: string | null }; notes: KnLearnedItem[]; offers: Offer[] };
+type Base = { apps: App[]; linked: boolean; home: boolean; canLink: boolean; connected: boolean };
 export interface Shared {
   apps: App[]; linked: boolean; ready: boolean; mind: Mind | null; mindError: string;
   reload: () => Promise<void>; loadMind: () => Promise<void>;
@@ -66,14 +66,15 @@ function pageLine(path: string, m: Mind | null, app: App | undefined): [string, 
   if (path === '/apps') return ['Here’s everything. You can also just tell me where to go.'];
   if (path === '/mind') {
     const k = m?.offers.length ?? 0;
-    return [!m ? 'Looking at what I know.' : k ? `Niko has ${k === 1 ? 'one new thing' : `${k} new things`} for me. Shall I keep ${k === 1 ? 'it' : 'them'}?` : m.linked ? 'I’m up to date with Niko.' : m.canLink ? 'Link your Niko, and I’ll learn what it knows.' : 'This is what I know about you.',
+    return [!m ? 'Looking at what I know.' : k ? `${m.offers.every((o) => o.from === 'home') ? 'Niko at home has' : m.offers.some((o) => o.from === 'home') ? 'Your Nikos have' : 'Niko has'} ${things(k)} for me. Shall I keep ${k === 1 ? 'it' : 'them'}?` : m.linked || m.home.linked ? `I’m up to date with ${m.linked && m.home.linked ? 'both your Nikos' : m.linked ? 'Niko' : 'Niko at home'}.` : m.canLink ? 'Link your Niko, and I’ll learn what it knows.' : 'This is what I know about you.',
       <Rows items={[['Only what you’ve confirmed', 'Never your mail, files or messages'], ['Only yours', 'Nobody else’s notes, ever'], ['One way', 'Niko teaches me. I don’t change it']]} />];
   }
   if (path === '/access') return ['Some things stay locked for everyone.', <Rows items={[['Inside your apps', 'I can open them. I can’t read or change them'], ['Moving money', 'You do it in the app'], ['Sign-in codes', 'I never see them'], ['Admin and deleting accounts', 'Not reachable from here']]} />];
   return ['Here’s what I’ve done for you.', <p className="sn-m">Looking something up isn’t a change, so it isn’t listed.</p>];
 }
 
-type Signal = { id: string; key: string; app?: App; icon?: string; who: string; title: string; sub: string; go: () => void };
+const things = (k: number) => (k === 1 ? 'one new thing' : `${k} new things`);
+type Signal = { id: string; key: string; home?: boolean; app?: App; icon?: string; who: string; title: string; sub: string; go: () => void };
 /** Cards beside the orbit for what needs this person, each joined to its app by a line. */
 function Signals({ list, orbit }: { list: Signal[]; orbit: Orbit | null }) {
   const box = useRef<HTMLDivElement>(null);
@@ -85,7 +86,7 @@ function Signals({ list, orbit }: { list: Signal[]; orbit: Orbit | null }) {
   }, [ids, orbit]); // eslint-disable-line react-hooks/exhaustive-deps
   return <div id="sn-sig" ref={box}>{list.map((s) => (
     <button key={s.key} className="sn-sg" onClick={s.go} onPointerEnter={() => orbit?.peek(s.id)} onPointerLeave={() => orbit?.peek(null)} onFocus={() => orbit?.peek(s.id)} onBlur={() => orbit?.peek(null)}>
-      <b>{s.app ? <Logo app={s.app} /> : s.icon ? <Icon name={s.icon} size={18} /> : <Orb />}{s.who}</b><span>{s.title}</span><small>{s.sub}</small>
+      <b>{s.app ? <Logo app={s.app} /> : s.icon ? <Icon name={s.icon} size={18} /> : <Orb home={s.home} />}{s.who}</b><span>{s.title}</span><small>{s.sub}</small>
     </button>
   ))}</div>;
 }
@@ -121,7 +122,7 @@ export function Frame() {
     document.addEventListener('visibilitychange', load);
     return () => { window.clearInterval(t); document.removeEventListener('visibilitychange', load); };
   }, [reload]);
-  useEffect(() => { if (data && !locked) void loadMind(); }, [data?.linked, locked, loadMind]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (data && !locked) void loadMind(); }, [data?.linked, data?.home, locked, loadMind]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (data?.connected && !locked) api<Brief>(`/brief?parts=mail,events&tz=${new Date().getTimezoneOffset()}`).then(setBrief).catch(() => undefined); }, [data?.connected, locked]);
 
   // ---------------------------------------------------------------- the orbit
@@ -130,8 +131,8 @@ export function Frame() {
     setOrbit(o);
     return () => o.stop();
   }, []);
-  useEffect(() => { orbit?.set(apps.filter((a) => a.on).map((a) => ({ id: a.slug, name: a.name, hex: a.hex }))); orbit?.linked('linked-niko', !!data?.linked); }, [orbit, apps, data?.linked]);
-  useEffect(() => { orbit?.light(app ? [app.slug] : pathname === '/mind' && data?.linked ? ['linked-niko'] : []); orbit?.tint(app ? vivid(hue(app.hex), sat(app.hex)) : null); }, [orbit, app, pathname, data?.linked]);
+  useEffect(() => { orbit?.set(apps.filter((a) => a.on).map((a) => ({ id: a.slug, name: a.name, hex: a.hex }))); orbit?.linked('linked-niko', !!data?.linked); orbit?.linked('home-niko', !!data?.home); }, [orbit, apps, data?.linked, data?.home]);
+  useEffect(() => { orbit?.light(app ? [app.slug] : pathname === '/mind' ? [data?.linked && 'linked-niko', data?.home && 'home-niko'].filter((x): x is string => !!x) : []); orbit?.tint(app ? vivid(hue(app.hex), sat(app.hex)) : null); }, [orbit, app, pathname, data?.linked, data?.home]);
   const mode = n.mode === 'idle' && focus ? 'listening' : n.mode;
   // The bar's light runs faster while Niko listens, thinks or speaks.
   useEffect(() => {
@@ -179,7 +180,7 @@ export function Frame() {
 
   const a = n.me?.access;
   const days = a?.kind === 'trial' && a.until ? Math.max(1, Math.ceil((Date.parse(a.until) - Date.now()) / 86400_000)) : 0;
-  const offers = mind?.offers.length ?? 0;
+  const offers = mind?.offers.length ?? 0, fromHome = mind?.offers.filter((o) => o.from === 'home').length ?? 0, fromNiko = offers - fromHome;
   const setup = !!a && Date.now() - Date.parse(a.since) < 14 * 86400_000;
   const nikoApp = apps.find((x) => x.slug === 'niko');
   const next = brief?.events.find((e) => !e.allDay && e.start > Date.now() - 600_000), mail = brief?.mail[0];
@@ -187,7 +188,8 @@ export function Frame() {
     days > 0 && days <= 3 && { key: 'trial', id: '', icon: 'user', who: 'Your plan', title: days === 1 ? 'Your free trial ends today' : `Your free trial ends in ${days} days`, sub: 'Choose a plan to keep going', go: () => nav('/account') },
     mail && { key: `m${mail.id}`, id: '', icon: 'mail', who: mail.source, title: `${mail.from} is waiting for a reply`, sub: mail.subject, go: () => nav('/inbox') },
     next && { key: `e${next.id}`, id: '', icon: 'calendar', who: next.source, title: next.title, sub: `Next, at ${next.time}`, go: () => nav('/calendar') },
-    offers > 0 && { key: 'offers', id: 'linked-niko', who: 'Niko', title: `Niko has ${offers === 1 ? 'one new thing' : `${offers} new things`} for me`, sub: 'You decide what I keep', go: () => goTo('/mind') },
+    fromNiko > 0 && { key: 'offers', id: 'linked-niko', who: 'Niko', title: `Niko has ${things(fromNiko)} for me`, sub: 'You decide what I keep', go: () => goTo('/mind') },
+    fromHome > 0 && { key: 'home', id: 'home-niko', home: true, who: 'Niko at home', title: `Niko at home has ${things(fromHome)} for me`, sub: 'You decide what I keep', go: () => goTo('/mind') },
     ...apps.filter((x) => x.fresh && x.on).map((x) => ({ key: `n${x.slug}`, id: x.slug, app: x, who: x.name, title: 'New from the studio', sub: x.kind, go: () => open(x) })),
     setup && data?.canLink && !data.linked && { key: 'link', id: 'linked-niko', app: nikoApp, who: 'Niko', title: 'Link your Niko', sub: 'I’ll learn what it already knows about you', go: () => goTo('/mind') },
     setup && data && !data.connected && { key: 'connect', id: '', icon: 'mail', who: 'Mail and calendar', title: 'Connect your mail and calendar', sub: 'Then I can brief you', go: () => nav('/connections') },

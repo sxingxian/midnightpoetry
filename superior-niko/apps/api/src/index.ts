@@ -7,6 +7,7 @@ import { app as appRoutes, dayData, oauthCallback } from './routes/app';
 import { auth, myPasskeys } from './routes/auth';
 import { billing } from './routes/billing';
 import { maybeDaily } from './billing';
+import { home } from './routes/home';
 import { hooks } from './routes/hooks';
 import { link, myLink } from './routes/link';
 import { handleEmail } from './nikoMail';
@@ -47,6 +48,8 @@ api.route('/hooks', hooks);
 api.get('/oauth/callback', oauthCallback);
 // Superior Niko's server asking about a linked account (its own secret and token; no browser, no cookies).
 api.route('/link', link);
+// A home's hub sending its person's sentences to Superior Niko (its own token; no browser, no cookies).
+api.route('/home', home);
 
 api.use('*', sameOrigin);
 api.route('/auth', auth);
