@@ -382,7 +382,8 @@ export function aiProviderOf(baseUrl?: string): AiKeyInfo['provider'] {
 // Fallback defaults; the live fast list is AI_MODEL in apps/api/wrangler.jsonc. Each is a comma-separated, ordered list.
 // Check https://developers.cloudflare.com/workers-ai/models/ for retirement dates before changing.
 export const WORKERS_MODELS = { fast: '@cf/meta/llama-4-scout-17b-16e-instruct,@cf/mistralai/mistral-small-3.1-24b-instruct', large: '@cf/meta/llama-3.3-70b-instruct-fp8-fast' } as const;
-export interface Permissions { draft: boolean; chatReply: boolean; files: boolean }
+/** appsToAi: on Superior Niko, whether AI may read what the other apps send back (off until the person says so). */
+export interface Permissions { draft: boolean; chatReply: boolean; files: boolean; appsToAi?: boolean }
 
 // ---------------------------------------------------------------- AI options the admin controls
 // Every AI option on the Engine and Voice screens has a stable id. The admin sets which are on for everyone (the

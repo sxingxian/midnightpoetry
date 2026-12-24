@@ -401,7 +401,7 @@ export function NikoProvider({ children }: { children: ReactNode }) {
   const muteMic = () => { try { rec.current?.abort(); } catch { /* not running */ } rec.current = null; };
   const unmuteMic = () => { if (wantRec.current && !rec.current) startRecRef.current(); };
   // The last question and Niko's answer, and where a stopped answer picks up again ("continue").
-  const last = useRef<{ question: string; answer: string | null; from: number } | null>(null);
+  const last = useRef<{ question: string; answer: string | null; from: number; own?: boolean } | null>(null);
   const [resumable, setResumable] = useState<{ canContinue: boolean } | null>(null);
   const resumableRef = useRef(resumable);
   resumableRef.current = resumable;
@@ -711,6 +711,8 @@ export function NikoProvider({ children }: { children: ReactNode }) {
         if (after) { setLabel(after.label); setLine(after.line); if (after.listen === false) { endFollowUp(); active.current = false; setMode('idle'); return; } }
         listenForFollowUp(!!after); }, 450);
     };
+    // An answer from another app that the person keeps from AI: only voices that run on this device may say it.
+    const own = answerFrom >= 0 && !!last.current?.own;
     speaking.current = true;
     lastSaid.current = { text, until: Number.POSITIVE_INFINITY };
     muteMic();
@@ -719,6 +721,7 @@ export function NikoProvider({ children }: { children: ReactNode }) {
     const device = () => {
       if (!window.speechSynthesis) return done();
       const u = new SpeechSynthesisUtterance(speakable(text) || text);
+      if (own) { const v = window.speechSynthesis.getVoices().find((x) => x.localService && x.lang.startsWith('en')); if (!v) return done(); u.voice = v; }
       u.onstart = () => began('device');
       u.onboundary = (e) => { if (live() && progress.current) progress.current.heard = e.charIndex; }; // exact word position
       u.onend = done;
@@ -737,6 +740,7 @@ export function NikoProvider({ children }: { children: ReactNode }) {
       const off = meRef.current?.aiOff ?? [];
       for (const source of voiceOrder(engine)) {
         if (!live()) return;
+        if (own && source !== 'kokoro') continue;
         // Voices the admin has turned off for this account are skipped (keys are checked by the server).
         if (off.includes('sec:voices') || (!source.startsWith('vkey:') && !aiAllowed(off, voiceOption(source)))) continue;
         // Never starts a large download by itself, and does not wait while its engine is still starting up.
@@ -919,7 +923,7 @@ export function NikoProvider({ children }: { children: ReactNode }) {
       const seen = sightRef.current;
       const still = seen ? await stillOf(seen, sightVideoRef.current).catch(() => null) : null;
       const body = { message: text, tz: new Date().getTimezoneOffset(), ...(seen && still ? { sight: seen.kind, image: still } : {}), ...(where ? { where } : {}), ...(screen ? { screen } : {}), ...(knowledge ? { knowledge } : {}), ...(opts.pin ? { pin: opts.pin } : {}), ...(quietRef.current ? { quiet: true } : {}), ...(near && meRef.current?.knowledge?.situations ? { near } : {}), ...(meRef.current?.live ? { ...(/^[A-Z]{2}$/.test(mapCountryRef.current) ? { country: mapCountryRef.current } : {}), ...(near ? { here: near } : {}) } : {}), ...(stops ? { stops } : {}) };
-      const r = await chatWithTables<{ reply: string; app?: string; screen?: string; brief: Brief; weather?: WeatherCard; knowledge?: KnowledgeAnswer; learned?: { id: string; kind: string; said: string; means: string }[]; learn?: unknown; learnedCopy?: boolean; choices?: string[]; deeper?: boolean; task?: boolean; judge?: boolean; data?: DataUsed[]; near?: NearStop[]; held?: HeldReply[]; actions?: HeldAction[]; workbench?: WorkbenchPlan }>(meRef.current, body, opts.silent ? undefined : (s) => { if (mine === askId.current) setSteps((x) => [...x, s].slice(-6)); }).finally(() => { if (inFlight.current === mine) inFlight.current = 0; });
+      const r = await chatWithTables<{ reply: string; found?: { rows: [string, string][]; own: boolean }; app?: string; screen?: string; brief: Brief; weather?: WeatherCard; knowledge?: KnowledgeAnswer; learned?: { id: string; kind: string; said: string; means: string }[]; learn?: unknown; learnedCopy?: boolean; choices?: string[]; deeper?: boolean; task?: boolean; judge?: boolean; data?: DataUsed[]; near?: NearStop[]; held?: HeldReply[]; actions?: HeldAction[]; workbench?: WorkbenchPlan }>(meRef.current, body, opts.silent ? undefined : (s) => { if (mine === askId.current) setSteps((x) => [...x, s].slice(-6)); }).finally(() => { if (inFlight.current === mine) inFlight.current = 0; });
       const kept = await keepDeviceNotes(meRef.current, r.learn);
       // The AI can also ask for a screen ([[open:calendar]]), for phrasings the list above doesn't know.
       // …or an item to open ([[item:notes:Testing 123]]): Niko goes to that screen and the workspace opens it.
@@ -937,12 +941,13 @@ export function NikoProvider({ children }: { children: ReactNode }) {
       const { text: tagless, browser: wantBrowser } = takeBrowserTag(noMap);
       // Any tag the app didn't act on (a misspelt or unknown one) is never shown or spoken.
       const answer = stripTags(tagless);
-      if (last.current?.question === text) last.current.answer = answer;
+      if (last.current?.question === text) { last.current.answer = answer; last.current.own = !!r.found?.own; }
       failStreak.current = 0;
       // Stopped while Niko was thinking (or a newer question came): keep the answer for "continue", don't speak it.
       if (mine !== askId.current) { if (last.current?.question === text) setResumable({ canContinue: true }); return; }
       setBrief(r.brief);
       // Superior Niko: the answer named one of the studio's apps; its frame shows the app's card.
+      if (r.found && !opts.silent) window.dispatchEvent(new CustomEvent('niko:found', { detail: { for: answer, rows: r.found.rows } }));
       if (r.app && !opts.silent) window.dispatchEvent(new CustomEvent('niko:app', { detail: { app: r.app, screen: r.screen } }));
       if (opts.silent && (wantMap || image || item || asked || wantBrowser)) return;
       if (wantBrowser) {

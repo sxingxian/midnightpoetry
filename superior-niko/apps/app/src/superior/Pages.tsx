@@ -29,6 +29,30 @@ export function Apps() {
   );
 }
 
+/** Letting Niko read an app, with a key that can only read. Shown for the apps that offer one. */
+function Reads({ app: a }: { app: App }) {
+  const { reload, tell } = useShared();
+  const [key, setKey] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const act = async (method: string, said: string, body?: unknown) => { setBusy(true); setErr(''); try { await api(`/superior/apps/${a.slug}/key`, { method, body }); setKey(''); await reload(); tell(said); } catch (e) { setErr(message(e)); } finally { setBusy(false); } };
+  const until = a.reads!.until && new Date(a.reads!.until).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+  return (
+    <section className="sn-reads" aria-label={`Let Niko read ${a.name}`}>
+      <h3 className="sn-gap">Let Niko read {a.name}</h3>
+      {err && <p className="err" role="alert">{err}</p>}
+      {a.reads!.linked ? <>
+        <p className="sn-m">Niko can look up your shifts and your spaces’ events. It can’t change anything.{until && ` Your key runs out on ${until}.`}</p>
+        <div className="sn-row"><button className="sn-b" disabled={busy} onClick={() => void act('DELETE', `I can’t read ${a.name} any more.`)}>Stop reading</button></div>
+      </> : <>
+        <ol className="sn-m sn-how"><li>In {a.name}, <a href={new URL('/developers', a.url).href} target="_blank" rel="noopener noreferrer">open the API page</a>. It needs {a.name} Unlimited.</li><li>Make a new integration. Leave only Read ticked, and choose your spaces.</li><li>Copy the key it shows and paste it here.</li></ol>
+        <form className="sn-link" onSubmit={(e) => { e.preventDefault(); void act('POST', `Linked. Ask me about your shifts.`, { key }); }}><input type="password" aria-label={`Key from ${a.name}`} value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" spellCheck={false} maxLength={200} placeholder={`Key from ${a.name}`} /><button className="sn-b sn-p" disabled={busy || !key.trim()}>Link</button></form>
+      </>}
+      <p className="sn-m sn-s">AI doesn’t see what {a.name} sends back unless you allow it in <Link to="/connections">Settings, Connections</Link>.</p>
+    </section>
+  );
+}
+
 export function AppPage() {
   const { slug } = useParams();
   const [q] = useSearchParams();
@@ -48,6 +72,7 @@ export function AppPage() {
       {a.headline && <p className="sn-big">{a.headline}</p>}
       {a.about && <p className="sn-m sn-about">{a.about}</p>}
       {a.screens.length > 0 && <nav className="sn-row sn-go2" aria-label={`Screens in ${a.name}`}>{rest.map((s) => go(s.label, at(s)))}{want && full}</nav>}
+      {a.reads && <Reads app={a} />}
       <Rows items={[...a.facts.map((f) => [f.label, f.value] as [string, string]), ['Address', new URL(a.url).hostname]]} />
     </div>
   );
@@ -111,7 +136,7 @@ export function Access() {
   const [err, setErr] = useState('');
   const set = async (a: App, on: boolean) => { setErr(''); try { await api(`/superior/apps/${a.slug}`, { body: { on } }); await reload(); tell(on ? `${a.name} is back.` : `${a.name} is off. I won’t show it or bring it up.`); } catch (e) { setErr(message(e)); } };
   return (
-    <View title="What Superior Niko may do" err={err} sub="On lets Niko find an app and open it for you. Off hides it from the orbit and from answers. Niko can’t read or change what’s inside your apps.">
+    <View title="What Superior Niko may do" err={err} sub="On lets Niko find an app and open it for you. Off hides it from the orbit and from answers. Niko can’t change anything inside your apps, and reads only the ones you link on their own page.">
       {apps.map((a) => <div className="sn-acc" key={a.slug}><Logo app={a} /><div>{a.name}<div className="sn-m sn-s">{a.kind}</div></div><Levels label={a.name} value={a.on ? 'on' : 'off'} options={[['off', 'Off'], ['on', 'On']]} onChange={(v) => void set(a, v === 'on')} /></div>)}
       <div className="sn-acc"><Orb /><div>Your mail, calendars and notes<div className="sn-m sn-s">Only the accounts you connect yourself</div></div><Link className="sn-b" to="/connections">Connections</Link></div>
     </View>

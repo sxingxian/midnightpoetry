@@ -215,7 +215,7 @@ export function Connections() {
       else { dlg.current?.close(); setNote({ ok: true, text: `${form.name} linked.` }); }
     } catch (x: any) { setFormErr(x.message ?? 'That did not work.'); } finally { setFormBusy(false); }
   };
-  const perm = me?.permissions ?? { draft: true, chatReply: true, files: true };
+  const perm: Permissions = me?.permissions ?? { draft: true, chatReply: true, files: true };
   const setPerm = async (p: Partial<Permissions>) => { await api('/me', { method: 'PATCH', body: { permissions: p } }); await refreshMe(); };
   const linked = list.filter((p) => p.linked).length;
 
@@ -254,6 +254,7 @@ export function Connections() {
     );
   };
   const permRows = <>
+    {SUPERIOR && <div className="row"><span className="txt"><b>Let AI read what my other apps send back</b><span className="sub">{perm.appsToAi ? 'On: the AI reads it to write your answer.' : 'Off: Superior Niko shows it to you itself. It isn’t sent to the AI.'}</span></span><Switch on={!!perm.appsToAi} onChange={(v) => setPerm({ appsToAi: v })} label="Let AI read what my other apps send back" /></div>}
     <div className="row"><span className="txt"><b>Draft replies and invites</b><span className="sub">Prepared for you to review</span></span><Switch on={perm.draft} onChange={(v) => setPerm({ draft: v })} label="Draft replies and invites" /></div>
     <div className="row"><span className="txt"><b>Reply in chat apps</b><span className="sub">Telegram, Slack and Discord</span></span><Switch on={perm.chatReply} onChange={(v) => setPerm({ chatReply: v })} label="Reply in chat apps" /></div>
     <div className="row"><span className="txt"><b>Send and receive images and files</b><span className="sub">Passed straight through, never stored. Only name, size and time are logged.</span></span><Switch on={perm.files} onChange={(v) => setPerm({ files: v })} label="Send and receive images and files" /></div>

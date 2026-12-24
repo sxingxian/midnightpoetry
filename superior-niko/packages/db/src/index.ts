@@ -140,6 +140,16 @@ export const linkedNikos = pgTable('linked_nikos', {
   mode: text('mode').notNull().default('learn'),
   linkedAt: ts('linked_at').notNull().defaultNow(),
 });
+/** On Superior Niko: a studio app this person lets Niko read, with a read-only key they made there (sealed). */
+export const linkedApps = pgTable('linked_apps', {
+  userId: uuid('user_id').notNull(),
+  slug: text('slug').notNull(),
+  token: text('token').notNull(),
+  person: text('person').notNull(),
+  zone: text('zone').notNull(),
+  expiresAt: ts('expires_at'),
+  linkedAt: ts('linked_at').notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.userId, t.slug] })]);
 /** On Superior Niko: the link with Niko at home, whose hub sends the person's sentences here (sealed). */
 export const homeNikos = pgTable('home_nikos', {
   userId: uuid('user_id').primaryKey(),
@@ -352,7 +362,7 @@ export const mailServiceDaily = pgTable('mail_service_daily', {
 
 export const schema = {
   users, sessions, invites, passwordResets, passkeys, webauthnChallenges, appSettings,
-  connections, oauthStates, messages, pendingSends, chatTurns, auditLog, authAttempts, recoveryCodes, providerApps, signups, stripeEvents, trials, linkGrants, linkedNikos, homeNikos,
+  connections, oauthStates, messages, pendingSends, chatTurns, auditLog, authAttempts, recoveryCodes, providerApps, signups, stripeEvents, trials, linkGrants, linkedNikos, linkedApps, homeNikos,
 };
 
 export function createDb(databaseUrl: string) {
