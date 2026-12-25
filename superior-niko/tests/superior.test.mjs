@@ -43,7 +43,8 @@ const base = async (db) => ({
 let answer = 'ok', prompt = '', prompts = [];
 let drawn = [], paintFails = null;
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), randomBytes(5000)]);
-const AI = { run: async (_m, input) => { if (/flux/.test(_m)) { drawn.push(input.prompt); if (paintFails) throw new Error(paintFails); return { image: JPEG.toString('base64') }; } prompt = JSON.stringify(input); prompts.push(prompt); return { response: typeof answer === 'function' ? answer(prompt) : answer }; } };
+let spoken = [];
+const AI = { run: async (_m, input) => { if (/aura|melotts/.test(_m)) { spoken.push(input.text ?? input.prompt); return { audio: Buffer.from('sound').toString('base64') }; } if (/flux/.test(_m)) { drawn.push(input.prompt); if (paintFails) throw new Error(paintFails); return { image: JPEG.toString('base64') }; } prompt = JSON.stringify(input); prompts.push(prompt); return { response: typeof answer === 'function' ? answer(prompt) : answer }; } };
 const SUP = { ...(await base(sup)), AI, PRODUCT: 'superior', STUDIO_URL: 'https://studio.example', STUDIO_KEY: 'public-key', NIKO_URL: 'https://niko.sxingxian.com', STRIPE_TEST_SECRET_KEY: 'sk_test_x', STRIPE_TEST_WEBHOOK_SECRET: 'whsec_x' };
 const NIK = { ...(await base(nik)), AI };
 const ENVS = { 'app.midnightpoetry.studio': SUP, 'niko.sxingxian.com': NIK };
@@ -302,6 +303,33 @@ await ok('Zyra: odd days, trouble at Zyra and an ended key are said plainly and 
   answer = 'Hi. [[zyra:2026-12-27]]'; zyraStatus = 503; let r = await askShifts(); assert.equal(r.reply, 'Hi. Zyra didn’t answer. Try again in a moment.'); assert.equal((await zyraApp()).reads.linked, true);
   zyraStatus = 403; assert.match((await askShifts()).reply, /paused, or Zyra Unlimited/);
   zyraStatus = 401; assert.match((await askShifts()).reply, /no longer accepts your key/); assert.equal((await zyraApp()).reads.linked, false); zyraStatus = 200;
+});
+await ok('one step ahead: only this person’s own facts, only looked up, never to an AI and never kept', async () => {
+  assert.equal((await mei.get('/superior')).data.apps.find((a) => a.slug === 'zyra').reads.linked, false);
+  let f = (await mei.get('/ahead?tz=-480')).data; assert.deepEqual([f.zyra, f.calendar, f.mailbox, f.shifts, f.rain], ['none', 'none', 'none', [], null]);
+  await mei.post('/superior/apps/zyra/key', { key: ZKEY }); asked = []; prompts = [];
+  const res = await mei.get('/ahead?tz=-480'); f = res.data; assert.equal(res.headers.get('cache-control'), 'no-store');
+  assert.equal(f.zyra, 'ok'); assert.deepEqual(f.shifts[1], { title: 'Mixer', start: Date.parse('2026-12-31T14:00:00Z'), end: Date.parse('2026-12-31T17:00:00Z') }); assert.equal(f.shifts[2].space, true); assert.equal(f.shifts[2].allDay, true);
+  assert.doesNotMatch(JSON.stringify(f), /\[\[|zyra_secret/); assert.ok(asked.every((x) => /\/query$/.test(x.path)), 'only looks'); assert.equal(prompts.length, 0);
+  await mei.get('/ahead'); const note = (await mei.get('/superior/activity')).data.items.filter((x) => x.text === 'Checked what’s coming up in Zyra'); assert.equal(note.length, 1, 'said once a day');
+  assert.ok(!JSON.stringify([await sup.q('select * from chat_turns'), await sup.q('select * from audit_log')]).includes('Mixer'));
+  assert.equal((await admin.get('/ahead')).data.zyra, 'none', 'never another person’s'); assert.equal((await new Browser().get('/ahead')).status, 401);
+  zyraStatus = 503; assert.equal((await mei.get('/ahead')).data.zyra, 'failed'); zyraStatus = 200;
+  await mei.post('/superior/apps/zyra', { on: false }); asked = []; assert.equal((await mei.get('/ahead')).data.zyra, 'none'); assert.equal(asked.length, 0, 'off means off'); await mei.post('/superior/apps/zyra', { on: true });
+  assert.equal((await mei.post('/brief/warm?tz=-480')).status, 204); assert.equal(prompts.length, 0);
+  await sup.q(`delete from auth_attempts where key like 'superior-key:%'`);
+});
+await ok('when Niko speaks first is one of three choices, and leaves the other switches alone', async () => {
+  const before = (await mei.get('/me')).data.permissions;
+  await mei.call('PATCH', '/me', { permissions: { speakFirst: 'aloud' } }); assert.deepEqual((await mei.get('/me')).data.permissions, { ...before, speakFirst: 'aloud' });
+  await mei.call('PATCH', '/me', { permissions: { speakFirst: 'always' } }); assert.equal((await mei.get('/me')).data.permissions.speakFirst, 'aloud'); await mei.call('PATCH', '/me', { permissions: { speakFirst: 'screen' } });
+});
+await ok('an answer spoken in two parts counts once, and the second part can’t be used to speak for free', async () => {
+  const count = async (kind) => (await sup.q(`select coalesce(sum(n), 0)::int n from usage_counts c join users u on u.id = c.user_id where u.email = 'mei@example.com' and kind = $1`, [kind]))[0].n, tts = async (text, rest) => (await mei.post('/voice/tts', { text, source: 'workers', ...(rest ? { rest: true } : {}) })).status;
+  const was = await count('voice'); spoken = [];
+  assert.equal(await tts('The first sentence.'), 200); assert.equal(await tts('And the rest.', true), 200); assert.deepEqual(spoken, ['The first sentence.', 'And the rest.']); assert.equal(await count('voice'), was + 1);
+  for (let i = 0; i < 3; i++) await tts('More for free?', true);
+  assert.ok((await count('voice')) >= was + 3, 'claimed again and again, it counts like any other'); assert.ok((await count('voice-rest')) <= (await count('voice')));
 });
 await ok('Zyra: off in Access means it isn’t read; ending the link forgets the key; Activity shows each look', async () => {
   await mei.post('/superior/apps/zyra/key', { key: ZKEY }); answer = '[[zyra:2026-12-27]]';
@@ -582,7 +610,7 @@ await ok('activity shows this person’s own entries, and not a retired app’s 
 // ---------------------------------------------------------------- Niko itself is unchanged
 await ok('Niko keeps its own rules: no trial, no Superior pages, lifetime invites as before', async () => {
   const c = (await new Browser('niko.sxingxian.com').get('/auth/config')).data; assert.equal(c.trial, undefined);
-  assert.equal((await niko.get('/superior')).status, 404); assert.equal((await niko.get('/admin/apps')).status, 404); assert.equal((await niko.call('POST', '/home/exchange', { code: 'AAAAAAAA' })).status, 404);
+  assert.equal((await niko.get('/superior')).status, 404); assert.equal((await niko.get('/ahead')).status, 404); assert.equal((await niko.get('/admin/apps')).status, 404); assert.equal((await niko.call('POST', '/home/exchange', { code: 'AAAAAAAA' })).status, 404);
   const r = await niko.post('/admin/invites', { email: 'friend@example.com', access: 'life' }); assert.equal(r.data.access, 'life'); assert.doesNotMatch(emails.at(-1).subject, /Superior/);
   await niko.post('/chat', { message: 'hello' }); assert.doesNotMatch(prompt, /APPS|Superior/);
 });

@@ -5,7 +5,7 @@
 // otherwise the sentences below, written here in code, are what they see.
 import { and, eq } from 'drizzle-orm';
 import { linkedApps, type Db } from '@niko/db';
-import { localParts, zonedTime, zoneOk } from '@niko/shared';
+import { localParts, zonedTime, zoneOk, type AheadShift } from '@niko/shared';
 import type { Env } from './env';
 import { seal, unseal } from './lib/crypto';
 import { text, type OpenableApp } from './studio';
@@ -60,6 +60,10 @@ export const dayMs = (s: string) => { const t = Date.parse(`${s}T00:00:00Z`); re
 export const word = (ms: number, zone: string) => new Intl.DateTimeFormat('en-GB', { timeZone: zone, weekday: 'long', day: 'numeric', month: 'long' }).format(ms).replace(',', '');
 export const time = (ms: number, zone: string) => new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ms);
 
+/** The days Home looks at: today, where the person is, and the two weeks after it. */
+export const AHEAD_DAYS = 14;
+export const aheadDays = (zone: string, now: number) => { const p = localParts(now, zone), t = Date.UTC(p.y, p.mo - 1, p.d); return { from: iso(t), to: iso(t + AHEAD_DAYS * DAY) }; };
+
 /** What the AI is told: how to ask for days in Zyra, and whether it will get to read the answer. */
 export function zyraRule(zone: string, toAi: boolean, now = Date.now()): string {
   const p = localParts(now, zone), today = Date.UTC(p.y, p.mo - 1, p.d);
@@ -77,7 +81,7 @@ export const asksZyra = (reply: string) => /\[\[\s*zyra\b/i.test(reply);
 export const stripZyra = (reply: string) => reply.replace(/\s*\[\[\s*zyra\b[^\]]*\]\]/gi, '').trim();
 
 // ---------------------------------------------------------------- the look itself
-export interface ZyraLook { from: string; to: string; zone: string; shifts: [string, string][]; events: [string, string][]; more: boolean }
+export interface ZyraLook { from: string; to: string; zone: string; shifts: [string, string][]; events: [string, string][]; more: boolean; /** The same, as times, for Home. */ at: AheadShift[] }
 export async function lookZyra(env: Env, db: Db, link: ZyraLink, days: { from: string; to: string }): Promise<ZyraLook> {
   const { zone, person } = link, key = await keyOf(env, link);
   const at = (day: string, plus = 0) => { const d = new Date(dayMs(day)! + plus * DAY); return new Date(zonedTime(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), 0, zone)).toISOString(); };
@@ -92,12 +96,16 @@ export async function lookZyra(env: Env, db: Db, link: ZyraLink, days: { from: s
     // Names are typed by people in Zyra: brackets come out, so none can pass as one of Niko's own tags.
     return a && b ? [[text(name(x), 80), when(a, b, x.all_day === true)] as [string, string]] : [];
   });
+  const times = (r: any, name: (x: any) => unknown, space?: boolean): AheadShift[] => (Array.isArray(r?.results) ? r.results : []).flatMap((x: any) => {
+    const start = Date.parse(x?.start), end = Date.parse(x?.end);
+    return start && end ? [{ title: text(name(x), 80), start, end, ...(x.all_day === true ? { allDay: true } : {}), ...(space ? { space } : {}) }] : [];
+  });
   try {
     const [s, e] = await Promise.all([
       zyra(key, '/sessions/query', { filter: { and: [{ property: 'person', equals: person }, { property: 'status', equals: 'published' }, { property: 'ends', after: start }, { property: 'starts', before: end }] }, sorts: [{ property: 'starts', direction: 'ascending' }], page_size: 50 }),
       zyra(key, '/events/query', { from: start, to: end, page_size: 20 }),
     ]);
-    return { ...days, zone, shifts: list(s, (x) => x.title || x.position?.name || 'Shift'), events: list(e, (x) => x.title || 'Event'), more: s?.has_more === true || e?.has_more === true };
+    return { ...days, zone, shifts: list(s, (x) => x.title || x.position?.name || 'Shift'), events: list(e, (x) => x.title || 'Event'), at: [...times(s, (x) => x.title || x.position?.name || 'Shift'), ...times(e, (x) => x.title || 'Event', true)], more: s?.has_more === true || e?.has_more === true };
   } catch (err) {
     // A key Zyra no longer knows is let go at once.
     if (err instanceof ZyraProblem && err.ended) { await unlinkZyra(db, link.userId); throw new ZyraProblem('Zyra no longer accepts your key, so I’ve let it go. You can add a new one on Zyra’s page here.', true); }

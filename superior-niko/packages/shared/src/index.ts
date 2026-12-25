@@ -13,6 +13,7 @@ export * from './study';
 export * from './dataSources';
 export * from './browser';
 export * from './browserPage';
+export * from './ahead';
 import { MAP_PROVIDERS, mapPreset, type MapProvider, type MapSource } from './maps';
 
 export type ProviderGroup = 'mail' | 'calendar' | 'notes' | 'automation' | 'messaging' | 'weather' | 'ai';
@@ -383,7 +384,10 @@ export function aiProviderOf(baseUrl?: string): AiKeyInfo['provider'] {
 // Check https://developers.cloudflare.com/workers-ai/models/ for retirement dates before changing.
 export const WORKERS_MODELS = { fast: '@cf/meta/llama-4-scout-17b-16e-instruct,@cf/mistralai/mistral-small-3.1-24b-instruct', large: '@cf/meta/llama-3.3-70b-instruct-fp8-fast' } as const;
 /** appsToAi: on Superior Niko, whether AI may read what the other apps send back (off until the person says so). */
-export interface Permissions { draft: boolean; chatReply: boolean; files: boolean; appsToAi?: boolean }
+/** speakFirst: on Superior Niko, whether it may say what's next without being asked: never, on screen, or aloud too. */
+export type SpeakFirst = 'ask' | 'screen' | 'aloud';
+export const SPEAK_FIRST: SpeakFirst[] = ['ask', 'screen', 'aloud'];
+export interface Permissions { draft: boolean; chatReply: boolean; files: boolean; appsToAi?: boolean; speakFirst?: SpeakFirst }
 
 // ---------------------------------------------------------------- AI options the admin controls
 // Every AI option on the Engine and Voice screens has a stable id. The admin sets which are on for everyone (the

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import { api, Icon } from '@niko/ui';
-import { aiAllowed, justYes, type Brief, type KnLearnedItem } from '@niko/shared';
+import { aiAllowed, guess, justYes, type AheadAnswer, type AheadGo, type KnLearnedItem } from '@niko/shared';
 import { useNiko } from '../niko';
 import { canShareScreen, canUseCamera } from '../sight';
 import { enterFullscreen } from '../fullscreen';
@@ -13,6 +13,7 @@ import { GlanceStack } from '../pages/Glance';
 import { MapCard } from '../pages/Map';
 import { PictureCard } from '../pages/Picture';
 import { BrowserPanel } from '../browser/BrowserPanel';
+import { NextStep, stepsFor, useFacts, type Waiting } from './Ahead';
 import { ChangeCard, type Found } from './Change';
 import { createOrbit, type Orbit } from './orbit.js';
 import './superior.css';
@@ -77,22 +78,9 @@ function pageLine(path: string, m: Mind | null, app: App | undefined): [string, 
 }
 
 const things = (k: number) => (k === 1 ? 'one new thing' : `${k} new things`);
-type Signal = { id: string; key: string; home?: boolean; app?: App; icon?: string; who: string; title: string; sub: string; go: () => void };
-/** Cards beside the orbit for what needs this person, each joined to its app by a line. */
-function Signals({ list, orbit }: { list: Signal[]; orbit: Orbit | null }) {
-  const box = useRef<HTMLDivElement>(null);
-  const ids = list.map((s) => s.key).join();
-  useEffect(() => {
-    const place = () => orbit?.links(innerWidth < 1240 ? [] : [...(box.current?.children ?? [])].map((el, i) => ({ id: list[i]!.id, el: el as HTMLElement })));
-    place(); window.addEventListener('resize', place);
-    return () => { window.removeEventListener('resize', place); orbit?.links([]); orbit?.peek(null); };
-  }, [ids, orbit]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <div id="sn-sig" ref={box}>{list.map((s) => (
-    <button key={s.key} className="sn-sg" onClick={s.go} onPointerEnter={() => orbit?.peek(s.id)} onPointerLeave={() => orbit?.peek(null)} onFocus={() => orbit?.peek(s.id)} onBlur={() => orbit?.peek(null)}>
-      <b>{s.app ? <Logo app={s.app} /> : s.icon ? <Icon name={s.icon} size={18} /> : <Orb home={s.home} />}{s.who}</b><span>{s.title}</span><small>{s.sub}</small>
-    </button>
-  ))}</div>;
-}
+/** The next steps already said aloud in this tab, so reloading the page doesn't say them again. */
+const SAID = 'sn-said-first';
+const saidFirst = (): string[] => { try { return JSON.parse(sessionStorage.getItem(SAID) ?? '[]'); } catch { return []; } };
 
 export function Frame() {
   const n = useNiko();
@@ -104,7 +92,6 @@ export function Frame() {
   const [data, setData] = useState<Base | null>(null);
   const [mind, setMind] = useState<Mind | null>(null);
   const [mindError, setMindError] = useState('');
-  const [brief, setBrief] = useState<Pick<Brief, 'mail' | 'events'> | null>(null);
   const [text, setText] = useState('');
   const [asked, setAsked] = useState('');
   const [told, setTold] = useState('');
@@ -136,7 +123,8 @@ export function Frame() {
     return () => { window.clearInterval(t); document.removeEventListener('visibilitychange', load); };
   }, [reload]);
   useEffect(() => { if (data && !locked) void loadMind(); }, [data?.linked, data?.home, locked, loadMind]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (data?.connected && !locked) api<Brief>(`/brief?parts=mail,events&tz=${new Date().getTimezoneOffset()}`).then(setBrief).catch(() => undefined); }, [data?.connected, locked]);
+  const first = n.me?.permissions?.speakFirst ?? 'screen';
+  const see = useFacts(!!data && !locked && (data.connected || apps.some((x) => x.on && x.reads?.linked)), first !== 'ask');
 
   // ---------------------------------------------------------------- the orbit
   useEffect(() => {
@@ -156,9 +144,38 @@ export function Frame() {
   // ---------------------------------------------------------------- asking
   const open = useCallback((a: App, screen?: string) => { n.dismissReply(); setAsked(''); setTold(''); nav(pageOf(a, screen)); }, [n, nav]);
   const goTo = useCallback((to: string) => { n.dismissReply(); setAsked(''); setTold(''); setShow(false); nav(to); root.current?.scrollTo(0, 0); }, [n, nav]);
+  const act = useCallback((d: AheadGo) => { if ('ask' in d) void n.ask(d.ask); else if (d.title) n.openItem(d.to, d.title); else { n.dismissReply(); nav('/' + d.to); } }, [n, nav]);
+  // Thinking ahead: while the words are still coming in, what they ask for is worked out from what was already looked up.
+  // Only ever looking: anything that changes something waits for the whole sentence, then for the person's yes.
+  const [early, setEarly] = useState<{ q: string; a: AheadAnswer } | null>(null), earlyRef = useRef(early); earlyRef.current = early;
+  const [hint, setHint] = useState<{ text: string; kind?: 'ok' | 'stop' } | null>(null), topic = useRef<'free' | 'on' | null>(null), [got, setGot] = useState<AheadAnswer | null>(null);
+  const warm = useRef(0), clear = useRef<number | undefined>(undefined), said1 = useRef<{ words: string; typed: boolean } | null>(null);
+  const listen = useCallback((words: string, typed = false): boolean => {
+    window.clearTimeout(clear.current);
+    if (!words.trim()) { said1.current = null; setHint(null); clear.current = window.setTimeout(() => setEarly(null), typed ? 0 : 1500); return false; }
+    said1.current = { words, typed };
+    see.load(3 * 60_000);
+    // Niko's own reading of the day starts now rather than once the question is sent.
+    if (data?.connected && Date.now() - warm.current > 150_000) { warm.current = Date.now(); void api(`/brief/warm?tz=${new Date().getTimezoneOffset()}`, { method: 'POST' }).catch(() => undefined); }
+    const g = guess(words, see.fresh(), Date.now(), topic.current);
+    if (g?.kind === 'look') { setEarly({ q: words, a: g.answer }); setFound({ for: g.answer.text, rows: g.answer.rows }); setHint({ text: `Answered while you were still ${typed ? 'typing' : 'talking'}`, kind: 'ok' }); return true; }
+    setEarly(null); setHint(g ? { text: `${g.name}: I’ll show you first. Nothing happens until you ${g.tap ? 'tap' : 'say so'}.`, kind: 'stop' } : typed ? null : { text: 'Listening…' });
+    return false;
+  }, [see.load, see.fresh, data?.connected]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { n.setPartialHandler(listen); return () => n.setPartialHandler(null); }, [listen]); // eslint-disable-line react-hooks/exhaustive-deps
+  // What was being looked up came in while they are still talking.
+  useEffect(() => { if (said1.current && !earlyRef.current) listen(said1.current.words, said1.current.typed); }, [see.facts]); // eslint-disable-line react-hooks/exhaustive-deps
   // Said or typed: opening an app, or one of these pages. Everything else goes on to Niko as usual.
   useEffect(() => {
     n.setCommandHandler((p) => {
+      const g = guess(p, see.fresh(), Date.now(), topic.current);
+      topic.current = g?.kind === 'look' ? g.topic : null; setHint(null); setGot(null);
+      if (g?.kind === 'look') {
+        const { text: t, rows, own } = g.answer;
+        setAsked(earlyRef.current?.q ?? p); setTold(''); setEarly(null); setGot(g.answer); setFound({ for: t, rows });
+        n.answer(p, t, own && !n.me?.permissions?.appsToAi); return true;
+      }
+      setEarly(null);
       const page = PAGES.find(([, , re]) => re.test(p));
       // A story, asked for in words: its page opens with the topic filled in.
       const told = STORY.exec(p), tales = told && apps.find((x) => x.on && x.stories);
@@ -172,7 +189,7 @@ export function Frame() {
       return false;
     });
     return () => n.setCommandHandler(null);
-  }, [apps, open, goTo]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [apps, open, goTo, see.fresh, n.me?.permissions?.appsToAi]); // eslint-disable-line react-hooks/exhaustive-deps
   // What an app sent back for an answer, or a change prepared there: shown under the answer it belongs to.
   const [found, setFound] = useState<Found | null>(null);
   useEffect(() => { const on = (e: Event) => setFound((e as CustomEvent<Found>).detail); window.addEventListener('niko:found', on); return () => window.removeEventListener('niko:found', on); }, []);
@@ -185,7 +202,7 @@ export function Frame() {
   }, [apps, nav]);
   // The question being answered, typed or spoken: Niko shows it in quotes while it thinks.
   useEffect(() => { if (n.mode === 'thinking' && n.line.startsWith('“')) { setAsked(n.line.slice(1, -1)); setTold(''); setShow(false); if (innerWidth < 961) root.current?.scrollTo(0, 0); } }, [n.mode, n.line]);
-  const submit = (e: FormEvent) => { e.preventDefault(); const t = text.trim(); if (!t) return; setText(''); n.typing(false); input.current?.blur(); void n.ask(t); };
+  const submit = (e: FormEvent) => { e.preventDefault(); const t = text.trim(); if (!t) return; setText(''); said1.current = null; setHint(null); n.typing(false); input.current?.blur(); void n.ask(t); };
   const type = (t: string) => { setText(t); input.current?.focus(); };
 
   // ---------------------------------------------------------------- what is on screen
@@ -194,35 +211,44 @@ export function Frame() {
   const big = n.browser ? <BrowserPanel s={n.browser} d={n.browserDriver} phone={innerWidth < 901} onClose={n.closeBrowser} onHandToNiko={n.handToNiko} /> : n.map ? <MapCard v={n.map} tabbable /> : n.picture ? <PictureCard pic={n.picture} tabbable /> : null;
   const home = pathname === '/' && !big;
   const busyTasks = n.jobs.length > 0 || n.tasks.some((t) => t.status === 'running' || Date.now() - t.updated < 86_400_000);
-  const talk = !home || !!n.reply || (!!told && found?.for === told) || thinking || !!n.sight || busyTasks;
+  const talk = !home || !!early || !!n.reply || (!!told && found?.for === told) || thinking || !!n.sight || busyTasks;
   const [page, note] = home ? ['', null] : pageLine(pathname, mind, app);
-  const said = n.reply ?? (thinking ? '' : told || page);
+  const said = early?.a.text ?? n.reply ?? (thinking ? '' : told || page);
 
   const a = n.me?.access;
   const days = a?.kind === 'trial' && a.until ? Math.max(1, Math.ceil((Date.parse(a.until) - Date.now()) / 86400_000)) : 0;
   const offers = mind?.offers.length ?? 0, fromHome = mind?.offers.filter((o) => o.from === 'home').length ?? 0, fromNiko = offers - fromHome;
   const setup = !!a && Date.now() - Date.parse(a.since) < 14 * 86400_000;
   const nikoApp = apps.find((x) => x.slug === 'niko');
-  const next = brief?.events.find((e) => !e.allDay && e.start > Date.now() - 600_000), mail = brief?.mail[0];
-  const signals = ([
-    days > 0 && days <= 3 && { key: 'trial', id: '', icon: 'user', who: 'Your plan', title: days === 1 ? 'Your free trial ends today' : `Your free trial ends in ${days} days`, sub: 'Choose a plan to keep going', go: () => nav('/account') },
-    mail && { key: `m${mail.id}`, id: '', icon: 'mail', who: mail.source, title: `${mail.from} is waiting for a reply`, sub: mail.subject, go: () => nav('/inbox') },
-    next && { key: `e${next.id}`, id: '', icon: 'calendar', who: next.source, title: next.title, sub: `Next, at ${next.time}`, go: () => nav('/calendar') },
-    fromNiko > 0 && { key: 'offers', id: 'linked-niko', who: 'Niko', title: `Niko has ${things(fromNiko)} for me`, sub: 'You decide what I keep', go: () => goTo('/mind') },
-    fromHome > 0 && { key: 'home', id: 'home-niko', home: true, who: 'Niko at home', title: `Niko at home has ${things(fromHome)} for me`, sub: 'You decide what I keep', go: () => goTo('/mind') },
-    ...apps.filter((x) => x.fresh && x.on).map((x) => ({ key: `n${x.slug}`, id: x.slug, app: x, who: x.name, title: 'New from the studio', sub: x.kind, go: () => open(x) })),
-    setup && data?.canLink && !data.linked && { key: 'link', id: 'linked-niko', app: nikoApp, who: 'Niko', title: 'Link your Niko', sub: 'I’ll learn what it already knows about you', go: () => goTo('/mind') },
-    setup && data && !data.connected && { key: 'connect', id: '', icon: 'mail', who: 'Mail and calendar', title: 'Connect your mail and calendar', sub: 'Then I can brief you', go: () => nav('/connections') },
-  ].filter(Boolean) as Signal[]).slice(0, 3);
+  const waiting = ([
+    days > 0 && days <= 3 && { key: 'trial', icon: <Icon name="user" size={18} />, title: days === 1 ? 'Your free trial ends today' : `Your free trial ends in ${days} days`, sub: 'Choose a plan to keep going', go: () => nav('/account') },
+    ...(see.facts?.mail ?? []).slice(0, 2).map((m) => ({ key: `m${m.id}`, icon: <Icon name="mail" size={18} />, title: `${m.from} is waiting for a reply`, sub: m.subject, go: () => n.openItem('inbox', m.subject) })),
+    fromNiko > 0 && { key: 'offers', icon: <Orb />, title: `Niko has ${things(fromNiko)} for me`, sub: 'You decide what I keep', go: () => goTo('/mind') },
+    fromHome > 0 && { key: 'home', icon: <Orb home />, title: `Niko at home has ${things(fromHome)} for me`, sub: 'You decide what I keep', go: () => goTo('/mind') },
+    ...apps.filter((x) => x.fresh && x.on).map((x) => ({ key: `n${x.slug}`, icon: <Logo app={x} />, title: `${x.name} is new from the studio`, sub: x.kind, go: () => open(x) })),
+    setup && data && !data.connected && { key: 'connect', icon: <Icon name="mail" size={18} />, title: 'Connect your mail and calendar', sub: 'Then I can tell you what’s next', go: () => nav('/connections') },
+    setup && data?.canLink && !data.linked && { key: 'link', icon: nikoApp ? <Logo app={nikoApp} /> : <Orb />, title: 'Link your Niko', sub: 'I’ll learn what it already knows about you', go: () => goTo('/mind') },
+  ].filter(Boolean) as Waiting[]);
   const h = new Date().getHours(), name = n.me?.name?.split(' ')[0];
-  const greeting = `${h < 5 || h >= 18 ? 'Good evening' : h < 12 ? 'Good morning' : 'Good afternoon'}${name ? `, ${name}` : ''}.${data ? ` ${['Nothing needs', 'One thing needs', 'Two things need', 'Three things need'][signals.length]} you.` : ''}`;
+  const greeting = `${h < 5 || h >= 18 ? 'Good evening' : h < 12 ? 'Good morning' : 'Good afternoon'}${name ? `, ${name}` : ''}.`;
+  const [later, setLater] = useState<ReadonlySet<string>>(new Set());
+  const ahead = stepsFor(see, later, apps.some((x) => x.on && x.stories), waiting, act, greeting);
+  const showNext = home && !talk && !locked && first !== 'ask' && !!data;
+  // Said aloud too, when chosen: once each, by day, while Home is on screen and nothing else is going on.
+  const sayKey = see.moved?.key ?? ahead.step?.key;
+  useEffect(() => {
+    if (first !== 'aloud' || !showNext || !see.ready || !sayKey || n.mode !== 'idle' || h < 7 || h >= 22 || document.visibilityState !== 'visible' || saidFirst().includes(sayKey)) return;
+    if (n.speakUp(`${ahead.hi} ${ahead.step?.text ?? ''}`.trim(), (ahead.own || !!ahead.step?.own) && !n.me?.permissions?.appsToAi)) try { sessionStorage.setItem(SAID, JSON.stringify([...saidFirst().slice(-50), sayKey])); } catch { /* private mode */ }
+  }, [first, showNext, sayKey, n.mode, see.now]); // eslint-disable-line react-hooks/exhaustive-deps
+  // An answer can end with what to do next: its own, or else the step waiting on Home.
+  const onward = !n.reply || thinking ? null : got?.next && got.text === n.reply ? { label: got.next.label, go: () => act(got.next!.do) } : first !== 'ask' && see.facts && ahead.step ? { label: `Next: ${ahead.step.text.replace(/\.$/, '')}`, go: () => { setLater(new Set([...later, ahead.step!.key])); ahead.step!.go(); } } : null;
 
   const off = n.me?.aiOff ?? [];
   const sights = (['camera', 'screen', 'photo'] as const).filter((k) => aiAllowed(off, `ag:sight:${k}`) && (k === 'photo' || (k === 'camera' ? canUseCamera() : canShareScreen())));
   const more = (app ? apps.filter((x) => x.on && x.slug !== app.slug && x.group === app.group) : apps.filter((x) => x.on)).slice(0, 2).map((x) => `Open ${x.name}`);
   const chips = home ? [...(apps.some((x) => x.on && x.stories) ? ['Read me a bedtime story'] : []), 'Brief me', 'What have you learned?', 'What can you open?', ...more, 'What can you do?'] : app ? [...more, 'Home'] : ['Brief me', 'What can you do?', 'Home'];
   // A card stays up when the answer to it was only "yes": it still waits for the tap.
-  const mineNow = !!found && found.for === said, waiting = !!found && found.change?.kind === 'card' && !mineNow && !!n.reply && justYes(asked);
+  const mineNow = !!found && found.for === said, pending = !!found && found.change?.kind === 'card' && !mineNow && !!n.reply && justYes(asked);
   const shared: Shared = { apps, linked: !!data?.linked, ready: !!data, mind, mindError, reload, loadMind, open, tell: (t) => { n.dismissReply(); setAsked(''); setTold(t); } };
   const tone = app ? { '--h': hue(app.hex).toFixed(0), '--s': `${Math.max(30, Math.min(95, sat(app.hex))).toFixed(0)}%` } as CSSProperties : undefined;
   return (
@@ -236,24 +262,26 @@ export function Frame() {
           <nav id="sn-pages" aria-label="Pages">{PAGES.map(([to, label], i) => <NavLink key={to} to={to} end={to !== '/apps'} className="sn-b" style={{ '--i': i } as CSSProperties} onClick={(e) => { e.preventDefault(); setMenu(false); goTo(to); }}>{to === '/mind' && offers ? `Mind (${offers})` : label}</NavLink>)}<Link to="/account" className="sn-b sn-set" style={{ '--i': PAGES.length } as CSSProperties} aria-label="Settings"><Icon name="user" size={19} /><span className="sn-setl">Settings</span></Link></nav>
         </>}
       </header>
-      <main className={(home ? 'sn-home' : '') + (talk ? ' sn-talk' : '')}>
+      <main className={(home ? 'sn-home' : '') + (talk || showNext ? ' sn-talk' : '') + (showNext ? ' sn-ahead' : '')}>
         <section className="sn-stage" aria-label={home ? 'Home' : 'Page'}>
-          {home ? <><div className="sn-well" />{!talk && !locked && <Signals list={signals} orbit={orbit} />}</> : big ? <div className="sn-view sn-bigview">{big}</div> : <Outlet context={shared} />}
+          {home ? <div className="sn-well" /> : big ? <div className="sn-view sn-bigview">{big}</div> : <Outlet context={shared} />}
         </section>
         <aside className="sn-side">
           {!home && <div className="sn-slot" />}
           <div className="sn-panel" aria-live="polite">
             {locked ? <><h1>Niko is locked.</h1>{n.lockAsk ? <LockEntry /> : <div className="sn-row"><button className="sn-b sn-p" onClick={() => n.requestUnlock()}>Unlock</button></div>}</>
-              : home && !talk ? <h1>{n.mode === 'idle' ? greeting : n.line}</h1>
+              : showNext && (n.mode === 'idle' || n.label === 'Standing by' || n.mode === 'speaking') ? !see.ready ? <h1>{greeting}</h1> : <NextStep a={ahead} onLater={(k) => setLater(new Set([...later, k]))} />
+              : home && !talk ? <h1>{n.mode === 'idle' ? (first === 'ask' ? 'I’m here when you need me.' : greeting) : n.line}</h1>
               : <>
-                {asked && (n.reply || thinking) && <p className="sn-you">{asked}</p>}
+                {early ? <p className="sn-you">{early.q}…</p> : asked && (n.reply || thinking) && <p className="sn-you">{asked}</p>}
                 {thinking && <div className="sn-card"><ul className="sn-steps">{(n.steps.length ? n.steps : ['Thinking it over']).map((s, i, all) => <li key={i} className={i === all.length - 1 ? 'sn-now' : ''}><span>{s}</span></li>)}</ul></div>}
                 {n.reply && n.steps.length > 0 && !thinking && <p className="sn-you sn-s">{[...new Set(n.steps)].join(', ')}</p>}
                 {said && <Said text={said} />}
                 {mineNow && found.rows.length > 0 && <div className="sn-card"><Rows items={found.rows} /></div>}
-                {(mineNow || waiting) && (found.change || found.back) && <ChangeCard key={found.for + (found.back ?? '')} f={found} show={showChange} />}
+                {(mineNow || pending) && (found.change || found.back) && <ChangeCard key={found.for + (found.back ?? '')} f={found} show={showChange} />}
                 {n.reply && n.voiceProblem && <p className="sn-you sn-s">Your first voice couldn’t speak, so I used the next one. <Link to="/voice">Voice settings</Link></p>}
-                {(mineNow || waiting) && found.change ? null : n.reply ? <ResumeRow /> : !thinking && note && <div className="sn-card sn-note">{note}</div>}
+                {(mineNow || pending) && found.change ? null : n.reply ? <ResumeRow /> : !thinking && note && <div className="sn-card sn-note">{note}</div>}
+                {onward && !early && <div className="sn-row"><button className="sn-b" onClick={onward.go}>{onward.label}</button></div>}
                 <div className="sn-extras"><AnswerCards onCorrect={() => type('No, ')} /></div>
               </>}
             {!locked && n.habitAsk && <><p>{n.line}</p><HabitRow /></>}
@@ -270,10 +298,11 @@ export function Frame() {
           {chips.map((t) => <button key={t} className="sn-b" onClick={() => void n.ask(t)}>{t}</button>)}
           {home && (n.sight || sights.length > 0) && <button className="sn-b" onClick={() => (n.sight ? n.stopShowing() : setShow(!show))} aria-expanded={n.sight ? undefined : show}>{n.sight ? 'Stop showing Niko' : 'Show Niko something'}</button>}
         </div>
+        {hint && <p className={'sn-hint' + (hint.kind ? ` sn-${hint.kind}` : '')} role="status">{hint.text}</p>}
         <div className="sn-askw" ref={askw}><i className="sn-glow" aria-hidden="true"><i /></i>
           <form className="sn-ask" onSubmit={submit}>
             <button type="button" className="sn-orb" aria-label="Superior Niko. Go home" onClick={() => goTo('/')} />
-            <input ref={input} value={text} onChange={(e) => { setText(e.target.value); n.typing(!!e.target.value, true); }} onFocus={() => setFocus(true)} onBlur={() => { setFocus(false); n.typing(false); }} autoComplete="off" maxLength={2000} placeholder="Ask Niko anything" aria-label="Ask Niko" />
+            <input ref={input} value={text} onChange={(e) => { setText(e.target.value); n.typing(!!e.target.value, true); listen(e.target.value, true); }} onFocus={() => setFocus(true)} onBlur={() => { setFocus(false); n.typing(false); }} autoComplete="off" maxLength={2000} placeholder="Ask Niko anything" aria-label="Ask Niko" />
             {n.mode === 'thinking' || n.mode === 'speaking' ? <button type="button" className="sn-ib" onClick={n.stop} aria-label="Stop"><Icon name="stop" /></button> : <MicButton size={21} live={n.mode === 'listening'} label="Speak to Niko" />}
             <button className="sn-ib sn-go" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" /></svg></button>
           </form>
