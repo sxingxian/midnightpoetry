@@ -16,12 +16,15 @@ import { appsFor, homeLinkOn, text } from '../studio';
 import { readPass } from '../mcpTools';
 import { linkZyra, stopChanges, unlinkZyra, zyraLink, zyraOf, ZyraProblem } from '../zyra';
 import { resumeZyra, runZyra, zyraPass } from '../zyraChange';
+import { alerts } from './alerts';
 import { homeCode, homeOf, homeOffers } from './home';
 import { notesStore, syncNotes } from './knowledge';
 
 type C = Context<AppEnv>;
 export const superior = new Hono<AppEnv>();
 superior.use('*', async (c, next) => { if (!isSuperior(c.env)) return c.json({ error: 'Not found.' }, 404); await next(); });
+
+superior.route('/alerts', alerts);
 
 const mine = (c: C) => appsFor(c.env, c.get('db'), c.get('user'), c.get('site').host, (p) => c.executionCtx.waitUntil(p));
 const canLink = (c: C) => !!c.env.NIKO_URL && !!c.env.LINK_SECRET;
@@ -234,7 +237,7 @@ superior.delete('/home', async (c) => {
 
 // ---------------------------------------------------------------- Activity: this person's own entries, in plain words
 const SAID: Record<string, string> = {
-  'superior.open': 'Opened', 'superior.app_on': 'Switched on', 'superior.app_off': 'Switched off', 'superior.app_linked': 'Let Niko read', 'superior.app_unlinked': 'Stopped Niko reading', 'superior.changes_on': 'Let Niko prepare changes in', 'superior.changes_off': 'Stopped Niko changing', 'superior.shift_moved': 'You moved a shift in', 'superior.shift_added': 'You added a shift in', 'superior.read': 'Looked something up in', 'superior.watch': 'Checked what’s coming up in', 'superior.kept': 'Kept a note from Niko', 'superior.declined': 'Turned down a note from Niko',
+  'superior.open': 'Opened', 'superior.app_on': 'Switched on', 'superior.app_off': 'Switched off', 'superior.app_linked': 'Let Niko read', 'superior.app_unlinked': 'Stopped Niko reading', 'superior.changes_on': 'Let Niko prepare changes in', 'superior.changes_off': 'Stopped Niko changing', 'superior.shift_moved': 'You moved a shift in', 'superior.shift_added': 'You added a shift in', 'superior.read': 'Looked something up in', 'superior.watch': 'Checked what’s coming up in', 'superior.alerts_on': 'Turned on alerts on a device', 'superior.alerts_off': 'Turned off alerts on a device', 'superior.kept': 'Kept a note from Niko', 'superior.declined': 'Turned down a note from Niko',
   'superior.linked': 'Linked Niko', 'superior.unlinked': 'Ended the link with Niko', 'superior.home_linked': 'Linked Niko at home', 'superior.home_unlinked': 'Ended the link with Niko at home', 'signup.joined': 'Joined Superior Niko', 'invite.accepted': 'Joined from an invite',
 };
 superior.get('/activity', async (c) => {

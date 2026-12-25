@@ -5,6 +5,7 @@ import { passkeyError } from '../passkeyError';
 import { KOKORO_DOWNLOAD_MB, kokoroDownload, kokoroReady, kokoroRemove, kokoroSpeak, kokoroSpeed, kokoroSupported, kokoroTooSlow } from '../kokoro';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { AlertRows } from '../superior/Alerts';
 import { SPEAK_FIRST, AI_PRESETS, aiProviderOf, brainOrder, thinkOrder, MAX_AI_KEYS, NOT_CHAT, presetOf, type AiKeyInfo, type BrainEntry, type BrainRest } from '@niko/shared';
 import { backgroundInfo, designInfo, type CalendarLink } from '@niko/shared';
 import { cleanGlancePrefs, GLANCE_LIMIT_DEFAULTS, GLANCE_PART_NAMES, GLANCE_PARTS, GLANCE_REMIND_STEPS, GLANCE_STEPS, glanceEvery, type GlancePart, type GlancePrefs } from '@niko/shared';
@@ -274,12 +275,13 @@ export function Connections() {
           {groups.map((g) => <button key={g.id} aria-pressed={tab === g.id} onClick={() => setTab(g.id)}>{g.name}</button>)}
         </div>
         <section className="g cph-list" aria-label="Connections of this type">{tab === 'weather' ? weatherRow : [...list.filter((p) => p.group === tab).map(rowFor), ...(tab === 'automation' && toolsRow ? [toolsRow] : [])]}</section>
-        <section className="g cph-list perms" aria-label="What Niko may do">{permRows}</section>
+        <section className="g cph-list perms" aria-label="What Niko may do">{permRows}</section>{SUPERIOR && <section className="g cph-list perms" aria-label="When Niko is closed"><AlertRows quiet={speaks === 'ask'} /></section>}
       </> : (
         <div className="cols conn">
           <div className="stack">
             {panel('mail')}
             <section className="g panel" aria-label="What Niko may do"><header><h2>What Niko may do</h2></header>{permRows}</section>
+            {SUPERIOR && <section className="g panel" aria-label="When Niko is closed"><header><h2>When Niko is closed</h2></header><AlertRows quiet={speaks === 'ask'} /></section>}
           </div>
           <div className="stack">{panel('calendar')}{panel('notes')}</div>
           <div className="stack">{panel('automation')}{panel('messaging')}{panel('weather')}</div>

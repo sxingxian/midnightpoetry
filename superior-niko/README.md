@@ -26,6 +26,13 @@ answer it early when all of its words are understood; anything else goes to the 
 Connections has "When Niko speaks first": only when asked, on screen (the start), or out loud too. An answer's first sentence is spoken while
 the voice for the rest is being made. Listening through a cloud service has no words until the person stops, so there it can't answer early.
 
+**Alerts while it's closed.** In Settings, Connections, "When Niko is closed", a person can turn on alerts for the browser they are using: a
+plan today or tomorrow moves, two things overlap, rain just before something, and a morning summary (off at first). The words come from fixed
+rules (`packages/shared/src/alerts.ts`), never AI. The person's AgentKeeper looks at their calendar, Zyra and the rain about every 15 minutes
+from 07:00 to 22:00 (`apps/api/src/alertWatch.ts`), and stops when no device wants alerts. An alert can be that late, and up to about 25
+minutes for calendars added by link, which are read at most every 10 minutes. iPhones and iPads need Niko on the Home Screen. The signing key
+is made by itself the first time; there is nothing to set up. Each look wakes the database, so use a paid Neon plan before many people do this.
+
 **For the next apps.** An app should tell Niko what the person may do, any warnings, and who will be told, so its rules are not copied here. Zyra gives the role, groups and limits; comparing with the limits is the one part done here (`overLimits`).
 
 **What other apps send back, and AI.** Settings → Connections → "Let AI read what my other apps send back", off to begin with. Off: the AI sees the question and picks the days, code writes the answer, only voices that run on the device may say it, and the conversation keeps a placeholder. On: the AI reads it and writes the answer. Switching it off, or ending the link, clears the conversation so far.

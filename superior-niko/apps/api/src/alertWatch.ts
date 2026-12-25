@@ -1,0 +1,71 @@
+// Alerts while Niko is closed: one look at the person's day, run by their AgentKeeper about every 15 minutes, 07:00 to
+// 22:00 where they are. It only reads, uses no AI, and stops by itself when no device wants alerts. What it keeps between
+// looks is sealed: when today's and tomorrow's events start (by a scrambled id, never a title) and what it already said.
+import { and, eq, gt } from 'drizzle-orm';
+import { appSettings, createDb, pushDevices, sessions, users, type Db, type User } from '@niko/db';
+import { accessState, ALERT_LIMITS, alertDay, alertHours, alertsFor, alertUntil, cleanAlertPrefs, cleanPayments, lastingIds, localParts, morningDue, nextCheck, type AheadFacts, type Alert, type Permissions } from '@niko/shared';
+import { isSuperior, type Env } from './env';
+import { seal, sha256, unseal } from './lib/crypto';
+import { sendPush, type PushSub } from './push';
+
+export interface KeptWatch { userId: string; next: number; day?: string; sent?: number; morning?: string; sealed?: string }
+interface Seen { at: Record<string, number>; told: string[]; moved: { h: string; from: number; at: number }[] }
+/** How the facts are read: the same as for Home (routes/app.ts gives it, at start-up). */
+export type ReadFacts = (env: Env, db: Db, u: User, tz: number) => Promise<AheadFacts>;
+export const scramble = async (userId: string, id: string) => (await sha256(`${userId}|${id}`)).slice(0, 24);
+/** Who sends it, as the delivery services ask. */
+const SITE = 'https://app.midnightpoetry.studio';
+
+/** This person's devices, only from sign-ins that still hold. */
+export const devicesOf = (db: Db, userId: string) => db.select({ id: pushDevices.id, sessionId: pushDevices.sessionId, name: pushDevices.name, sub: pushDevices.sub, createdAt: pushDevices.createdAt }).from(pushDevices)
+  .innerJoin(sessions, eq(sessions.id, pushDevices.sessionId)).where(and(eq(pushDevices.userId, userId), gt(sessions.expiresAt, new Date())));
+/** To every device given; how many took it. A browser that no longer takes alerts is forgotten. */
+export async function deliver(env: Env, db: Db, to: { id: string; sub: string }[], m: { title: string; body: string; tag: string }): Promise<number> {
+  const r = await Promise.all(to.map(async (d) => {
+    const sub = await unseal<PushSub>(env.ENCRYPTION_KEY, d.sub).catch(() => null), how = sub ? await sendPush(env, db, sub, m, SITE) : 'gone';
+    if (how === 'gone') await db.delete(pushDevices).where(eq(pushDevices.id, d.id));
+    return how === 'sent';
+  }));
+  return r.filter(Boolean).length;
+}
+/** Events an alert has said moved in the last three hours, for Home to say the same when it is opened. */
+export async function movedOf(env: Env, w: KeptWatch | undefined, now: number): Promise<{ h: string; from: number }[]> {
+  const s = w?.sealed ? await unseal<Seen>(env.ENCRYPTION_KEY, w.sealed).catch(() => null) : null;
+  return (s?.moved ?? []).filter((m) => now - m.at < 3 * 3600_000).map(({ h, from }) => ({ h, from }));
+}
+
+/** One look. Gives back what to keep and when to look next, or null when there is nothing to do any more. */
+export async function watchStep(env: Env, w: KeptWatch, now: number, read: ReadFacts): Promise<KeptWatch | null> {
+  if (!isSuperior(env)) return null;
+  const db = createDb(env.DATABASE_URL), [u] = await db.select().from(users).where(eq(users.id, w.userId)).limit(1);
+  const perm = (u?.permissions ?? {}) as Partial<Permissions>, devices = u?.status === 'active' && perm.speakFirst !== 'ask' ? await devicesOf(db, u.id) : [];
+  if (!u || !devices.length) return null;
+  const p = cleanAlertPrefs(perm.alerts), next = nextCheck(p, now), day = alertDay(now, p.zone), hours = alertHours(now, p.zone), summary = morningDue(p, now, w.morning);
+  // No plan or free time left: nothing is read; looked at again later, in case they come back.
+  const pay = (await db.select().from(appSettings).where(eq(appSettings.key, 'payments')).limit(1))[0];
+  if (!accessState(u, cleanPayments(pay?.value).graceDays).has) return { ...w, next: Math.max(next, now + 6 * 3600_000) };
+  if (!hours && !summary) return { ...w, next };
+
+  const l = localParts(now, p.zone), f = await read(env, db, u, Math.floor(now / 60_000) - Date.UTC(l.y, l.mo - 1, l.d, 0, l.mins) / 60_000);
+  const seen = (w.sealed ? await unseal<Seen>(env.ENCRYPTION_KEY, w.sealed).catch(() => null) : null) ?? { at: {}, told: [], moved: [] };
+  const lasting = lastingIds(f.events), hash = new Map(await Promise.all([...new Set(lasting.values())].map(async (id) => [id, await scramble(u.id, id)] as const)));
+  const found = alertsFor(f, (id) => seen.at[hash.get(id)!], now, hours ? p : { ...p, moved: false, overlap: false, rain: false }, summary);
+
+  let sent = w.day === day ? w.sent ?? 0 : 0, morning = w.morning, missed = false;
+  const told = [...seen.told], moved = seen.moved.filter((m) => now - m.at < 3 * 3600_000);
+  for (const a of found) {
+    const key = await scramble(u.id, a.key);
+    if (told.includes(key) || (a.kind !== 'morning' && sent >= ALERT_LIMITS.day)) continue;
+    // Not taken by any device just now: it is said at the next look instead.
+    if (!(await deliver(env, db, devices, { title: a.title, body: a.body, tag: a.kind }))) { missed = true; continue; }
+    told.push(key);
+    if (a.kind === 'morning') morning = day; else sent++;
+    const m = a.kind === 'moved' ? f.events.find((e) => a.key === movedKey(e)) : undefined;
+    if (m) { const h = hash.get(lasting.get(m.id)!)!; moved.push({ h, from: seen.at[h]!, at: now }); }
+  }
+  // When the calendar couldn't be read, or an alert didn't get through, the last known times stay to compare with.
+  const until = alertUntil(now, p.zone), at = f.calendar === 'ok' && !missed ? Object.fromEntries(f.events.filter((e) => !e.allDay && e.start < until).slice(0, 60).map((e) => [hash.get(lasting.get(e.id)!)!, e.start])) : seen.at;
+  const keep: Seen = { at, told: told.slice(-60), moved: moved.slice(-6) };
+  return { userId: u.id, next, day, sent, ...(morning ? { morning } : {}), sealed: await seal(env.ENCRYPTION_KEY, keep) };
+}
+const movedKey = (e: { id: string; start: number }): Alert['key'] => `moved${e.id}|${e.start}`;

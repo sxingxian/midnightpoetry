@@ -2,8 +2,8 @@
 // a time. Each round is one alarm: one brain call and the tools it asks for, so every round gets its own allowance of
 // outside calls (50 on the Workers free plan) and its own time. No cron schedules are used. Tasks only read and draft,
 // like answers: drafted replies wait on the task's card for the person's OK.
-// The same keeper runs their learning-while-away sessions (studyKeeper.ts). A Durable Object has one alarm, so it is
-// always set to whichever comes first: the next task round or the next study step.
+// The same keeper runs their learning-while-away sessions (studyKeeper.ts) and, on Superior Niko, the looks at their day
+// for alerts (alertWatch.ts). A Durable Object has one alarm, so it is always set to whichever comes first.
 import { eq } from 'drizzle-orm';
 import { createDb, users } from '@niko/db';
 import { aiAllowed, type Brief, type TaskInfo } from '@niko/shared';
@@ -13,6 +13,7 @@ import { act, type AgentMsg } from './brains';
 import { runCalls } from './agent';
 import { agentTools } from './agentTools';
 import { usableFor } from './datasources';
+import { movedOf, type KeptWatch } from './alertWatch';
 import { armedState, shownState, studyStep, type KeptStudy } from './studyKeeper';
 
 export const TASK_LIMITS = { rounds: 12, running: 2, kept: 10, resultChars: 3000, convoChars: 60_000, steps: 40 };
@@ -30,6 +31,10 @@ function trimConvo(convo: AgentMsg[]): AgentMsg[] {
   });
 }
 
+/** One look for alerts. index.ts gives it at start-up, because it reads the day the way the app's routes do. */
+let look: ((env: Env, w: KeptWatch, now: number) => Promise<KeptWatch | null>) | null = null;
+export const setLook = (f: NonNullable<typeof look>) => { look = f; };
+
 export class AgentKeeper {
   constructor(private readonly ctx: DurableObjectState, private readonly env: Env) {}
 
@@ -37,11 +42,11 @@ export class AgentKeeper {
     return [...(await this.ctx.storage.list<Task>({ prefix: 't:' })).values()].sort((a, b) => b.created - a.created);
   }
 
-  /** Sets the one alarm to whichever comes first: a running task's next round or the next study step. */
+  /** Sets the one alarm to whichever comes first: a running task's next round, the next study step or the next look. */
   private async book(): Promise<void> {
     const study = await this.ctx.storage.get<KeptStudy>('study');
     const taskAt = (await this.all()).some((x) => x.status === 'running') ? Date.now() + 500 : Infinity;
-    const at = Math.min(taskAt, study?.next ?? Infinity);
+    const at = Math.min(taskAt, study?.next ?? Infinity, (await this.ctx.storage.get<KeptWatch>('watch'))?.next ?? Infinity);
     if (Number.isFinite(at)) await this.ctx.storage.setAlarm(at); else await this.ctx.storage.deleteAlarm();
   }
 
@@ -49,6 +54,7 @@ export class AgentKeeper {
     const path = new URL(req.url).pathname;
     const body = (await req.json().catch(() => ({}))) as Record<string, any>;
     if (path.startsWith('/study/')) return this.study(path, body);
+    if (path.startsWith('/watch/')) return this.watch(path, body);
     const tasks = await this.all();
     if (path === '/list') return Response.json({ tasks: tasks.map(info) });
     if (path === '/start') {
@@ -97,6 +103,16 @@ export class AgentKeeper {
     return Response.json({ error: 'Unknown.' }, { status: 404 });
   }
 
+  /** /watch/arm looks again now (a device or a choice changed), /watch/moved says what an alert has said moved. */
+  private async watch(path: string, body: Record<string, any>): Promise<Response> {
+    const kept = await this.ctx.storage.get<KeptWatch>('watch');
+    if (path === '/watch/moved') return Response.json({ moved: await movedOf(this.env, kept, Date.now()) });
+    if (path !== '/watch/arm' || typeof body.userId !== 'string') return Response.json({ error: 'Unknown.' }, { status: 404 });
+    await this.ctx.storage.put('watch', { ...kept, userId: body.userId, next: Date.now() + 1000 });
+    await this.book();
+    return Response.json({ ok: true });
+  }
+
   async alarm(): Promise<void> {
     // The task that waited longest gets this round; the next alarm takes the next one.
     const t = (await this.all()).filter((x) => x.status === 'running').sort((a, b) => a.updated - b.updated)[0];
@@ -110,7 +126,14 @@ export class AgentKeeper {
     }
     // A study step that is due, on an alarm without a task round, so each alarm's 50 outside calls go to one of them.
     // Its own errors end the session; they never stop tasks.
-    const s = t ? undefined : await this.ctx.storage.get<KeptStudy>('study');
+    const w = t ? undefined : await this.ctx.storage.get<KeptWatch>('watch'), due = !!w && w.next <= Date.now();
+    if (w && due) {
+      const next = look ? await look(this.env, w, Date.now()).catch((e) => { console.warn(`alerts: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return { ...w, next: Date.now() + 15 * 60_000 }; }) : null;
+      // Changed while it was looking: the newer booking stays, with what was just learned.
+      const newer = await this.ctx.storage.get<KeptWatch>('watch');
+      if (next) await this.ctx.storage.put('watch', newer && newer.next !== w.next ? { ...next, next: newer.next } : next); else if (!newer || newer.next === w.next) await this.ctx.storage.delete('watch');
+    }
+    const s = t || due ? undefined : await this.ctx.storage.get<KeptStudy>('study');
     if (s?.next && s.next <= Date.now()) {
       const next = await studyStep(this.env, s, Date.now()).catch((e) => { console.warn(`study step: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return { ...s, next: Date.now() + 3600_000 }; });
       if (next) await this.ctx.storage.put('study', next); else await this.ctx.storage.delete('study');

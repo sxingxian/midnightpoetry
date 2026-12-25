@@ -152,6 +152,16 @@ export const linkedApps = pgTable('linked_apps', {
   expiresAt: ts('expires_at'),
   linkedAt: ts('linked_at').notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.userId, t.slug] })]);
+/** On Superior Niko: browsers that get alerts while it is closed; each ends with its sign-in. `sub` is sealed. */
+export const pushDevices = pgTable('push_devices', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull(),
+  sessionId: uuid('session_id').notNull(),
+  endpointHash: text('endpoint_hash').notNull(),
+  sub: text('sub').notNull(),
+  name: text('name').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
 /** On Superior Niko: the link with Niko at home, whose hub sends the person's sentences here (sealed). */
 export const homeNikos = pgTable('home_nikos', {
   userId: uuid('user_id').primaryKey(),
@@ -364,7 +374,7 @@ export const mailServiceDaily = pgTable('mail_service_daily', {
 
 export const schema = {
   users, sessions, invites, passwordResets, passkeys, webauthnChallenges, appSettings,
-  connections, oauthStates, messages, pendingSends, chatTurns, auditLog, authAttempts, recoveryCodes, providerApps, signups, stripeEvents, trials, linkGrants, linkedNikos, linkedApps, homeNikos,
+  connections, oauthStates, messages, pendingSends, chatTurns, auditLog, authAttempts, recoveryCodes, providerApps, signups, stripeEvents, trials, linkGrants, linkedNikos, linkedApps, homeNikos, pushDevices,
 };
 
 export function createDb(databaseUrl: string) {

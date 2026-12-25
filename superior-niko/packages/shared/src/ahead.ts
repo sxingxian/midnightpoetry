@@ -12,6 +12,8 @@ export interface AheadFacts {
   rain: { place: string; hours: { at: number; rain: number }[] } | null;
   /** Everything before this moment is known; days after it are left to a full look-up. */
   until: number;
+  /** Events an alert has said moved in the last few hours, with the time they were at. */
+  moved?: { id: string; from: number }[];
 }
 export type AheadGo = { to: 'inbox' | 'calendar'; title: string } | { ask: string };
 export interface AheadStep { key: string; text: string; about?: string; why: string; go: { label: string; do: AheadGo }; own: boolean }
@@ -27,9 +29,9 @@ const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const mins = (ms: number) => { const m = Math.max(1, Math.round(ms / MIN)); return m === 1 ? '1 minute' : m < 60 ? `${m} minutes` : m < 90 ? 'an hour' : `${Math.round(m / 60)} hours`; };
 const names = (l: string[]) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l.at(-1)}`);
 
-type Item = { id: string; title: string; start: number; end: number; from: string; allDay: boolean; shift: boolean; own: boolean };
+export type Item = { id: string; title: string; start: number; end: number; from: string; allDay: boolean; shift: boolean; own: boolean };
 /** Calendar and shifts as one list in time order. An event with no end is taken to last an hour. */
-function items(f: AheadFacts): Item[] {
+export function items(f: AheadFacts): Item[] {
   // Calendars give an all-day event as a date, read as midnight UTC: it belongs to that date here.
   const date = (ms: number) => { const d = new Date(ms); return ms % (24 * HOUR) ? ms : new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()).getTime(); };
   return [
@@ -37,6 +39,17 @@ function items(f: AheadFacts): Item[] {
     ...f.shifts.map((s) => ({ id: `z${s.start}${s.title}`, title: s.title, start: s.start, end: s.end, from: 'Zyra', allDay: !!s.allDay, shift: !s.space, own: true })),
   ].sort((a, b) => a.start - b.start);
 }
+/** Two things at once that start by `until`. A shift that is also in their calendar is one thing, not two. */
+export function* overlaps(timed: Item[], now: number, until: number): Generator<[Item, Item]> {
+  for (const [i, a] of timed.entries()) for (const b of timed.slice(i + 1)) {
+    if (b.start >= a.end || a.end <= now || a.start > until || a.title === b.title || (a.own !== b.own && a.start === b.start && a.end === b.end)) continue;
+    yield [a, b];
+  }
+}
+/** "an 80% chance", "a 70% chance". wetFor gives 60 to 100. */
+export const chance = (n: number) => `a${n >= 80 && n < 90 ? 'n' : ''} ${n}% chance`;
+/** The chance of rain just before something starts, when it is high enough to say so. */
+export const wetFor = (f: AheadFacts, x: Item): number => { const wet = Math.max(rainAt(f, x.start - 30 * MIN), rainAt(f, x.start)); return wet >= 60 ? wet : 0; };
 const rainAt = (f: AheadFacts, at: number) => f.rain?.hours.find((h) => at >= h.at && at < h.at + HOUR)?.rain ?? 0;
 
 /** What is happening now and the best next step. `later`: steps the person put off. `stories`: Niko can read one. */
@@ -55,16 +68,13 @@ export function lookAhead(f: AheadFacts, now: number, later: ReadonlySet<string>
 
   const steps: AheadStep[] = [], open = (x: Item): AheadGo => ({ to: 'calendar', title: x.shift || x.own ? '' : x.title });
   // Two things at once, in the next two days.
-  for (const [i, a] of timed.entries()) for (const b of timed.slice(i + 1)) {
-    if (b.start >= a.end || a.end <= now || a.start > now + 48 * HOUR || a.title === b.title) continue;
-    // A shift that is also in their calendar is one thing, not two.
-    if (a.own !== b.own && a.start === b.start && a.end === b.end) continue;
+  for (const [a, b] of overlaps(timed, now, now + 48 * HOUR)) {
     const cal = a.own ? b : a;
     steps.push({ key: `c${a.id}|${b.id}`, text: `Sort out ${dayName(b.start, now)}: two things overlap.`, why: `${label(a)} is ${clock(a.start)} to ${clock(a.end)}, and ${label(b)} starts at ${clock(b.start)}.`, go: { label: 'Open my calendar', do: open(cal) }, own: a.own || b.own });
   }
   if (nextToday && nextToday.start - now <= 3 * HOUR) {
-    const wet = Math.max(rainAt(f, nextToday.start - 30 * MIN), rainAt(f, nextToday.start));
-    if (wet >= 60) steps.push({ key: `r${nextToday.id}`, text: 'Take an umbrella if you’re going out.', why: `${label(nextToday)} is at ${clock(nextToday.start)}, and there’s a ${wet}% chance of rain in ${f.rain!.place} around then.`, go: { label: 'Show the weather', do: { ask: 'What’s the weather today?' } }, own: nextToday.own });
+    const wet = wetFor(f, nextToday);
+    if (wet) steps.push({ key: `r${nextToday.id}`, text: 'Take an umbrella if you’re going out.', why: `${label(nextToday)} is at ${clock(nextToday.start)}, and there’s ${chance(wet)} of rain in ${f.rain!.place} around then.`, go: { label: 'Show the weather', do: { ask: 'What’s the weather today?' } }, own: nextToday.own });
   }
   if (nextToday && !nextToday.own && nextToday.start - now <= HOUR) steps.push({ key: `s${nextToday.id}`, text: `Get ready for ${nextToday.title}.`, why: `It’s at ${clock(nextToday.start)} in ${nextToday.from}, ${mins(nextToday.start - now)} from now.`, go: { label: 'Open it', do: open(nextToday) }, own: false });
   const gap = current ? 0 : nextToday ? nextToday.start - now : Infinity, m = f.mail.find((x) => !later.has(`m${x.id}`));
@@ -76,16 +86,25 @@ export function lookAhead(f: AheadFacts, now: number, later: ReadonlySet<string>
     then: coming.filter((x) => x.start < midnight(now, 7)).slice(0, 3).map((x) => ({ at: clock(x.start), title: x.shift ? label(x) : x.title, sub: `${cap(dayName(x.start, now))}, ${x.from}` })),
   };
 }
-/** An event that is at another time than when it was last read. (One that is gone isn't called cancelled: a calendar may
+/** What an event keeps when it moves. A calendar link's ids hold the start, so there it is the event's own id, and only
+ *  when it is in the list once: a repeating event's days can't be told apart. */
+export function lastingIds(events: EventItem[]): Map<string, string> {
+  const own = (e: EventItem) => (e.provider === 'ical' ? e.id.replace(/^([^~]+)~-?\d+~/, '$1~') : e.id), n = new Map<string, number>();
+  for (const e of events) n.set(own(e), (n.get(own(e)) ?? 0) + 1);
+  return new Map(events.map((e) => [e.id, n.get(own(e)) === 1 ? own(e) : e.id]));
+}
+/** Events that are at another time than when they were last read (`was`, by lasting id). (One that is gone isn't called cancelled: a calendar may
  *  simply not have answered.) */
+export function moves(was: (id: string) => number | undefined, events: EventItem[], now: number, until: number): { e: EventItem; from: number }[] {
+  const ids = lastingIds(events);
+  return events.flatMap((e) => { const from = was(ids.get(e.id)!); return from === undefined || from === e.start || e.allDay || Math.min(from, e.start) > until || e.start < now ? [] : [{ e, from }]; });
+}
 export function movedEvent(before: AheadFacts, after: AheadFacts, now: number): { key: string; text: string } | null {
-  for (const e of after.events) {
-    const old = before.events.find((x) => x.id === e.id);
-    if (!old || old.start === e.start || e.allDay || old.allDay || Math.min(old.start, e.start) > now + 48 * HOUR || e.start < now) continue;
-    const day = midnight(old.start) === midnight(e.start) ? '' : ` ${dayName(e.start, now)}`;
-    return { key: `v${e.id}${e.start}`, text: `${e.title} just moved from ${clock(old.start)} to${day} ${clock(e.start)}.` };
-  }
-  return null;
+  const ids = lastingIds(before.events), was = new Map(before.events.flatMap((e) => (e.allDay ? [] : [[ids.get(e.id)!, e.start] as const])));
+  const [m] = moves((id) => was.get(id), after.events, now, now + 48 * HOUR);
+  if (!m) return null;
+  const day = midnight(m.from) === midnight(m.e.start) ? '' : ` ${dayName(m.e.start, now)}`;
+  return { key: `v${m.e.id}${m.e.start}`, text: `${m.e.title} just moved from ${clock(m.from)} to${day} ${clock(m.e.start)}.` };
 }
 
 // ---------------------------------------------------------------- answers ready while the words are still coming in

@@ -15,7 +15,9 @@ export function useFacts(can: boolean, on: boolean) {
     const run = ++mine.current; at.current = Date.now();
     void api<AheadFacts>(`/ahead?tz=${new Date().getTimezoneOffset()}`).then((f) => {
       if (run !== mine.current) return;
-      const m = had.current && movedEvent(had.current, f, Date.now());
+      // Opened from an alert: what it said moved is compared with the time it was at then.
+      const at = new Map((f.moved ?? []).map((x) => [x.id, x.from])), was = had.current ?? (at.size ? { ...f, events: f.events.map((e) => ({ ...e, start: at.get(e.id) ?? e.start })) } : null);
+      const m = was && movedEvent(was, f, Date.now());
       if (m) setMoved({ ...m, until: Date.now() + 10 * 60_000 });
       had.current = f; setFacts(f); setFailed(false); setNow(Date.now());
     }).catch(() => { at.current = 0; setFailed(true); });
