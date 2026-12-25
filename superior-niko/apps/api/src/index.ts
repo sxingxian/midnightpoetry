@@ -17,6 +17,7 @@ import { handleEmail } from './nikoMail';
 // The Durable Object class must be exported from the Worker's main module.
 export { BrowserKeeper } from './browserKeeper';
 export { AgentKeeper } from './agentKeeper';
+export { HomeLine } from './homeLine';
 setLook((env, w, now) => watchStep(env, w, now, aheadFacts));
 
 const api = new Hono<AppEnv>().basePath('/api');
@@ -34,6 +35,7 @@ api.use('*', async (c, next) => {
   c.set('db', createDb(c.env.DATABASE_URL));
   c.set('site', siteFor(new URL(c.req.url), c.env));
   await next();
+  if (c.res.status === 101) return; // a home's line: a new header would rebuild the answer and drop its socket
   c.header('cache-control', 'no-store');
   // Which account answered, so a page that was showing another account (one signed in another tab since) reloads
   // instead of mixing the two. Same-origin only; the id is already the account's own.

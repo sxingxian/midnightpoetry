@@ -23,6 +23,9 @@ import { scramble } from '../alertWatch';
 import { alertsMoved, armAlerts } from './alerts';
 import { AHEAD_DAYS, aheadDays, asksZyra, lookZyra, sayZyra, stripZyra, unlinkZyra, ZYRA_KEPT, zyraBlock, zyraDays, zyraLink, zyraOf, ZyraProblem, zyraRule, type ZyraLook } from '../zyra';
 import { changeRule, prepareZyra, shiftAsk, ZYRA_CARD, type Prepared } from '../zyraChange';
+import { askZia, AppProblem, unlinkZia, ZIA_RULE, ziaAsk, ziaLink, ziaOf, type AppAnswer } from '../zia';
+import { askIrori, HOME_NEVER, IRORI_RULE, iroriAsk, iroriOf, opensHome } from '../irori';
+import { homeOf } from './home';
 import { wbSettings, workbenchTool, WORKBENCH_RULE } from '../workbench';
 import { filedLines, openContent } from '../nikoMail';
 import type { TaskStart } from '../agentKeeper';
@@ -896,6 +899,12 @@ export function cleanDraft(text: string): string {
   if (/^["“].*["”]$/s.test(out)) out = out.slice(1, -1).trim();
   return out;
 }
+// Superior Niko can't call or send for anyone, and no AI gets to sound as if it did.
+const SENDS_HELP = /\b(send|start|trigger|raise|press|cancel)\b.{0,24}\bsos\b|\bcall\b.{0,12}\b(ambulance|the police|emergency services|for help)\b/i;
+const NO_HELP = 'I can’t send for help. Please call your local emergency number now.';
+/** What the conversation keeps in place of an answer from Zia or the home, also when the AI wrote it: where people are and what is on at home is never kept. */
+const APP_KEPT = '(The app’s answer was shown to the user here and is not kept. Ask the app again if it is needed.)';
+const stripApps = (r: string) => r.replace(/\s*\[\[\s*(zia|irori)\b[^\]]*\]\]/gi, '').trim();
 const SYSTEM = `You are Niko, a personal assistant. Be brief, direct and warm: two or three short sentences, or a short numbered list.
 Your answers are spoken aloud, so write plain sentences: no Markdown (no asterisks, bold, headings, bullets or code), no emoji, and say symbols as words.
 You can read the user's mail, calendars, notes and chats, shown below as DATA. You cannot send anything yourself: when the user wants a reply, write the draft. The app shows drafts for approval itself, so never add notes about approval, sending or drafts to the text of a draft.
@@ -1227,11 +1236,17 @@ async function chat(c: import('hono').Context<AppEnv>, b: ChatBody, onStep: (lab
   // The brains are tried in the Engine screen's order; one that has reached its limit is skipped until it resets.
   if (apps.length) msgs[0]!.content += `\n${APPS_RULE}\n${appsBlock(apps)}${storiesOf(apps) ? `\n${STORIES_RULE}` : ''}`;
   // Zyra, when the person gave Niko a key to read it. Its answer goes to the AI only if they allow that.
-  const zyra = zyraOf(apps) ? await zyraLink(db, u.id) : undefined, appsToAi = (u.permissions as Partial<Permissions>).appsToAi === true;
+  const [zyra, zia, irori] = await Promise.all([zyraOf(apps) ? zyraLink(db, u.id) : undefined, ziaOf(apps) ? ziaLink(db, u.id) : undefined, iroriOf(apps) ? homeOf(c).then((h) => !!h?.tokenHash) : false]), appsToAi = (u.permissions as Partial<Permissions>).appsToAi === true;
   if (zyra) msgs[0]!.content += `\n${zyraRule(zyra.zone, appsToAi)}\n${changeRule(zyra.changes)}`;
+  // Zia and irori the same way: the AI only passes on what was asked, and code asks the app and writes the words.
+  if (zia) msgs[0]!.content += `\n${ZIA_RULE}`;
+  if (irori) msgs[0]!.content += `\n${IRORI_RULE}`;
+  let household: AppAnswer | null = null;
+  const fixed = !oneOff && !picture && (SENDS_HELP.test(text) ? NO_HELP : iroriOf(apps) && opensHome(text) ? HOME_NEVER : '');
+  if (fixed) { await db.insert(chatTurns).values([{ userId: u.id, role: 'user', content: text }, { userId: u.id, role: 'assistant', content: fixed }]); return c.json({ reply: fixed, engine: 'workers-ai', switched: false, brief }); }
   let look: ZyraLook | null = null, prepared: Prepared | null = null, own = '';
   // A bare yes after a card never does the change, and no AI gets to say that it did.  Both turns: they share a time.
-  if (zyra && justYes(text) && history.slice(-2).some((h) => h.content.endsWith(ZYRA_CARD))) return c.json({ reply: 'Tap the button on the card to do it. I don’t take a spoken or typed yes for changes.', engine: 'workers-ai', switched: false, brief });
+  if (justYes(text) && history.slice(-2).some((h) => h.content.endsWith(ZYRA_CARD))) return c.json({ reply: 'Tap the button on the card to do it. I don’t take a spoken or typed yes for changes.', engine: 'workers-ai', switched: false, brief });
   let reply = '', used = 'workers-ai', first = 'workers-ai', thought = false;
   let toLearn: (KnLearnAsk & { how: KnHow })[] = [], choices: string[] = [], judge = false;
   // Notes forgotten because the person asked (shown to them; shortcut: notes kept on the device are forgotten in Settings).
@@ -1336,6 +1351,25 @@ async function chat(c: import('hono').Context<AppEnv>, b: ChatBody, onStep: (lab
       }
       if (!reply && !own) reply = zyra ? 'Which days should I look at in Zyra?' : 'I can’t see your shifts yet. You can let me read Zyra on its page in Apps.';
     }
+    if (/\[\[\s*(zia|irori)\b/i.test(reply)) {
+      const z = ziaAsk(reply), i = z ? null : iroriAsk(reply), slug = z ? 'zia' : 'irori', name = z ? 'Zia' : 'your home';
+      reply = '';
+      if (z ? !zia : !irori) reply = z ? 'I can’t see inside Zia until you link it. Here’s its page. [[app:zia]]' : 'I can’t see your home until you link irori. Here’s its page. [[app:irori]]';
+      else if (!z && !i) reply = 'I didn’t get that. Say it another way?';
+      else if (await tooMany(c, 'superior-look:' + u.id, 60, 15)) own = 'That’s a lot at once. Try again in a little while.';
+      else {
+        onStep(`Asking ${name}${appsToAi ? '' : ' (not sent to the AI)'}`);
+        try {
+          household = z ? await askZia(c.env, zia!, z, clampNum(b.tz, -840, 840, 0)) : await askIrori(c.env, u.id, i!);
+          await audit(c, 'superior.read', { slug }, u.id);
+          if (appsToAi && household.block) {
+            const again = [{ ...msgs[0]!, content: `${msgs[0]!.content}\n${household.block}` }, ...msgs.slice(1)];
+            ({ reply, used, first } = await think(c.env, db, u, again, off, { deep: thought }));
+            reply = stripApps(reply) || household.say;
+          } else own = household.say;
+        } catch (e) { if (!(e instanceof AppProblem)) throw e; if (e.ended && z) await unlinkZia(c.env, db, zia!, false); own = e.message; }
+      }
+    }
     // Notes the AI asked to save are kept only when their words come from the person's own messages.
     if (learnSave) {
       const before = [...history].reverse().find((h) => h.role === 'user')?.content ?? '';
@@ -1376,7 +1410,7 @@ async function chat(c: import('hono').Context<AppEnv>, b: ChatBody, onStep: (lab
     if (lastTwo.length === 2 && lastTwo[1]!.role === 'user' && lastTwo[1]!.content === text) await db.delete(chatTurns).where(inArray(chatTurns.id, lastTwo.map((t) => t.id)));
   }
   // What the AI may not read is not kept in the conversation either: it re-reads that with the next question.
-  if (!oneOff) await db.insert(chatTurns).values([{ userId: u.id, role: 'user', content: picture ? `${text} [picture]` : text }, { userId: u.id, role: 'assistant', content: own ? `${reply} ${prepared?.change ? ZYRA_CARD : ZYRA_KEPT}`.trim() : reply }]);
+  if (!oneOff) await db.insert(chatTurns).values([{ userId: u.id, role: 'user', content: picture ? `${text} [picture]` : text }, { userId: u.id, role: 'assistant', content: household ? (household.change ? ZYRA_CARD : APP_KEPT) : own ? `${reply} ${prepared?.change ? ZYRA_CARD : ZYRA_KEPT}`.trim() : reply }]);
   if (own) reply = `${reply} ${own}`.trim();
   // New notes: kept in Niko, or handed to the browser to keep when what Niko learns is kept on this device.
   let learnedNow: { id: string; kind: string; said: string; means: string }[] = [];
@@ -1404,7 +1438,7 @@ async function chat(c: import('hono').Context<AppEnv>, b: ChatBody, onStep: (lab
   const knowledge = kn && !oneOff && kn.sources.length ? { lead: kn.lead, only: kn.only, taught: kn.taught, ...(kn.ask ? { ask: kn.ask } : {}), ...(knCheck.length ? { check: knCheck } : {}), sources: kn.sources.slice(0, 4).map(({ n, file, heading, collection }) => ({ n, file, heading, collection })) } : null;
   const openApp = appIn(reply, apps);
   return c.json({ reply, ...openApp, engine: used, switched: used !== first, ...(oneOff ? {} : { brief }), ...(card ? { weather: card } : {}), ...(knowledge ? { knowledge } : {}),
-    ...(learnedNow.length ? { learned: learnedNow } : {}), ...(toLearn.length && notesHere ? { learn: toLearn } : {}), ...(learnedNow.length && isRemotePlace(learnPlace) ? { learnedCopy: true } : {}), ...(choices.length && !oneOff ? { choices } : {}), ...(judge ? { judge: true } : {}), ...(situated ? { situation: { people: sit.people } } : {}), ...(nearStops.length && !oneOff ? { near: nearStops } : {}), ...(dataUsed.length && !oneOff ? { data: dataUsed } : {}), ...(held.length ? { held } : {}), ...(actions.length ? { actions } : {}), ...(wbPlan ? { workbench: wbPlan } : {}), ...(thought ? { deep: true } : {}), ...(forgot.length ? { forgot } : {}), ...(taskStarted ? { task: true } : {}), ...(look ? { found: { rows: [...look.shifts, ...look.events.map(([a, b]) => [a, `Event, ${b}`])], own: !!own } } : prepared ? { found: { rows: [], own: !appsToAi, ...(prepared.change ? { change: prepared.change } : {}) } } : {}), ...(offerDeeper ? { deeper: true } : {}) });
+    ...(learnedNow.length ? { learned: learnedNow } : {}), ...(toLearn.length && notesHere ? { learn: toLearn } : {}), ...(learnedNow.length && isRemotePlace(learnPlace) ? { learnedCopy: true } : {}), ...(choices.length && !oneOff ? { choices } : {}), ...(judge ? { judge: true } : {}), ...(situated ? { situation: { people: sit.people } } : {}), ...(nearStops.length && !oneOff ? { near: nearStops } : {}), ...(dataUsed.length && !oneOff ? { data: dataUsed } : {}), ...(held.length ? { held } : {}), ...(actions.length ? { actions } : {}), ...(wbPlan ? { workbench: wbPlan } : {}), ...(thought ? { deep: true } : {}), ...(forgot.length ? { forgot } : {}), ...(taskStarted ? { task: true } : {}), ...(look ? { found: { rows: [...look.shifts, ...look.events.map(([a, b]) => [a, `Event, ${b}`])], own: !!own } } : prepared ? { found: { rows: [], own: !appsToAi, ...(prepared.change ? { change: prepared.change } : {}) } } : household ? { found: { rows: household.rows, own: !appsToAi, ...(household.change ? { change: household.change } : {}) } } : {}), ...(offerDeeper ? { deeper: true } : {}) });
 }
 
 // ---------------------------------------------------------------- sending, with the countdown rule enforced here

@@ -594,7 +594,7 @@ export interface HeldReply { provider: string; chatId: string; to: string; sourc
  *  token is the server's signed pass for exactly these values. A pick is the one thing still open (which shift?). */
 export interface AppWhen { day: string; date: string; time: string }
 export type AppChange =
-  | { kind: 'card'; title: string; about: string; now: AppWhen | null; after: AppWhen; notes: string[]; button: string; token: string }
+  | { kind: 'card'; title: string; about: string; now: AppWhen | null; after: AppWhen | null; /** Instead of the two times, for changes that aren't about when. */ facts?: [string, string][]; notes: string[]; button: string; token: string }
   | { kind: 'pick'; options: { title: string; about: string; token: string }[] };
 /** A yes on its own. Changes in other apps never take one, spoken or typed. */
 export const justYes = (t: string) => /^\W*(yes|yeah|yep|yup|ok|okay|sure|approve|confirm|do it|go ahead|move it|add it|please do)(,? please)?\W*$/i.test(t);

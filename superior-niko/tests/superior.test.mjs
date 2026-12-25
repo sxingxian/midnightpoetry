@@ -55,6 +55,7 @@ const NIK = { ...(await base(nik)), AI };
 const keepers = new Map();
 const keeperOf = (id) => { if (!keepers.has(id)) { const data = new Map(), k = { data, alarm: null }; k.o = new AgentKeeper({ storage: { get: async (x) => structuredClone(data.get(x)), put: async (x, v) => { data.set(x, structuredClone(v)); }, delete: async (x) => data.delete(x), list: async ({ prefix }) => new Map([...data].filter(([x]) => x.startsWith(prefix))), getAlarm: async () => k.alarm, setAlarm: async (t) => { k.alarm = t; }, deleteAlarm: async () => { k.alarm = null; } } }, SUP); keepers.set(id, k); } return keepers.get(id); };
 SUP.AGENT_KEEPER = { idFromName: (id) => id, get: (id) => ({ fetch: (u, i) => keeperOf(id).o.fetch(new Request(u, i)) }) };
+SUP.HOME_LINE = { idFromName: (id) => id, get: () => ({ fetch: async () => Response.json({ no: 'offline' }) }) };
 const ENVS = { 'app.midnightpoetry.studio': SUP, 'niko.sxingxian.com': NIK };
 
 let mailReads = 0, pushed = [], pushStatus = 201, ics = '';
@@ -68,6 +69,7 @@ globalThis.fetch = async (input, init = {}) => {
   if (u.hostname === 'api.resend.com') { const b = JSON.parse(init.body); emails.push({ to: b.to[0], subject: b.subject, html: b.html }); return Response.json({ id: 'em' }); }
   if (u.hostname === 'studio.example') { assert.equal(u.searchParams.get('status'), 'eq.live'); assert.equal(init.headers.apikey, 'public-key'); return Response.json(studio, { status: studioStatus }); }
   if (u.hostname === 'zyraapp.midnightpoetry.studio') return zyraAnswers(u, init);
+  if (u.hostname === 'ziaapp.midnightpoetry.studio') return ziaAnswers(u, init);
   if (u.hostname === 'sxingxian.com') return siteAnswers(u, init);
   if (u.hostname === 'web.push.apple.com') { pushed.push({ path: u.pathname, h: init.headers, body: Buffer.from(init.body), redirect: init.redirect }); return new Response(null, { status: pushStatus }); }
   if (/(gmail|oauth2|www)\.googleapis\.com$/.test(u.hostname)) { mailReads++; return new Response('{}', { status: 500 }); }
@@ -426,7 +428,7 @@ function teamAnswers(u, init) {
   return null;
 }
 const change = async (tag, q = 'move my shift') => { answer = `Done, I moved it! ${tag}`; const d = await askShifts(q); return { ...d, c: d.found?.change }; };
-const tap = (t) => mei.post('/superior/zyra/run', { token: t });
+const tap = (t) => mei.post('/superior/change/run', { token: t });
 const D = day(5), E = day(8);
 await ok('changing Zyra is its own choice, with its own key: one that can delete is never taken, and reading stays reading', async () => {
   team = [shift(11, MEI, FLOOR, D, '09:00', '11:30', 'Sunday service'), shift(12, MEI, KITCHEN, E, '18:00', '22:00', 'Stock count'), shift(13, BEN, FLOOR, D, '17:00', '21:00', 'Dinner')]; role = 'owner'; inGroups = [FLOOR, KITCHEN]; writes = [];
@@ -444,11 +446,11 @@ await ok('a move: the card shows now and after in code’s own words, no AI sees
   assert.equal(writes.length, 0); assert.equal(prompts.length, 1); assert.doesNotMatch(prompts.join(), /Sunday service|Harbour/);
   prompts = []; const yes = (await mei.post('/chat', { message: 'Yes, please!' })).data; assert.match(yes.reply, /Tap the button/); assert.equal(prompts.length, 0, 'no AI is asked'); assert.equal(writes.length, 0);
   answer = 'ok'; await askShifts('and now?'); assert.doesNotMatch(prompts[0], /Sunday service|10:00 to 12:30/); assert.match(prompts[0], /done only if they tap/);
-  assert.equal((await admin.post('/superior/zyra/run', { token: r.c.token })).status, 403, 'never someone else’s'); assert.equal((await tap(r.c.token.slice(0, -2) + 'zz')).status, 403); assert.equal((await mei.post('/superior/zyra/next', { token: r.c.token })).status, 403);
+  assert.equal((await admin.post('/superior/change/run', { token: r.c.token })).status, 403, 'never someone else’s'); assert.equal((await tap(r.c.token.slice(0, -2) + 'zz')).status, 403); assert.equal((await mei.post('/superior/change/next', { token: r.c.token })).status, 403);
   const done = (await tap(r.c.token)).data; assert.match(done.say, /^Moved\. Sunday service is now .*10:00 to 12:30\.$/);
   assert.deepEqual(writes.map((w) => [w.p, w.b]), [[`/sessions/${uid(11)}`, { start: sg(D, '10:00'), end: sg(D, '12:30') }]]); assert.equal(writes[0].key, `Bearer ${CKEY}`);
   assert.equal((await tap(r.c.token)).status, 409, 'once only'); assert.equal(writes.length, 1);
-  const back = (await mei.post('/superior/zyra/next', { token: done.back })).data; assert.equal(back.change.after.time, '09:00–11:30'); assert.equal(writes.length, 1, 'moving back is a new card');
+  const back = (await mei.post('/superior/change/next', { token: done.back })).data; assert.equal(back.change.after.time, '09:00–11:30'); assert.equal(writes.length, 1, 'moving back is a new card');
   assert.ok((await mei.get('/superior/activity')).data.items.some((x) => x.text === 'You moved a shift in Zyra'));
 });
 await ok('a shift that changed after the card, a clash, a past time and a doubtful save are all said plainly', async () => {
@@ -468,10 +470,10 @@ await ok('whose shifts: the role Zyra sends decides, read again each time', asyn
 });
 await ok('when it isn’t clear, it asks: which shift, which group, which time; the choice is made in code, not by the AI', async () => {
   let r = await change(`[[zyra-move|who=me|to=${day(6)}]]`); assert.equal(r.reply, 'Which shift do you mean?'); assert.deepEqual(r.c.options.map((o) => o.title), ['Sunday service', 'Stock count']);
-  prompts = []; const next = (await mei.post('/superior/zyra/next', { token: r.c.options[1].token })).data; assert.equal(next.change.now.time, '18:00–22:00'); assert.equal(prompts.length, 0);
+  prompts = []; const next = (await mei.post('/superior/change/next', { token: r.c.options[1].token })).data; assert.equal(next.change.now.time, '18:00–22:00'); assert.equal(prompts.length, 0);
   assert.match((await change('[[zyra-move|who=me]]')).reply, /Which day or time/); assert.match((await change('[[zyra-add|start=14:00]]')).reply, /Which day, and from when/); assert.match((await change(`[[zyra-add|who=ben|day=${E}|start=14:00|end=15:00]]`)).reply, /only for you/);
   r = await change(`[[zyra-add|day=${day(9)}|start=14:00|end=17:00]]`); assert.equal(r.reply, 'Which group is it for?');
-  const card = (await mei.post('/superior/zyra/next', { token: r.c.options[0].token })).data.change; assert.equal(card.now, null); assert.equal(card.after.time, '14:00–17:00'); writes = [];
+  const card = (await mei.post('/superior/change/next', { token: r.c.options[0].token })).data.change; assert.equal(card.now, null); assert.equal(card.after.time, '14:00–17:00'); writes = [];
   assert.match((await tap(card.token)).data.say, /^Added\. You’re on .*14:00 to 17:00, with Floor\.$/); assert.deepEqual(writes[0].b, { group_id: FLOOR, person_id: MEI, start: sg(day(9), '14:00'), end: sg(day(9), '17:00') }); assert.match(writes[0].once, /^[0-9a-f]{64}$/, 'a repeat can’t add it twice'); assert.equal((await tap(card.token)).status, 409, 'a second tap does nothing'); assert.equal(writes.length, 1);
   r = await change(`[[zyra-add|day=${day(9)}|start=22:00|end=02:00|group=kitchen]]`); assert.equal(r.c.after.time, '22:00–02:00');
 });
@@ -673,6 +675,93 @@ await ok('activity shows this person’s own entries, and not a retired app’s 
   assert.deepEqual((await text()).slice(0, 2), ['Opened New App', 'Opened Zeno']);
   assert.ok(!(await admin.get('/superior/activity')).data.items.some((x) => /Opened/.test(x.text)));
   await admin.put('/admin/apps/zeno', { hidden: true }); assert.ok(!(await text()).some((t) => /Zeno/.test(t)));
+});
+
+// ---------------------------------------------------------------- Zia: who is home, in words, and pausing your own location
+const ZIA_CODE = 'M4HT9WKC', ZIA_TOKEN = 'z'.repeat(43);
+let ziaCalls = [], ziaStatus = 200, ziaPeople = [];
+function ziaAnswers(u, init) {
+  const path = u.pathname.replace('/api/v1/niko', ''), body = init.body ? JSON.parse(init.body) : null;
+  ziaCalls.push({ method: init.method, path, body }); assert.equal(init.redirect, 'manual'); assert.equal(init.headers['x-zia-csrf'], '1');
+  if (path === '/exchange') return body.code === ZIA_CODE ? Response.json({ token: ZIA_TOKEN }, { status: 201 }) : Response.json({ error: { message: 'secret words from Zia' } }, { status: 400 });
+  assert.equal(init.headers.authorization, `Bearer ${ZIA_TOKEN}`);
+  if (ziaStatus !== 200) return Response.json({ error: { message: 'secret words from Zia' } }, { status: ziaStatus });
+  if (path === '/where') return Response.json({ families: ziaPeople.length ? [{ name: 'The Tans', people: ziaPeople.filter((p) => !body.who || p.name.toLowerCase() === body.who.toLowerCase()) }].filter((f) => f.people.length) : [] });
+  return Response.json(path === '/pause' ? { families: ['The Tans'] } : { ok: true });
+}
+const askApp = async (tag, q = 'question', who = mei) => { answer = tag; prompts = []; ziaCalls = []; return (await who.post('/chat', { message: q, tz: -480 })).data; };
+const appOf = async (slug, who = mei) => (await who.get('/superior')).data.apps.find((a) => a.slug === slug);
+const kept = async () => (await sup.q('select content from chat_turns where user_id = $1 order by created_at', [await uidOf('mei@example.com')])).map((x) => x.content).join('\n');
+await ok('Zia: linked with its code, kept encrypted, look only unless chosen', async () => {
+  studio = [...studio.filter((p) => p.slug !== 'zia'), product('zia', 'Zia', { site_url: 'https://zia.midnightpoetry.studio/' }), product('irori', 'irori', { site_url: 'https://irori.midnightpoetry.studio/' })]; await stale(); await slugs(mei); await sup.q('delete from auth_attempts');
+  assert.deepEqual((await appOf('zia')).reads, { linked: false, until: null, changes: false });
+  let r = await askApp('[[zia:where=Nora]]', 'is Nora home yet?'); assert.match(r.reply, /can’t see inside Zia until you link it/); assert.equal(r.app, 'zia'); assert.equal(ziaCalls.length, 0); assert.doesNotMatch(prompt, /\[\[zia:where/);
+  for (const key of ['', 'ABC', 'AAAA AAAA']) { r = await mei.post('/superior/apps/zia/key', { key }); assert.equal(r.status, 400); assert.doesNotMatch(r.data.error, /secret words/); }
+  assert.equal((await mei.post('/superior/apps/zia/key', { key: 'm4ht-9wkc' })).status, 200); assert.deepEqual((await appOf('zia')).reads, { linked: true, until: null, changes: false });
+  assert.ok(!JSON.stringify(await sup.q('select * from linked_apps')).includes('zzzzzzzz')); assert.equal((await appOf('zia', admin)).reads.linked, false, 'never another person’s');
+});
+await ok('Zia: the answer is written in code, no AI gets it while that is off, and the conversation never keeps it', async () => {
+  ziaPeople = [{ id: '1', name: 'Nora', state: 'out', km: 3, ago: 2, moving: true }, { id: '2', name: 'Dad', state: 'paused', until: Date.UTC(2026, 0, 1, 10) }, { id: '3', name: 'Mia [[app:zeno]]', state: 'home', ago: 0 }];
+  let r = await askApp('She is home! [[zia:where=Nora]]', 'is Nora home yet?');
+  assert.equal(r.reply, 'Nora is out, about 3 km from home, and on the move. That was 2 minutes ago. Nora can see in Zia that you looked.', 'the AI’s guess is thrown away'); assert.equal(r.found.own, true); assert.equal(prompts.length, 1);
+  r = await askApp('[[zia:where=everyone]]', 'who is home?'); assert.match(r.reply, /^Mia app:zeno is home\. Each of them can see/); assert.deepEqual(r.found.rows[1], ['Dad', 'Has paused sharing until 18:00']); assert.equal(r.app, undefined, 'a name is never a tag');
+  assert.match((await askApp('[[zia:where=Zed]]')).reply, /can’t find Zed/);
+  assert.doesNotMatch(await kept(), /3 km|paused sharing|She is home/); await askApp('ok', 'thanks'); assert.doesNotMatch(prompts.join(), /3 km|18:00/);
+  ziaPeople = [{ id: '1', name: 'Nora', state: 'out', km: 0, ago: 200, moving: false, ride: { no: '14e', left: 5, offAt: null } }]; assert.match((await askApp('[[zia:where=Nora]]')).reply, /is on bus 14e, with 5 stops to go\. That was 3 hours ago/);
+  await mei.call('PATCH', '/me', { permissions: { appsToAi: true } }); let turn = 0; answer = () => (turn++ ? 'Nora is on the bus.' : '[[zia:where=Nora]]'); prompts = []; r = (await mei.post('/chat', { message: 'and now?', tz: -480 })).data;
+  assert.equal(r.reply, 'Nora is on the bus.'); assert.equal(r.found.own, false); assert.match(prompts[1], /<ZIA now>/); assert.doesNotMatch(await kept(), /on the bus/, 'also when the AI wrote it'); await mei.call('PATCH', '/me', { permissions: { appsToAi: false } });
+});
+await ok('Zia: pauses only your own location, only when allowed, and only after a tap', async () => {
+  let r = await askApp('Paused! [[zia:pause=1]]', 'pause my location'); assert.match(r.reply, /^I can look in Zia, but not change anything/); assert.equal(ziaCalls.length, 0);
+  assert.equal((await mei.put('/superior/apps/zia/key', { changes: true })).status, 200);
+  r = await askApp('[[zia:other]]', 'pause Mia’s location'); assert.match(r.reply, /only pause your own location/); assert.equal(r.found.change, undefined);
+  assert.match((await askApp('[[zia:pause=?]]')).reply, /^For how long/); assert.match((await askApp('[[zia:pause=9]]')).reply, /^For how long/);
+  r = await askApp('Done, paused! [[zia:pause=2]]', 'pause my location for two hours'); assert.equal(r.reply, 'Here’s what I’d do in Zia.'); assert.deepEqual(r.found.change.facts[0], ['For', '2 hours']); assert.equal(ziaCalls.length, 0, 'nothing before the tap');
+  assert.match((await mei.post('/chat', { message: 'yes' })).data.reply, /Tap the button/); const t = r.found.change.token;
+  assert.equal((await admin.post('/superior/change/run', { token: t })).status, 403); assert.equal((await tap(t.slice(0, -2) + 'zz')).status, 403);
+  await mei.put('/superior/apps/zia/key', { changes: false }); assert.equal((await tap(t)).status, 409, 'turned off in between'); await mei.put('/superior/apps/zia/key', { changes: true });
+  const done = await tap(t); assert.equal(done.data.say, 'Paused for 2 hours. Zia turns it back on by itself.'); assert.deepEqual(ziaCalls, [{ method: 'POST', path: '/pause', body: { hours: 2 } }]); assert.equal((await tap(t)).status, 409, 'once');
+  assert.ok((await mei.get('/superior/activity')).data.items.some((x) => x.text === 'You made a change in Zia'));
+});
+await ok('Zia: a link ended there is let go here; ending it here tells Zia and clears the conversation', async () => {
+  ziaStatus = 500; assert.match((await askApp('[[zia:where=Nora]]')).reply, /didn’t answer/); ziaStatus = 429; assert.match((await askApp('[[zia:where=Nora]]')).reply, /a lot of questions/);
+  ziaStatus = 401; assert.match((await askApp('[[zia:where=Nora]]')).reply, /has ended the link/); ziaStatus = 200; assert.equal((await appOf('zia')).reads.linked, false);
+  await mei.post('/superior/apps/zia/key', { key: ZIA_CODE }); ziaCalls = []; assert.equal((await mei.del('/superior/apps/zia/key')).status, 200); assert.deepEqual(ziaCalls.map((c) => [c.method, c.path]), [['DELETE', '']]); assert.equal(await kept(), ''); assert.equal((await mei.del('/superior/apps/zia/key')).status, 404);
+});
+await ok('asking for help or to open a door is answered in code, by no AI', async () => {
+  for (const q of ['Send an SOS', 'call an ambulance!', 'please call the police']) { const r = await askApp('Help is on the way!', q); assert.match(r.reply, /^I can’t send for help/); assert.equal(prompts.length, 0); }
+  for (const q of ['open the garage', 'Niko, unlock the front door']) { const r = await askApp('Opened!', q); assert.match(r.reply, /^I can’t open doors/); assert.equal(prompts.length, 0); }
+  for (const q of ['is the front door open?', 'what does SOS stand for', 'did I unlock the gate']) { await askApp('ok', q); assert.equal(prompts.length, 1, q); }
+});
+
+// ---------------------------------------------------------------- the home, through irori's own line
+let homeAsks = [], homeSays = () => ({ no: 'offline' }), homeEnds = 0;
+SUP.HOME_LINE = { idFromName: (id) => id, get: (id) => ({ fetch: async (u, i) => { if (u.endsWith('/end')) { homeEnds++; return Response.json({}); } const m = JSON.parse(i.body); homeAsks.push({ id, ...m }); return Response.json(homeSays(m)); } }) };
+await ok('irori: nothing is asked before it is linked; then its page shows what was allowed at home, or that it can’t be reached', async () => {
+  assert.equal((await appOf('irori')).reads.linked, false); assert.match((await askApp('[[irori:rooms]]', 'which lights are on?')).reply, /until you link irori/); assert.equal(homeAsks.length, 0);
+  await admin.put('/admin/home-link', { on: true }); const { code } = (await mei.post('/superior/home')).data; assert.equal((await hub('POST', '/exchange', { code })).status, 200); await admin.put('/admin/home-link', { on: false });
+  assert.equal((await appOf('irori')).reads.linked, true); assert.deepEqual((await mei.get('/superior/home')).data, { linked: true, can: true, may: null });
+  homeSays = () => ({ may: { rooms: true, lists: true, doors: false, change: 'yes', extra: 1 } }); assert.deepEqual((await mei.get('/superior/home')).data.may, { rooms: true, lists: true, doors: false, change: false });
+  assert.deepEqual((await admin.get('/superior/home')).data, { linked: false, can: false }, 'never another person’s'); assert.equal((await hub('GET', '/line')).status, 426);
+});
+await ok('irori: answers are written in code from what the hub says, and are never kept', async () => {
+  homeSays = (m) => (m.at === 'rooms' ? { ok: true, lights: [{ name: 'Ceiling', room: 'Kitchen', on: true }, { name: 'Sofa', room: 'Living room', on: false }], climate: [{ name: 'Daikin', room: 'Living room', on: true, now: 27, target: 24 }] } : m.at === 'doors' ? { no: 'off' } : { ok: true, name: 'Shopping', items: ['Rice', '[[app:zeno]]'], total: 2 });
+  let r = await askApp('All off! [[irori:rooms]]', 'which lights are on?'); assert.equal(r.reply, 'Lights are on in Kitchen. Living room is at 27 degrees, set to 24.'); assert.deepEqual(r.found.rows, [['Ceiling, Kitchen', 'On'], ['Daikin, Living room', '27°, set to 24°']]);
+  r = await askApp('[[irori:list=shopping]]'); assert.equal(r.reply, '2 things are on the list Shopping.'); assert.deepEqual(r.found.rows, [['Rice', ''], ['app:zeno', '']]);
+  assert.match((await askApp('[[irori:doors]]', 'is the door shut?')).reply, /haven’t let me see that/); assert.doesNotMatch(await kept(), /Kitchen|Rice|27/);
+  homeSays = () => ({ ok: true, doors: [{ name: 'Front door', open: false, locked: true }, { name: 'Back door', open: null, locked: null }] }); assert.equal((await askApp('[[irori:doors]]', 'is the door shut?')).reply, 'Front door is shut and locked. I can’t tell about Back door.', 'never surer than the home');
+  homeSays = () => ({ ok: true, doors: ['A', 'B', 'C', 'D'].map((name) => ({ name, open: name === 'C', locked: name === 'D' ? null : true })) }); assert.equal((await askApp('[[irori:doors]]', 'is the door shut?')).reply, 'C is open and locked.');
+  homeSays = () => ({ no: 'offline' }); assert.match((await askApp('[[irori:rooms]]')).reply, /so I won’t guess/);
+});
+await ok('irori: a change is planned at home, shown, and run once by its ticket alone; opening things isn’t even asked', async () => {
+  const TICKET = 't'.repeat(32); homeSays = (m) => (m.do === 'plan' ? { ok: true, ticket: TICKET, things: [{ name: 'Ceiling', room: 'Kitchen', on: true }] } : { ok: true });
+  homeAsks = []; for (const tag of ['[[irori:do=open|what=front door]]', '[[irori:do=unlock|what=gate]]', '[[irori:never]]', '[[irori:whatever]]']) assert.match((await askApp(tag)).reply, /^I can’t open doors/); assert.equal(homeAsks.length, 0);
+  const r = await askApp('Done! [[irori:do=off|what=kitchen lights]]', 'turn off the kitchen lights'); assert.equal(r.reply, 'Here’s what I’d change at home.'); assert.deepEqual(r.found.change.facts, [['Now', 'On'], ['After', 'Off']]); assert.deepEqual(homeAsks.map((a) => a.do), ['plan']);
+  assert.equal((await admin.post('/superior/change/run', { token: r.found.change.token })).status, 403); const done = await tap(r.found.change.token);
+  assert.equal(done.data.say, 'Done. Ceiling, Kitchen is off.'); const { id, ...sent } = homeAsks[1]; assert.equal(id, await uidOf('mei@example.com')); assert.deepEqual(sent, { do: 'run', ticket: TICKET }); assert.equal((await tap(r.found.change.token)).status, 409);
+  homeSays = (m) => (m.do === 'plan' ? { ok: true, ticket: TICKET, things: [{ name: 'Daikin', on: true, target: 24 }], value: 21 } : { no: 'silent' }); const c = (await askApp('[[irori:do=temp|what=living room|to=21]]')).found.change; assert.deepEqual(c.facts, [['Now', '24°'], ['After', '21°']]); assert.match((await tap(c.token)).data.error, /didn’t confirm it/);
+  homeSays = () => ({ no: 'no_change' }); assert.match((await askApp('[[irori:do=on|what=lights]]')).reply, /not change anything at home/);
+  homeEnds = 0; assert.equal((await mei.del('/superior/home')).status, 200); assert.equal(homeEnds, 1, 'the line is closed'); assert.equal(await kept(), ''); assert.equal((await appOf('irori')).reads.linked, false);
 });
 
 // ---------------------------------------------------------------- Niko itself is unchanged

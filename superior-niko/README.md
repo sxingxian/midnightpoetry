@@ -33,17 +33,21 @@ from 07:00 to 22:00 (`apps/api/src/alertWatch.ts`), and stops when no device wan
 minutes for calendars added by link, which are read at most every 10 minutes. iPhones and iPads need Niko on the Home Screen. The signing key
 is made by itself the first time; there is nothing to set up. Each look wakes the database, so use a paid Neon plan before many people do this.
 
+**Zia.** An adult makes a code in Zia (Your account, Superior Niko) and types it on Zia's page here. Niko can then say who is home or how far out someone is, in words Zia works out itself, and only when asked; Zia records each question as a look. Pausing the person's own location is a separate choice and takes a tap on a card (`apps/api/src/zia.ts`).
+
+**irori.** The code goes the other way (see Link with Niko at home). The hub holds one line open to `/api/home/line`, outwards; `apps/api/src/homeLine.ts` keeps it, one object per person, and stores nothing. `apps/api/src/irori.ts` turns the hub's answers into sentences and its plans into cards. What may be seen or changed is chosen in irori, at home, and checked there each time. With the hub away, Niko says so and guesses nothing.
+
 **For the next apps.** An app should tell Niko what the person may do, any warnings, and who will be told, so its rules are not copied here. Zyra gives the role, groups and limits; comparing with the limits is the one part done here (`overLimits`).
 
 **What other apps send back, and AI.** Settings → Connections → "Let AI read what my other apps send back", off to begin with. Off: the AI sees the question and picks the days, code writes the answer, only voices that run on the device may say it, and the conversation keeps a placeholder. On: the AI reads it and writes the answer. Switching it off, or ending the link, clears the conversation so far.
 
 **Stories.** sxingxian's page lists the newest public stories from sxingxian.com with the site's own tags, reads one aloud on a plain dark screen, or has the AI write a new one of about two minutes on any topic (`apps/api/src/stories.ts`, `apps/app/src/superior/Stories.tsx`). The site needed no change: titles and tags come from its feed (the newest 40), words from the story's own page. If that page's layout changes, update `storyLines`. Pictures come from Admin → Stories: the AI picks about six scenes from one story, the picture maker draws them, and people see the set only once an admin approves it (`apps/api/src/storyPictures.ts`, `apps/admin/src/stories.tsx`). Without an approved set the screen stays plain, and new stories never have pictures. They are kept in the main database, up to 200 MB in all. A story uses the person's own voice settings and monthly voice amount; a new one counts as one answer.
 
-**Not yet.** Zyra is the only app holding private data that it can read, and the only one it can change.
+**Not yet.** Zyra, Zia and irori are the only apps holding private data that it can read, and the only ones it can change.
 
 **Link with Niko.** A person types a one-time code from Niko (Settings → Account) on the Mind page. Superior Niko then reads the notes their Niko confirmed about them, and keeps one only when they say so. Niko's side lives in `sxingxian/niko` (`routes/link.ts`). It is on when both Workers hold the same `LINK_SECRET`.
 
-**Link with Niko at home.** The other way round: the person gets a code here, on the Mind page, and types it into irori. Their home's hub then sends their own sentences to `/api/home` (`routes/home.ts`); nothing here ever calls into a home. They are stored encrypted and offered one by one. No shared secret is needed. New links are off until Admin → Apps → Niko at home is switched on, which waits for irori's first release.
+**Link with Niko at home.** The other way round: the person gets a code here, on irori's page or the Mind page, and types it into irori. Their home's hub then sends their own sentences to `/api/home` (`routes/home.ts`), and answers about the home as far as they allow there; nothing here ever calls into a home. They are stored encrypted and offered one by one. No shared secret is needed. New links are off until Admin → Apps → Niko at home is switched on, which waits for irori's first release.
 
 ```
 apps/api         Cloudflare Worker (Hono): API, address routing, static files

@@ -59,6 +59,76 @@ function Reads({ app: a }: { app: App }) {
   );
 }
 
+const Never = ({ items }: { items: string[] }) => <><h3 className="sn-gap">Never</h3><ul className="sn-m sn-how sn-nev">{items.map((x) => <li key={x}>{x}</li>)}</ul></>;
+const AiNote = ({ name }: { name: string }) => <p className="sn-m sn-s">AI doesn’t see what {name} sends back unless you allow it in <Link to="/connections">Settings, Connections</Link>.</p>;
+
+/** Zia: a code made there and typed here. What it may do is chosen here, and is never more than Zia's own token allows. */
+function Zia({ app: a }: { app: App }) {
+  const { reload, tell } = useShared();
+  const r = a.reads!;
+  const [change, setChange] = useState(r.changes);
+  const [code, setCode] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setChange(r.changes), [r.changes]);
+  const act = async (method: string, said: string, body?: unknown) => { setBusy(true); setErr(''); try { await api('/superior/apps/zia/key', { method, body }); setCode(''); await reload(); tell(said); } catch (e) { setErr(message(e)); } finally { setBusy(false); } };
+  const pick = (v: 'look' | 'change') => (r.linked ? void act('PUT', v === 'change' ? 'I can pause your own location now, after you tap.' : 'I only look in Zia now.', { changes: v === 'change' }) : setChange(v === 'change'));
+  return (
+    <section className="sn-reads" aria-label="What Niko may do in Zia">
+      <p className="sn-m" role="status"><b>{r.linked ? 'Linked.' : 'Not linked yet.'}</b> {r.linked ? 'Only when you ask. Niko never checks on your family by itself.' : 'Niko can open Zia, but can’t see inside.'}</p>
+      {!r.linked && <>
+        <ol className="sn-m sn-how"><li>In Zia, open your account, then Superior Niko.</li><li>Tap “Make a code” and type it here. It works once, for ten minutes.</li></ol>
+        <form className="sn-link" onSubmit={(e) => { e.preventDefault(); void act('POST', 'Zia is linked. Ask me who’s home.', { key: code, changes: change }); }}><input aria-label="Code from Zia" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={9} placeholder="Code from Zia" /><button className="sn-b sn-p" disabled={busy || code.replace(/[^A-Z0-9]/g, '').length !== 8}>Link</button></form>
+      </>}
+      {err && <p className="err" role="alert">{err}</p>}
+      <h3 className="sn-gap">What Niko may do</h3>
+      <Levels label="What Niko may do in Zia" value={change ? 'change' : 'look'} disabled={busy} options={[['look', 'Look'], ['change', 'Look, and ask first']] as ['look' | 'change', string][]} onChange={pick} />
+      <Rows items={[['Who is home or out', 'In words, such as “about 3 km from home”', 'Look'], ['Which bus someone is on', 'If they share their rides', 'Look'], ...(change ? [['Pause your own location', 'Up to 8 hours. Your family sees that you paused', 'Ask first'] as [string, string, string]] : [])]} />
+      <p className="sn-m sn-s">When you ask about someone, Zia shows them that you looked, just as it does for the map.</p>
+      <Never items={['An exact place, address or past trips', 'Anyone else’s pause, or a child’s settings', 'Members and invites', 'Sending or cancelling an SOS']} />
+      <AiNote name="Zia" />
+      {r.linked && <div className="sn-row"><button className="sn-b" disabled={busy} onClick={() => void act('DELETE', 'Zia is unlinked. What it told me is gone from our conversation.')}>End the link</button></div>}
+    </section>
+  );
+}
+
+/** irori: a code made here and typed at home. What Niko may see is chosen at home and only shown here, asked from the hub each time. */
+function Irori({ app: a }: { app: App }) {
+  const { reload, tell } = useShared();
+  const linked = a.reads!.linked;
+  const [h, setH] = useState<{ linked: boolean; can: boolean; may?: { rooms: boolean; lists: boolean; doors: boolean; change: boolean } | null } | null>(null);
+  const [code, setCode] = useState<{ code: string; minutes: number } | null>(null);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { void api<NonNullable<typeof h>>('/superior/home').then(setH, (e) => setErr(message(e))); }, [linked]);
+  // While a code is showing, look every few seconds: irori is where it gets typed in.
+  useEffect(() => {
+    if (!code) return;
+    if (linked) { setCode(null); tell('irori is linked. Ask me about your home.'); return; }
+    const t = window.setInterval(() => void reload(), 4000), end = window.setTimeout(() => setCode(null), code.minutes * 60_000);
+    return () => { window.clearInterval(t); window.clearTimeout(end); };
+  }, [code, linked]); // eslint-disable-line react-hooks/exhaustive-deps
+  const act = async (what: () => Promise<unknown>) => { setBusy(true); setErr(''); try { await what(); } catch (e) { setErr(message(e)); } finally { setBusy(false); } };
+  const may = h?.may, see = (on: boolean | undefined, usual: string, yes = 'Look') => (may ? (on ? yes : 'Off') : linked ? '' : usual);
+  return (
+    <section className="sn-reads" aria-label="What Niko may do at home">
+      <p className="sn-m" role="status">{!linked ? <><b>Not linked yet.</b> Niko can’t see your home.</> : !h ? 'Asking your home…' : may ? <><b>Linked.</b> Your home’s hub calls out to Niko. Nothing calls into your home.</> : <><b>Your home can’t be reached.</b> Its hub may be off or offline. Nothing is kept here, so there is nothing to show.</>}</p>
+      {!linked && h && (h.can ? <>
+        <ol className="sn-m sn-how"><li>On a screen at home, open Settings in irori, then your own accounts.</li><li>Find Superior Niko, type the code, and choose what I may see. Children can’t link.</li></ol>
+        {code && <p role="status"><b className="sn-code">{code.code.slice(0, 4)} {code.code.slice(4)}</b><br /><span className="sn-m sn-s">It works once, for {code.minutes} minutes.</span></p>}
+        <div className="sn-row"><button className="sn-b sn-p" disabled={busy} onClick={() => void act(async () => setCode(await api('/superior/home', { method: 'POST' })))}>{code ? 'New code' : 'Get a code'}</button></div>
+      </> : <p className="sn-m sn-s">Linking comes with irori’s release.</p>)}
+      {err && <p className="err" role="alert">{err}</p>}
+      <h3 className="sn-gap">What you allow, chosen at home</h3>
+      <Rows items={[['Lights and temperature', 'Which are on, and how warm it is', see(may?.rooms, 'Look')], ['Family lists', 'Such as the shopping list', see(may?.lists, 'Look')], ['Whether doors are shut and locked', 'Off until you turn it on', see(may?.doors, 'Off')], ['Lights, fans, temperature and lists', 'Changing them. Off until you turn it on', see(may?.change, 'Off', 'Ask first')]]} />
+      <p className="sn-m sn-s">These can only be changed in irori, at home. Someone who gets into Niko can’t give themselves more.</p>
+      <Never items={['Open or unlock a door, gate or garage', 'Cameras, alarms and who is home', 'Plugs and switches, because Niko can’t know what they power', 'Anything for a child’s profile or the shared screen']} />
+      <AiNote name="your home" />
+      {linked && <div className="sn-row"><button className="sn-b" disabled={busy} onClick={() => void act(async () => { await api('/superior/home', { method: 'DELETE' }); await reload(); tell('irori is unlinked. What it told me is gone from our conversation.'); })}>End the link</button></div>}
+    </section>
+  );
+}
+
 export function AppPage() {
   const { slug } = useParams();
   const [q] = useSearchParams();
@@ -79,7 +149,7 @@ export function AppPage() {
       {a.headline && <p className="sn-big">{a.headline}</p>}
       {a.about && <p className="sn-m sn-about">{a.about}</p>}
       {a.screens.length > 0 && <nav className="sn-row sn-go2" aria-label={`Screens in ${a.name}`}>{rest.map((s) => go(s.label, at(s)))}{want && full}</nav>}
-      {a.reads && <Reads app={a} />}
+      {a.reads && (a.slug === 'zia' ? <Zia app={a} /> : a.slug === 'irori' ? <Irori app={a} /> : <Reads app={a} />)}
       <Rows items={[...a.facts.map((f) => [f.label, f.value] as [string, string]), ['Address', new URL(a.url).hostname]]} />
       </>}
     </div>
