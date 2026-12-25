@@ -1,9 +1,11 @@
+import { setLook } from './agentKeeper';
+import { watchStep } from './alertWatch';
 import { Hono } from 'hono';
 import { createDb } from '@niko/db';
 import { isSuperior, siteFor, type AppEnv, type Site } from './env';
 import { sameOrigin } from './lib/session';
 import { admin } from './routes/admin';
-import { app as appRoutes, dayData, oauthCallback } from './routes/app';
+import { aheadFacts, app as appRoutes, dayData, oauthCallback } from './routes/app';
 import { auth, myPasskeys } from './routes/auth';
 import { billing } from './routes/billing';
 import { maybeDaily } from './billing';
@@ -15,6 +17,7 @@ import { handleEmail } from './nikoMail';
 // The Durable Object class must be exported from the Worker's main module.
 export { BrowserKeeper } from './browserKeeper';
 export { AgentKeeper } from './agentKeeper';
+setLook((env, w, now) => watchStep(env, w, now, aheadFacts));
 
 const api = new Hono<AppEnv>().basePath('/api');
 
@@ -115,7 +118,7 @@ function manifest(site: Site, name: string): Response {
   return Response.json({
     name, short_name: name, description: 'Your voice assistant across mail, calendars, notes and chats.',
     start_url: start, scope: start, display: 'fullscreen', display_override: ['fullscreen', 'standalone'], orientation: 'any', background_color: '#05070d', theme_color: '#05070d',
-    icons: [{ src: '/app/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
+    icons: [{ src: '/app/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }, ...[192, 512].map((n) => ({ src: `/app/icon-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose: 'any' }))],
   }, { headers: { 'content-type': 'application/manifest+json' } });
 }
 

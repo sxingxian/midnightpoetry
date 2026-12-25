@@ -18,6 +18,10 @@ import { overLimits } from '../apps/api/src/zyraChange.ts';
 import { forgetStories, newStory, readFeed, storyLines, toLines } from '../apps/api/src/stories.ts';
 import { readScenes } from '../apps/api/src/storyPictures.ts';
 import { createDb } from '@niko/db';
+import { createECDH } from 'node:crypto';
+import { AgentKeeper } from '../apps/api/src/agentKeeper.ts';
+import { watchStep } from '../apps/api/src/alertWatch.ts';
+import { seal } from '../apps/api/src/lib/crypto.ts';
 
 const sup = await startPg(), nik = await startPg();
 if (!sup || !nik) { console.log('SKIP Superior Niko test: PostgreSQL (initdb) is not installed here'); process.exit(0); }
@@ -47,8 +51,13 @@ let spoken = [];
 const AI = { run: async (_m, input) => { if (/aura|melotts/.test(_m)) { spoken.push(input.text ?? input.prompt); return { audio: Buffer.from('sound').toString('base64') }; } if (/flux/.test(_m)) { drawn.push(input.prompt); if (paintFails) throw new Error(paintFails); return { image: JPEG.toString('base64') }; } prompt = JSON.stringify(input); prompts.push(prompt); return { response: typeof answer === 'function' ? answer(prompt) : answer }; } };
 const SUP = { ...(await base(sup)), AI, PRODUCT: 'superior', STUDIO_URL: 'https://studio.example', STUDIO_KEY: 'public-key', NIKO_URL: 'https://niko.sxingxian.com', STRIPE_TEST_SECRET_KEY: 'sk_test_x', STRIPE_TEST_WEBHOOK_SECRET: 'whsec_x' };
 const NIK = { ...(await base(nik)), AI };
+// Each person's keeper, with its storage in memory.
+const keepers = new Map();
+const keeperOf = (id) => { if (!keepers.has(id)) { const data = new Map(), k = { data, alarm: null }; k.o = new AgentKeeper({ storage: { get: async (x) => structuredClone(data.get(x)), put: async (x, v) => { data.set(x, structuredClone(v)); }, delete: async (x) => data.delete(x), list: async ({ prefix }) => new Map([...data].filter(([x]) => x.startsWith(prefix))), getAlarm: async () => k.alarm, setAlarm: async (t) => { k.alarm = t; }, deleteAlarm: async () => { k.alarm = null; } } }, SUP); keepers.set(id, k); } return keepers.get(id); };
+SUP.AGENT_KEEPER = { idFromName: (id) => id, get: (id) => ({ fetch: (u, i) => keeperOf(id).o.fetch(new Request(u, i)) }) };
 const ENVS = { 'app.midnightpoetry.studio': SUP, 'niko.sxingxian.com': NIK };
 
+let mailReads = 0, pushed = [], pushStatus = 201, ics = '';
 const emails = [], stripe = [], hooks = [{ id: 'we_niko', url: 'https://niko.sxingxian.com/api/hooks/stripe', metadata: { niko: 'true' } }];
 const product = (slug, name, more = {}) => ({ slug, name, kind: `${name} things`, description: `About ${name}`, cta_url: null, site_url: `https://${slug}.example/`, accent_dark: '#ffaa00', filter_group: 'money', status_label: 'Live', logo_path: `/brand/${slug}.svg`, ...more });
 let studio = [product('zeno', 'Zeno'), product('zia', 'Zia')], studioStatus = 200;
@@ -60,6 +69,9 @@ globalThis.fetch = async (input, init = {}) => {
   if (u.hostname === 'studio.example') { assert.equal(u.searchParams.get('status'), 'eq.live'); assert.equal(init.headers.apikey, 'public-key'); return Response.json(studio, { status: studioStatus }); }
   if (u.hostname === 'zyraapp.midnightpoetry.studio') return zyraAnswers(u, init);
   if (u.hostname === 'sxingxian.com') return siteAnswers(u, init);
+  if (u.hostname === 'web.push.apple.com') { pushed.push({ path: u.pathname, h: init.headers, body: Buffer.from(init.body), redirect: init.redirect }); return new Response(null, { status: pushStatus }); }
+  if (/(gmail|oauth2|www)\.googleapis\.com$/.test(u.hostname)) { mailReads++; return new Response('{}', { status: 500 }); }
+  if (u.hostname === 'cal.example.com') return new Response(ics, { headers: { 'content-type': 'text/calendar' } });
   if (u.hostname === 'midnightpoetry.studio') return new Response('<svg xmlns="http://www.w3.org/2000/svg"/>', { headers: { 'content-type': 'image/svg+xml' } });
   if (u.hostname === 'niko.sxingxian.com') { forget(); const r = await worker.fetch(new Request(u, init), NIK, ctx); forget(); return r; }
   if (u.hostname === 'api.stripe.com') {
@@ -336,6 +348,62 @@ await ok('Zyra: off in Access means it isn’t read; ending the link forgets the
   assert.ok((await askShifts()).found); await mei.post('/superior/apps/zyra', { on: false }); await askShifts(); assert.equal(asked.length, 0); await mei.post('/superior/apps/zyra', { on: true });
   assert.ok((await mei.get('/superior/activity')).data.items.some((x) => x.text === 'Looked something up in Zyra'));
   assert.equal((await mei.del('/superior/apps/zyra/key')).status, 200); assert.equal((await sup.q('select 1 from linked_apps')).length, 0); assert.equal((await sup.q(`select 1 from chat_turns t join users u on u.id = t.user_id where u.email = 'mei@example.com'`)).length, 0);
+});
+
+// ---------------------------------------------------------------- alerts while it is closed
+const phone = createECDH('prime256v1'); phone.generateKeys();
+const subOf = (path) => ({ endpoint: `https://web.push.apple.com/${path}`, keys: { p256dh: phone.getPublicKey().toString('base64url'), auth: randomBytes(16).toString('base64url') } });
+await ok('alerts: off until this browser is added; it belongs to this sign-in, and only its owner can see or remove it', async () => {
+  let s = (await mei.get('/superior/alerts')).data; assert.deepEqual(s.devices, []); assert.equal(s.prefs.names, false); assert.equal(s.prefs.morning, false); assert.equal(Buffer.from(s.key, 'base64url').length, 65);
+  assert.equal((await admin.get('/superior/alerts')).data.key, s.key, 'one key for everyone'); assert.ok(!JSON.stringify(await sup.q(`select value from app_settings where key = 'push-key'`)).includes('"d"'), 'kept encrypted');
+  assert.equal((await new Browser().get('/superior/alerts')).status, 401); assert.equal((await nikoOwner.get('/superior/alerts')).status, 404);
+  assert.equal((await mei.post('/superior/alerts/here', { sub: { ...subOf('x'), endpoint: 'https://169.254.169.254/' }, zone: 'Asia/Singapore' })).status, 400); assert.equal((await sup.q('select 1 from push_devices')).length, 0);
+  assert.equal((await mei.post('/superior/alerts/test')).status, 502);
+  assert.equal((await mei.call('POST', '/superior/alerts/here', { sub: subOf('mei-1'), zone: 'Asia/Singapore' }, { 'user-agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' })).status, 200);
+  s = (await mei.get('/superior/alerts')).data; assert.deepEqual(s.devices.map((d) => [d.name, d.here]), [['iPhone', true]]); assert.equal(s.prefs.zone, 'Asia/Singapore'); assert.ok(!JSON.stringify(s).includes('mei-1'));
+  assert.ok(!JSON.stringify(await sup.q('select * from push_devices')).includes('push.apple.com'), 'where to reach it is encrypted');
+  pushed = []; assert.equal((await mei.post('/superior/alerts/test')).status, 200); assert.equal(pushed.length, 1); assert.equal(pushed[0].path, '/mei-1'); assert.equal(pushed[0].redirect, 'manual'); assert.match(pushed[0].h.authorization, /^vapid t=/); assert.ok(!pushed[0].body.includes('Alerts work'));
+  assert.equal((await admin.del(`/superior/alerts/${s.devices[0].id}`)).status, 200); assert.equal((await mei.get('/superior/alerts')).data.devices.length, 1, 'not by anyone else');
+  assert.deepEqual((await admin.get('/superior/alerts')).data.devices, []);
+});
+const uidOf = async (e) => (await sup.q('select id from users where email = $1', [e]))[0].id;
+const SGT = (d, t) => Date.parse(`2026-12-${d}T${t}:00+08:00`), dayFacts = (events, more = {}) => ({ events: events.map(([id, title, start]) => ({ id, provider: 'google-calendar', time: '', title, source: 'Work', start, end: start + 3600_000 })), mail: [], shifts: [], calendar: 'ok', mailbox: 'none', zyra: 'none', rain: null, until: Infinity, ...more });
+await ok('alerts: the first look only learns; a move is said once, at most three a day, and nothing at night', async () => {
+  const id = await uidOf('mei@example.com'); let f = dayFacts([['a', 'Secret merger', SGT(23, '14:00')]]), reads = 0, tz; const read = async (_e, _d, _u, z) => { reads++; tz = z; return f; };
+  const step = (w, now) => watchStep(SUP, w, now, read); pushed = [];
+  let w = await step({ userId: id, next: 0 }, SGT(23, '10:00')); assert.equal(pushed.length, 0); assert.equal(tz, -480); assert.equal(w.next, SGT(23, '10:15')); assert.doesNotMatch(JSON.stringify(w), /merger|"a"|14:00/, 'what is kept is sealed');
+  f = dayFacts([['a', 'Secret merger', SGT(23, '15:00')]]); w = await step(w, SGT(23, '10:15')); assert.equal(pushed.length, 1); w = await step(w, SGT(23, '10:30')); assert.equal(pushed.length, 1, 'once');
+  for (const h of ['16', '17', '18', '19']) { f = dayFacts([['a', 'Secret merger', SGT(23, h + ':00')]]); w = await step(w, SGT(23, '11:00')); } assert.equal(pushed.length, 3, 'three a day');
+  reads = 0; w = await step(w, SGT(23, '23:00')); assert.equal(reads, 0, 'nothing is even read at night'); assert.equal(w.next, SGT(24, '07:00'));
+  f = dayFacts([['a', 'x', SGT(24, '10:00')]]); w = await step(w, SGT(24, '07:00')); f = dayFacts([['a', 'x', SGT(24, '11:00')]]);
+  const before = pushed.length; pushStatus = 500; w = await step(w, SGT(24, '07:15')); pushStatus = 201; w = await step(w, SGT(24, '07:30')); assert.equal(pushed.length, before + 2, 'tried again at the next look'); w = await step(w, SGT(24, '07:45')); assert.equal(pushed.length, before + 2);
+  f = { ...dayFacts([]), calendar: 'failed' }; w = await step(w, SGT(24, '08:00')); f = dayFacts([['a', 'x', SGT(24, '12:00')]]); w = await step(w, SGT(24, '08:15')); assert.equal(pushed.length, before + 3, 'a calendar that didn’t answer forgets nothing');
+});
+await ok('alerts: they stop by themselves when nobody wants them, the plan ends or Niko only speaks when asked', async () => {
+  const id = await uidOf('mei@example.com'), w = { userId: id, next: 0 }, now = SGT(23, '10:00'), never = async () => { throw new Error('read'); };
+  await mei.call('PATCH', '/me', { permissions: { speakFirst: 'ask' } }); assert.equal(await watchStep(SUP, w, now, never), null); await mei.call('PATCH', '/me', { permissions: { speakFirst: 'screen' } }); assert.ok(keeperOf(id).data.get('watch'), 'and start again');
+  const [{ access_until }] = await sup.q('select access_until from users where id = $1', [id]); await sup.q(`update users set access_until = now() - interval '90 days' where id = $1`, [id]);
+  const kept = await watchStep(SUP, w, now, never); assert.ok(kept.next > now); await sup.q('update users set access_until = $2 where id = $1', [id, access_until]);
+  assert.equal(await watchStep({ ...SUP, PRODUCT: undefined }, w, now, never), null); assert.equal(await watchStep(SUP, { userId: '00000000-0000-4000-8000-000000000000', next: 0 }, now, never), null);
+  pushStatus = 410; pushed = []; assert.equal((await mei.post('/superior/alerts/test')).status, 502); pushStatus = 201; assert.equal((await mei.get('/superior/alerts')).data.devices.length, 0, 'a browser that said no is forgotten'); assert.equal(await watchStep(SUP, w, now, never), null);
+});
+await ok('alerts: the keeper looks with the app’s own reading, never opens mail or asks an AI, and Home then says what moved', async () => {
+  await mei.post('/superior/alerts/here', { sub: subOf('mei-2'), zone: 'UTC' }); const id = await uidOf('mei@example.com'), k = keeperOf(id);
+  // Whatever the time is now, it is noon where this person is, so the look is in its hours.
+  const off = 12 - new Date().getUTCHours(), zone = `Etc/GMT${off >= 0 ? '-' : '+'}${Math.abs(off)}`; await mei.put('/superior/alerts', { zone });
+  const st = (t) => new Date(t).toISOString().replace(/[-:]|\.\d+/g, ''), cal = (t, u) => `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:one\r\nSUMMARY:Budget call\r\nDTSTART:${st(t)}\r\nDTEND:${st(t + 1800_000)}\r\nEND:VEVENT\r\nEND:VCALENDAR`;
+  const t = Math.ceil(Date.now() / 3600_000) * 3600_000 + 3600_000, link = async (n) => { await sup.q('delete from connections where user_id = $1', [id]); await sup.q('insert into connections (user_id, provider, secret_enc) values ($1, $2, $3), ($1, $4, $3)', [id, 'ical', await seal(SUP.ENCRYPTION_KEY, { accessToken: 't', refreshToken: 'r', expiresAt: '0', cals: JSON.stringify([{ id: 'c1', name: 'Work', url: `https://cal.example.com/${n}.ics`, kind: 'private', on: true }]) }), 'gmail']); };
+  prompts = []; pushed = []; ics = cal(t); await link(1); await new Promise((r) => setTimeout(r, 1100)); await k.o.alarm(); assert.equal(pushed.length, 0); assert.ok(k.data.get('watch').next > Date.now()); assert.ok(k.alarm > Date.now() + 60_000);
+  ics = cal(t + 3600_000); await link(2); await mei.put('/superior/alerts', { names: true }); await new Promise((r) => setTimeout(r, 1100)); await k.o.alarm(); assert.equal(pushed.length, 1); assert.equal(prompts.length, 0); assert.equal(mailReads, 0, 'mail stays closed');
+  const f = (await mei.get('/ahead')).data; assert.ok(mailReads > 0, 'Home does read it'); assert.deepEqual(f.moved.map((m) => m.from), [t]); assert.equal(f.moved[0].id, f.events[0].id); assert.equal((await admin.get('/ahead')).data.moved, undefined);
+  await sup.q('delete from connections where user_id = $1', [id]);
+});
+await ok('alerts: signing out ends them on that device at once', async () => {
+  const b = new Browser(); await b.post('/auth/sign-in', { email: 'mei@example.com', password: PW }); const r = await b.post('/superior/alerts/here', { sub: subOf('other'), zone: 'Asia/Singapore' }); assert.equal(r.status, 200, JSON.stringify(r.data));
+  assert.equal((await mei.get('/superior/alerts')).data.devices.length, 2); await b.post('/auth/sign-out'); assert.deepEqual((await mei.get('/superior/alerts')).data.devices.map((d) => d.here), [true]);
+  // The same browser, used by someone else: it is theirs from then on.
+  await admin.post('/superior/alerts/here', { sub: subOf('mei-2'), zone: 'Asia/Singapore' }); assert.equal((await mei.get('/superior/alerts')).data.devices.length, 0); assert.equal((await admin.get('/superior/alerts')).data.devices.length, 1);
+  const texts = (await mei.get('/superior/activity')).data.items.map((x) => x.text); assert.ok(texts.includes('Turned on alerts on a device'));
 });
 
 // Changing shifts. Dates are counted from today, in Singapore, so the checks hold on any day.

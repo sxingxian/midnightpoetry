@@ -1,4 +1,5 @@
 // Shared constants and types for the Niko API and front ends.
+import type { AlertPrefs } from './alerts';
 import type { AccessInfo } from './billing';
 export * from './billing';
 export * from './designs';
@@ -14,6 +15,7 @@ export * from './dataSources';
 export * from './browser';
 export * from './browserPage';
 export * from './ahead';
+export * from './alerts';
 import { MAP_PROVIDERS, mapPreset, type MapProvider, type MapSource } from './maps';
 
 export type ProviderGroup = 'mail' | 'calendar' | 'notes' | 'automation' | 'messaging' | 'weather' | 'ai';
@@ -387,7 +389,7 @@ export const WORKERS_MODELS = { fast: '@cf/meta/llama-4-scout-17b-16e-instruct,@
 /** speakFirst: on Superior Niko, whether it may say what's next without being asked: never, on screen, or aloud too. */
 export type SpeakFirst = 'ask' | 'screen' | 'aloud';
 export const SPEAK_FIRST: SpeakFirst[] = ['ask', 'screen', 'aloud'];
-export interface Permissions { draft: boolean; chatReply: boolean; files: boolean; appsToAi?: boolean; speakFirst?: SpeakFirst }
+export interface Permissions { draft: boolean; chatReply: boolean; files: boolean; appsToAi?: boolean; speakFirst?: SpeakFirst; alerts?: AlertPrefs }
 
 // ---------------------------------------------------------------- AI options the admin controls
 // Every AI option on the Engine and Voice screens has a stable id. The admin sets which are on for everyone (the

@@ -13,6 +13,7 @@ import { GlanceStack } from '../pages/Glance';
 import { MapCard } from '../pages/Map';
 import { PictureCard } from '../pages/Picture';
 import { BrowserPanel } from '../browser/BrowserPanel';
+import { keepAlerts } from './Alerts';
 import { NextStep, stepsFor, useFacts, type Waiting } from './Ahead';
 import { ChangeCard, type Found } from './Change';
 import { createOrbit, type Orbit } from './orbit.js';
@@ -144,6 +145,14 @@ export function Frame() {
   // ---------------------------------------------------------------- asking
   const open = useCallback((a: App, screen?: string) => { n.dismissReply(); setAsked(''); setTold(''); nav(pageOf(a, screen)); }, [n, nav]);
   const goTo = useCallback((to: string) => { n.dismissReply(); setAsked(''); setTold(''); setShow(false); nav(to); root.current?.scrollTo(0, 0); }, [n, nav]);
+  // An alert was tapped while the app was already open: Home, read again. And alerts are kept going when the app opens.
+  useEffect(() => {
+    const sw = navigator.serviceWorker, on = (e: MessageEvent) => { if ((e.data as { niko?: unknown } | null)?.niko === 'home') { goTo('/'); see.load(0); } };
+    sw?.addEventListener('message', on);
+    return () => sw?.removeEventListener('message', on);
+  }, [goTo, see.load]);
+  const alertsFor = !locked && n.me?.permissions?.alerts;
+  useEffect(() => { if (alertsFor) void keepAlerts(alertsFor).catch(() => undefined); }, [!alertsFor]); // eslint-disable-line react-hooks/exhaustive-deps
   const act = useCallback((d: AheadGo) => { if ('ask' in d) void n.ask(d.ask); else if (d.title) n.openItem(d.to, d.title); else { n.dismissReply(); nav('/' + d.to); } }, [n, nav]);
   // Thinking ahead: while the words are still coming in, what they ask for is worked out from what was already looked up.
   // Only ever looking: anything that changes something waits for the whole sentence, then for the person's yes.

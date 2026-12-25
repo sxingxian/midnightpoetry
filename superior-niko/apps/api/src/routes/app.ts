@@ -1,7 +1,7 @@
 import { and, desc, eq, gt, inArray, ne, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { chatTurns, connections, glanceState, mailBoxes, mailItems, messages, oauthStates, pendingSends, providerApps, sessions, users, type Db } from '@niko/db';
-import { justYes, type AheadFacts, type AheadState, SPEAK_FIRST, type SpeakFirst, passwordProblem, thinkOrder, wantsDeep, cleanGlancePrefs, GLANCE_PARTS, glanceEvery, type GlancePart, aiAllowed, brainOption, hearOption, imageOption, voiceOption, aiProviderOf, brainKind, brainOrder, BRAIN_ENTRY, HEAR_ENTRY, hearOrder, IMAGE_ENTRY, imageOrder, MAX_IMAGE_KEYS, type ImageShape, type ImageSource, isWeatherQuestion, isTransportQuestion, MAP_ENTRY, MAP_MODES, type MapAskMode, mapOption, mapPreset, mapsOn, mapChain, mapCountryLists, MAX_MAP_COUNTRIES, MAX_MAP_KEYS, type MapMode, type MapSource, MAX_HEAR_KEYS, PAGE_SIZES, type HearSource, MAX_AI_KEYS, MAX_VOICE_KEYS, VOICE_ENTRY, type BrainEntry, type BrainRest, type VoiceSource, type WeatherCard, plainText, stripTags, cleanKnowledgePrefs, knowledgeAccess, stripTableTags, tableTags, isRemotePlace, knLearnPlaceOf, knPlaceOf, knRemoteOf, knSearchOf, cleanDeviceKnowledge, cleanTableResults, cleanTarget, learnTags, learnAllowed, forgetTags, asksToForget, notesToForget, splitFacts, stripLearnTags, choicesTag, stripChoicesTag, situationOf, judgeTag, stripJudgeTag, type KnHow, type KnLearnAsk, dataBlock, dataTags, stripDataTags, DATA_RULE, LIVE_RULE, liveOrder, placesBlock, studyAccess, toldInterest, findsAsk, topicTag, stripTopicTag, localParts, zoneOk, studyJobOn } from '@niko/shared';
+import { justYes, lastingIds, type AheadFacts, type AheadState, SPEAK_FIRST, type SpeakFirst, passwordProblem, thinkOrder, wantsDeep, cleanGlancePrefs, GLANCE_PARTS, glanceEvery, type GlancePart, aiAllowed, brainOption, hearOption, imageOption, voiceOption, aiProviderOf, brainKind, brainOrder, BRAIN_ENTRY, HEAR_ENTRY, hearOrder, IMAGE_ENTRY, imageOrder, MAX_IMAGE_KEYS, type ImageShape, type ImageSource, isWeatherQuestion, isTransportQuestion, MAP_ENTRY, MAP_MODES, type MapAskMode, mapOption, mapPreset, mapsOn, mapChain, mapCountryLists, MAX_MAP_COUNTRIES, MAX_MAP_KEYS, type MapMode, type MapSource, MAX_HEAR_KEYS, PAGE_SIZES, type HearSource, MAX_AI_KEYS, MAX_VOICE_KEYS, VOICE_ENTRY, type BrainEntry, type BrainRest, type VoiceSource, type WeatherCard, plainText, stripTags, cleanKnowledgePrefs, knowledgeAccess, stripTableTags, tableTags, isRemotePlace, knLearnPlaceOf, knPlaceOf, knRemoteOf, knSearchOf, cleanDeviceKnowledge, cleanTableResults, cleanTarget, learnTags, learnAllowed, forgetTags, asksToForget, notesToForget, splitFacts, stripLearnTags, choicesTag, stripChoicesTag, situationOf, judgeTag, stripJudgeTag, type KnHow, type KnLearnAsk, dataBlock, dataTags, stripDataTags, DATA_RULE, LIVE_RULE, liveOrder, placesBlock, studyAccess, toldInterest, findsAsk, topicTag, stripTopicTag, localParts, zoneOk, studyJobOn } from '@niko/shared';
 import { accessState, APPS, BRIEF_PARTS, checkAppKey, KOKORO_VOICES, MAX_RELAY_BYTES, voiceOrder, WORKERS_VOICES, PROVIDERS, SEND_COUNTDOWN_SECONDS, type Appearance, type Brief, type HeldReply, type HeldAction, type WorkbenchPlan, type BriefPart, type BriefProblem, type EnginePrefs, type Permissions, type GlanceItem, cleanMailPrefs } from '@niko/shared';
 import { isSuperior, oauthRedirects, type AppEnv, type Env } from '../env';
 import { hmacSha256Hex, randomToken, seal, unseal } from '../lib/crypto';
@@ -19,6 +19,8 @@ import { nikoMail } from './mail';
 import { lentNotes, superior } from './superior';
 import { appIn, APPS_RULE, appsBlock, appsFor } from '../studio';
 import { storiesOf, STORIES_RULE } from '../stories';
+import { scramble } from '../alertWatch';
+import { alertsMoved, armAlerts } from './alerts';
 import { AHEAD_DAYS, aheadDays, asksZyra, lookZyra, sayZyra, stripZyra, unlinkZyra, ZYRA_KEPT, zyraBlock, zyraDays, zyraLink, zyraOf, ZyraProblem, zyraRule, type ZyraLook } from '../zyra';
 import { changeRule, prepareZyra, shiftAsk, ZYRA_CARD, type Prepared } from '../zyraChange';
 import { wbSettings, workbenchTool, WORKBENCH_RULE } from '../workbench';
@@ -253,6 +255,8 @@ app.patch('/me', async (c) => {
     };
   }
   if (Object.keys(set).length) await c.get('db').update(users).set(set).where(eq(users.id, u.id));
+  // Speaking first is on again: devices that had alerts are looked after again.
+  if (b.permissions?.speakFirst && b.permissions.speakFirst !== 'ask' && (u.permissions as Partial<Permissions>).alerts) await armAlerts(c.env, u.id);
   // Apps' answers may no longer go to the AI: the conversation it re-reads may hold some, so it starts afresh.
   if (b.permissions?.appsToAi === false && (u.permissions as Partial<Permissions>).appsToAi) await c.get('db').delete(chatTurns).where(eq(chatTurns.userId, u.id));
   return c.json({ ok: true });
@@ -727,32 +731,43 @@ async function recentChats(c: import('hono').Context<AppEnv>): Promise<Brief['ch
 app.get('/brief', async (c) => c.json(await buildBrief(c, clampNum(Number(c.req.query('tz')), -840, 840, 0), briefParts(c.req.query('parts')))));
 // What Home needs to see one step ahead, and to answer before a question is finished: only looked up, never changed, never
 // kept here, and never given to an AI. The app works out the next step from it by fixed rules.
-app.get('/ahead', async (c) => {
-  if (!isSuperior(c.env)) return c.json({ error: 'Not found.' }, 404);
-  const u = c.get('user'), db = c.get('db'), tz = clampNum(Number(c.req.query('tz')), -840, 840, 0), now = Date.now();
-  if (await tooMany(c, 'ahead:' + u.id, 60, 15)) return c.json({ error: 'That’s a lot at once. Try again in a little while.' }, 429);
+export async function aheadFacts(env: Env, db: Db, u: import('@niko/db').User, tz: number, c?: import('hono').Context<AppEnv>): Promise<AheadFacts> {
+  const now = Date.now(), later = (p: Promise<unknown>) => { try { c?.executionCtx.waitUntil(p); } catch { /* not on a request */ } };
+  // Without a request it is the background look for alerts: it never opens the person's mail.
+  const parts: BriefPart[] = c ? ['mail', 'events'] : ['events'], ctx = c ?? ({ env, req: { header: () => undefined }, get: (k: string) => (k === 'db' ? db : k === 'user' ? u : undefined) } as unknown as import('hono').Context<AppEnv>);
   const [linked, link, wx] = await Promise.all([
     db.select({ provider: connections.provider }).from(connections).where(eq(connections.userId, u.id)),
-    appsFor(c.env, db, u, c.get('site').host, (p) => c.executionCtx.waitUntil(p)).then((apps) => (zyraOf(apps) ? zyraLink(db, u.id) : undefined)),
-    weatherFor(c.env, db, u, () => credentials(c.env, db, u.id, 'open-meteo') as Promise<{ home?: string; units?: string } | null>).catch(() => null),
+    appsFor(env, db, u, 'app.midnightpoetry.studio', later).then((apps) => (zyraOf(apps) ? zyraLink(db, u.id) : undefined)),
+    weatherFor(env, db, u, () => credentials(env, db, u.id, 'open-meteo') as Promise<{ home?: string; units?: string } | null>).catch(() => null),
   ]);
   const has = (ids: string[]) => linked.some((l) => ids.includes(l.provider));
   // Seen when the person opens Activity: once a day, not every few minutes.
-  if (link && !(await tooMany(c, 'ahead-note:' + u.id, 1, 1440))) await audit(c, 'superior.watch', { slug: 'zyra' }, u.id);
+  if (link && !(await tooMany(ctx, 'ahead-note:' + u.id, 1, 1440))) await audit(ctx, 'superior.watch', { slug: 'zyra' }, u.id);
   const [brief, zyra, rain] = await Promise.all([
-    buildBrief(c, tz, new Set(['mail', 'events'] as BriefPart[])),
-    link ? lookZyra(c.env, db, link, aheadDays(link.zone, now)).catch((e) => { if (!(e instanceof ZyraProblem)) console.warn(`ahead zyra: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return null; }) : undefined,
+    buildBrief(ctx, tz, new Set(parts)),
+    link ? lookZyra(env, db, link, aheadDays(link.zone, now)).catch((e) => { if (!(e instanceof ZyraProblem)) console.warn(`ahead zyra: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return null; }) : undefined,
     // Only the home place they set: this never asks a device where it is.
-    wx?.home && wx.on[0] === 'open-meteo' ? openMeteoKey(c.env, db).then(setOpenMeteoKey).then(() => geocode(wx.home)).then(async (p) => (p ? { place: p.name.split(',')[0]!, hours: await rainHours(p, wx.units) } : null)).catch(() => null) : null,
+    wx?.home && wx.on[0] === 'open-meteo' ? openMeteoKey(env, db).then(setOpenMeteoKey).then(() => geocode(wx.home)).then(async (p) => (p ? { place: p.name.split(',')[0]!, hours: await rainHours(p, wx.units) } : null)).catch(() => null) : null,
   ]);
   const state = (part: BriefPart, on: boolean): AheadState => (!on ? 'none' : brief.problems.some((p) => p.part === part) ? 'failed' : 'ok');
-  const facts: AheadFacts = {
+  return {
     events: brief.events, mail: brief.mail.slice(0, 20), shifts: zyra?.at ?? [], rain,
     calendar: state('events', has(['google-calendar', 'outlook-calendar', 'ical'])), mailbox: state('mail', has(['gmail', 'outlook-mail', ...IMAP_PROVIDERS])),
     zyra: !link ? 'none' : !zyra || zyra.more ? 'failed' : 'ok',
     // A full list may be cut short: only the days before its last entry are known.
     until: Math.min(brief.events.length >= 50 ? brief.events.at(-1)!.start : Infinity, now + AHEAD_DAYS * 86400_000),
   };
+}
+app.get('/ahead', async (c) => {
+  if (!isSuperior(c.env)) return c.json({ error: 'Not found.' }, 404);
+  const u = c.get('user'), db = c.get('db'), tz = clampNum(Number(c.req.query('tz')), -840, 840, 0);
+  if (await tooMany(c, 'ahead:' + u.id, 60, 15)) return c.json({ error: 'That’s a lot at once. Try again in a little while.' }, 429);
+  const facts = await aheadFacts(c.env, db, u, tz, c);
+  // An alert that said something moved: Home, opened from it, says the same.
+  if ((u.permissions as Partial<Permissions>).alerts) {
+    const said = await alertsMoved(c.env, u.id), ids = lastingIds(facts.events);
+    if (said.length) facts.moved = (await Promise.all(facts.events.slice(0, 60).map(async (e) => { const h = await scramble(u.id, ids.get(e.id)!), m = said.find((x) => x.h === h); return m && m.from !== e.start ? [{ id: e.id, from: m.from }] : []; }))).flat();
+  }
   return c.json(facts, 200, { 'cache-control': 'no-store' });
 });
 // As the person starts to ask: the day is read now, so the question doesn't wait for it. Nothing comes back.
