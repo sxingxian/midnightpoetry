@@ -2,7 +2,8 @@
 // The site is read as any visitor sees it, with nothing sent along: its public feed gives the newest titles, dates and
 // tags, and a story's own page gives its words. Drafts and scheduled stories aren't on either, and a password-protected
 // page doesn't hold its words. Only stories in the feed can be asked for. The words go to the person (and the voice
-// they chose), never to the AI, and neither they nor new stories are kept here.
+// they chose), and neither they nor new stories are kept here. They go to the AI only when an admin asks for pictures of
+// that one story (storyPictures.ts).
 import { stripTags, plainText } from '@niko/shared';
 import type { Msg } from './brains';
 import { decodeEntities } from './details';
