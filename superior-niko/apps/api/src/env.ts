@@ -15,6 +15,7 @@ export interface Env {
   BROWSER_KEEPER: DurableObjectNamespace;
   /** One AgentKeeper per person: runs their background tasks, one round per alarm. */
   AGENT_KEEPER: DurableObjectNamespace;
+  HOME_LINE: DurableObjectNamespace;
   DATABASE_URL: string;
   /** Knowledge's own Neon project (files, search pieces, what Niko learned). Without it, Knowledge stays off. */
   KNOWLEDGE_DATABASE_URL?: string;

@@ -125,7 +125,7 @@ export function Frame() {
   }, [reload]);
   useEffect(() => { if (data && !locked) void loadMind(); }, [data?.linked, data?.home, locked, loadMind]); // eslint-disable-line react-hooks/exhaustive-deps
   const first = n.me?.permissions?.speakFirst ?? 'screen';
-  const see = useFacts(!!data && !locked && (data.connected || apps.some((x) => x.on && x.reads?.linked)), first !== 'ask');
+  const see = useFacts(!!data && !locked && (data.connected || apps.some((x) => x.on && x.slug === 'zyra' && x.reads?.linked)), first !== 'ask');
 
   // ---------------------------------------------------------------- the orbit
   useEffect(() => {

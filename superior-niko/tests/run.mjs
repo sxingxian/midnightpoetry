@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 const here = fileURLToPath(new URL('.', import.meta.url));
 let failed = false;
-for (const name of (process.env.ONLY ? process.env.ONLY.split(',') : ['mail', 'ical', 'voice', 'brains', 'weather', 'voices', 'lists', 'hears', 'images', 'maps', 'speechtext', 'ahead', 'alerts', 'provided', 'listen', 'rest', 'lock', 'access', 'glance', 'billing', 'designs', 'backgrounds', 'payments', 'knowledgedb', 'knowledge', 'knowledgesplit', 'knowledgeanswer', 'knowledgedevice', 'learned', 'situations', 'voicematch', 'datasources', 'ownsearch', 'knowledgeplaces', 'knowledgestorage', 'knowledgeobsidian', 'knowledgesecurity', 'learnplace', 'transitnear', 'browser', 'browserpage', 'browserrelay', 'agent', 'mcp', 'workbench', 'nikomail', 'study', 'studye2e', 'superior'])) {
+for (const name of (process.env.ONLY ? process.env.ONLY.split(',') : ['mail', 'ical', 'voice', 'brains', 'weather', 'voices', 'lists', 'hears', 'images', 'maps', 'speechtext', 'ahead', 'alerts', 'homeline', 'provided', 'listen', 'rest', 'lock', 'access', 'glance', 'billing', 'designs', 'backgrounds', 'payments', 'knowledgedb', 'knowledge', 'knowledgesplit', 'knowledgeanswer', 'knowledgedevice', 'learned', 'situations', 'voicematch', 'datasources', 'ownsearch', 'knowledgeplaces', 'knowledgestorage', 'knowledgeobsidian', 'knowledgesecurity', 'learnplace', 'transitnear', 'browser', 'browserpage', 'browserrelay', 'agent', 'mcp', 'workbench', 'nikomail', 'study', 'studye2e', 'superior'])) {
   const out = `${here}.out-${name}.mjs`;
   await build({
     entryPoints: [`${here}${name}.test.mjs`], bundle: true, platform: 'node', format: 'esm', outfile: out, logLevel: 'error',
@@ -17,7 +17,7 @@ for (const name of (process.env.ONLY ? process.env.ONLY.split(',') : ['mail', 'i
     plugins: ['brains', 'agent', 'mcp', 'workbench', 'voices', 'hears', 'images', 'maps', 'access', 'glance', 'ownsearch', 'knowledgeplaces', 'knowledgestorage', 'knowledgeobsidian'].includes(name) ? [{ name: 'stub-providers', setup(b) { b.onResolve({ filter: /^\.\/providers$/ }, () => ({ path: `${here}brains-stubs.mjs` })); } }]
       // The learning place test runs the Worker with the Knowledge database too, Neon's driver stood in for locally.
       : name === 'learnplace' || name === 'superior' ? [{ name: 'knowledge-db', setup(b) { b.onResolve({ filter: /^@neondatabase\/serverless$/ }, (a) => (/apps[\\/]api[\\/]src[\\/]knowledge\.ts$/.test(a.importer) ? { path: `${here}eval/neon-shim.mjs` } : undefined)); } }] : [],
-    external: ['hoodiecrow-imap', 'smtp-server', 'pg', 'pg-native'],
+    external: ['hoodiecrow-imap', 'smtp-server', 'pg', 'pg-native', 'miniflare', 'esbuild'],
     banner: { js: "import{createRequire}from'module';const require=createRequire(import.meta.url);" },
   });
   try { execFileSync(process.execPath, [out], { stdio: 'inherit', timeout: name === 'payments' || name.startsWith('knowledge') || name === 'learned' || name === 'situations' || name === 'learnplace' || name === 'superior' ? 180_000 : 60_000 }); } catch { failed = true; }

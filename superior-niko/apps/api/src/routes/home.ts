@@ -1,11 +1,13 @@
 // Niko at home (irori) linked to Superior Niko. The home's hub calls out to here; nothing ever calls into the home. The
-// person makes a short code on the Mind page and types it into irori, whose hub swaps it for a token that can do one
-// thing: send that person's own sentences. They wait here, encrypted, until the person keeps or declines each one.
+// person makes a short code here and types it into irori, whose hub swaps it for a token that can do two things: send
+// that person's own sentences, which wait here, encrypted, until the person keeps or declines each one; and hold a line
+// open (homeLine.ts), down which the hub answers a few questions about the home, as far as the person allowed there.
 import { and, eq, gt } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { homeNikos, users } from '@niko/db';
 import { CODE_ALPHABET, normalizeCode } from '@niko/shared';
 import { isSuperior, type AppEnv } from '../env';
+import { endLine, openLine } from '../homeLine';
 import { randomChars, randomToken, seal, sha256, unseal } from '../lib/crypto';
 import { audit, clientIp, tooMany } from '../lib/session';
 import { homeLinkOn } from '../studio';
@@ -34,6 +36,7 @@ home.post('/exchange', async (c) => {
   const [g] = code.length === 8 ? await c.get('db').update(homeNikos).set({ codeHash: null, codeExpiresAt: null, tokenHash: await sha256(token), notes: null, linkedAt: new Date(), sentAt: null })
     .where(and(eq(homeNikos.codeHash, await codeHash(code)), gt(homeNikos.codeExpiresAt, new Date()))).returning({ userId: homeNikos.userId }) : [];
   if (!g) return c.json({ error: 'bad_code' }, 400);
+  await endLine(c.env, g.userId); // the line of the home it was linked to before
   await audit(c, 'superior.home_linked', {}, g.userId);
   return c.json({ token });
 });
@@ -54,9 +57,16 @@ home.put('/notes', async (c) => {
   await c.get('db').update(homeNikos).set({ notes: await seal(c.env.ENCRYPTION_KEY, notes), sentAt: new Date() }).where(eq(homeNikos.userId, id));
   return c.json({ ok: true });
 });
+home.get('/line', async (c) => {
+  if (c.req.header('upgrade')?.toLowerCase() !== 'websocket') return c.json({ error: 'bad_request' }, 426);
+  const id = await holder(c);
+  if (!id) return c.json({ error: 'ended' }, 401);
+  if (await tooMany(c, 'home-line:' + id, 60, 60)) return c.json({ error: 'too_many' }, 429);
+  return openLine(c.env, id, c.req.raw);
+});
 home.post('/end', async (c) => {
   const id = await holder(c);
-  if (id) { await c.get('db').delete(homeNikos).where(eq(homeNikos.userId, id)); await audit(c, 'superior.home_unlinked', {}, id); }
+  if (id) { await c.get('db').delete(homeNikos).where(eq(homeNikos.userId, id)); await endLine(c.env, id); await audit(c, 'superior.home_unlinked', {}, id); }
   return c.json({ ok: true });
 });
 

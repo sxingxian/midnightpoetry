@@ -16,6 +16,9 @@ import { appsFor, homeLinkOn, text } from '../studio';
 import { readPass } from '../mcpTools';
 import { linkZyra, stopChanges, unlinkZyra, zyraLink, zyraOf, ZyraProblem } from '../zyra';
 import { resumeZyra, runZyra, zyraPass } from '../zyraChange';
+import { AppProblem, linkZia, runZia, unlinkZia, ziaChanges, ziaLink, ziaOf } from '../zia';
+import { iroriOf, runIrori } from '../irori';
+import { askHome, endLine } from '../homeLine';
 import { alerts } from './alerts';
 import { homeCode, homeOf, homeOffers } from './home';
 import { notesStore, syncNotes } from './knowledge';
@@ -31,9 +34,10 @@ const canLink = (c: C) => !!c.env.NIKO_URL && !!c.env.LINK_SECRET;
 const linkOf = async (c: C) => (await c.get('db').select().from(linkedNikos).where(eq(linkedNikos.userId, c.get('user').id)).limit(1))[0];
 
 superior.get('/', async (c) => {
-  const [apps, l, h, z, [own]] = await Promise.all([mine(c), linkOf(c), homeOf(c), zyraLink(c.get('db'), c.get('user').id), c.get('db').select({ n: count() }).from(connections).where(eq(connections.userId, c.get('user').id))]);
-  const reads = zyraOf(apps), stories = storiesOf(apps);
-  return c.json({ apps: apps.map(({ logo, since, ...a }) => ({ ...a, logo: !!logo, fresh: Date.now() - since < 7 * 86400_000, reads: a.slug === reads?.slug ? { linked: !!z, until: z?.expiresAt ?? null, changes: !!z?.changes } : null, stories: a.slug === stories?.slug })), linked: !!l, home: !!h?.tokenHash, canLink: canLink(c), connected: !!own?.n });
+  const [apps, l, h, z, zia, [own]] = await Promise.all([mine(c), linkOf(c), homeOf(c), zyraLink(c.get('db'), c.get('user').id), ziaLink(c.get('db'), c.get('user').id), c.get('db').select({ n: count() }).from(connections).where(eq(connections.userId, c.get('user').id))]);
+  const stories = storiesOf(apps), reads = (a: { slug: string }) => (a.slug === zyraOf(apps)?.slug ? { linked: !!z, until: z?.expiresAt ?? null, changes: !!z?.changes }
+    : a.slug === ziaOf(apps)?.slug ? { linked: !!zia, until: null, changes: !!zia?.changes } : a.slug === iroriOf(apps)?.slug ? { linked: !!h?.tokenHash, until: null, changes: false } : null);
+  return c.json({ apps: apps.map(({ logo, since, ...a }) => ({ ...a, logo: !!logo, fresh: Date.now() - since < 7 * 86400_000, reads: reads(a), stories: a.slug === stories?.slug })), linked: !!l, home: !!h?.tokenHash, canLink: canLink(c), connected: !!own?.n });
 });
 superior.post('/apps/:slug', async (c) => {
   const b = await c.req.json<{ on?: unknown }>().catch(() => ({} as { on?: unknown })), slug = c.req.param('slug');
@@ -49,38 +53,55 @@ superior.post('/opened/:slug', async (c) => {
   if (app) await audit(c, 'superior.open', { slug: app.slug }, c.get('user').id);
   return c.json({ ok: true });
 });
-// Letting Niko read an app: a read-only key the person made there. Zyra is the first app that offers one.
+// Letting Niko read an app: a key the person made there (Zyra), or a short code from it (Zia).
 superior.post('/apps/:slug/key', async (c) => {
   const u = c.get('user'), db = c.get('db');
-  if (c.req.param('slug') !== 'zyra' || !zyraOf(await mine(c))) return c.json({ error: 'Niko can’t read that app.' }, 404);
+  const slug = c.req.param('slug'), apps = await mine(c);
+  if (!(slug === 'zyra' && zyraOf(apps)) && !(slug === 'zia' && ziaOf(apps))) return c.json({ error: 'Niko can’t read that app.' }, 404);
   if (await tooMany(c, 'superior-key:' + u.id, 10, 15)) return c.json({ error: 'Too many attempts. Try again in 15 minutes.' }, 429);
   const b = await c.req.json<{ key?: unknown; changes?: unknown }>().catch(() => ({} as { key?: unknown; changes?: unknown }));
-  try { await linkZyra(c.env, db, u.id, b.key, b.changes === true); } catch (e) { if (e instanceof ZyraProblem) return c.json({ error: e.message }, 400); throw e; }
-  await audit(c, b.changes === true ? 'superior.changes_on' : 'superior.app_linked', { slug: 'zyra' }, u.id);
+  try { await (slug === 'zia' ? linkZia : linkZyra)(c.env, db, u.id, b.key, b.changes === true); } catch (e) { if (e instanceof ZyraProblem || e instanceof AppProblem) return c.json({ error: e.message }, 400); throw e; }
+  await audit(c, b.changes === true ? 'superior.changes_on' : 'superior.app_linked', { slug }, u.id);
   return c.json({ ok: true });
 });
-// Only ever down, to reading. Changing again takes a key again.
+// Zyra: only ever down, to reading; changing again takes a key again. Zia's token can do the same either way, so there it is a choice.
 superior.put('/apps/:slug/key', async (c) => {
   const b = await c.req.json<{ changes?: unknown }>().catch(() => ({} as { changes?: unknown })), u = c.get('user');
+  if (c.req.param('slug') === 'zia' && typeof b.changes === 'boolean') {
+    await ziaChanges(c.get('db'), u.id, b.changes);
+    await audit(c, b.changes ? 'superior.changes_on' : 'superior.changes_off', { slug: 'zia' }, u.id);
+    return c.json({ ok: true });
+  }
   if (c.req.param('slug') !== 'zyra' || b.changes !== false) return c.json({ error: 'Link a key to allow that.' }, 400);
   await stopChanges(c.get('db'), u.id);
   await audit(c, 'superior.changes_off', { slug: 'zyra' }, u.id);
   return c.json({ ok: true });
 });
-// A prepared change in Zyra: `next` goes on with a choice from a list or makes the card to move a shift back; `run` does
+// A prepared change in another app: `next` goes on with a choice from a list or makes the card to move a shift back; `run` does
 // what a card says. Both only with the server's own pass for these values, for this person, in time; `run` once.
-superior.post('/zyra/:step{next|run}', async (c) => {
+superior.post('/change/:step{next|run}', async (c) => {
   const u = c.get('user'), db = c.get('db'), run = c.req.param('step') === 'run';
-  if (await tooMany(c, 'superior-zyra:' + u.id, 60, 15)) return c.json({ error: 'That’s a lot at once. Try again in a little while.' }, 429);
-  const { token } = await c.req.json<{ token?: unknown }>().catch(() => ({} as { token?: unknown })), p = zyraPass(await readPass(c.env, token), u.id);
+  if (await tooMany(c, 'superior-change:' + u.id, 60, 15)) return c.json({ error: 'That’s a lot at once. Try again in a little while.' }, 429);
+  const { token } = await c.req.json<{ token?: unknown }>().catch(() => ({} as { token?: unknown })), any = await readPass(c.env, token), p = zyraPass(any, u.id);
+  const once = async () => (await db.insert(mcpDone).values({ hash: String(token).split('.')[1]! }).onConflictDoNothing().returning()).length > 0;
+  // Zia and irori: the card says it all, so there is only `run`.
+  if (run && any?.u === u.id && (any.s === 'zia' || any.s === 'irori')) {
+    const apps = await mine(c), zia = any.s === 'zia' && ziaOf(apps) ? await ziaLink(db, u.id) : undefined;
+    if (any.s === 'zia' ? !zia?.changes : !iroriOf(apps) || !(await homeOf(c))?.tokenHash) return c.json({ error: `Niko may not change that. You can allow it on ${any.s === 'zia' ? 'Zia’s page' : 'irori’s page'}.` }, 409);
+    if (!(await once())) return c.json({ error: 'That was already done.' }, 409);
+    try {
+      const say = zia ? await runZia(c.env, zia, any) : await runIrori(c.env, any);
+      await audit(c, 'superior.changed', { slug: any.s }, u.id);
+      return c.json({ say, back: null });
+    } catch (e) { if (!(e instanceof AppProblem)) throw e; if (e.ended && zia) await unlinkZia(c.env, db, zia, false); return c.json({ error: e.message }, 409); }
+  }
   if (!p || run !== (p.v === 'move' || p.v === 'add')) return c.json({ error: 'That card has run out. Ask me again.' }, 403);
   const link = zyraOf(await mine(c)) ? await zyraLink(db, u.id) : undefined;
   if (!link?.changes) return c.json({ error: 'Niko may not change Zyra. You can allow it on Zyra’s page.' }, 409);
   try {
     if (!run) return c.json(await resumeZyra(c.env, db, link, p));
-    const once = String(token).split('.')[1]!;
-    if (!(await db.insert(mcpDone).values({ hash: once }).onConflictDoNothing().returning()).length) return c.json({ error: 'That was already done.' }, 409);
-    const r = await runZyra(c.env, link, p, once);
+    if (!(await once())) return c.json({ error: 'That was already done.' }, 409);
+    const r = await runZyra(c.env, link, p, String(token).split('.')[1]!);
     await audit(c, p.v === 'add' ? 'superior.shift_added' : 'superior.shift_moved', { slug: 'zyra' }, u.id);
     return c.json(r);
   } catch (e) { if (!(e instanceof ZyraProblem)) throw e; if (e.ended) await unlinkZyra(db, u.id); return c.json({ error: e.message }, 409); }
@@ -88,10 +109,11 @@ superior.post('/zyra/:step{next|run}', async (c) => {
 // Ending it also ends the conversation so far, so nothing the app said stays in it.
 superior.delete('/apps/:slug/key', async (c) => {
   const u = c.get('user'), db = c.get('db');
-  if (c.req.param('slug') !== 'zyra') return c.json({ error: 'Niko can’t read that app.' }, 404);
-  await unlinkZyra(db, u.id);
+  const slug = c.req.param('slug'), zia = slug === 'zia' ? await ziaLink(db, u.id) : undefined;
+  if (slug !== 'zyra' && !zia) return c.json({ error: 'Niko can’t read that app.' }, 404);
+  if (zia) await unlinkZia(c.env, db, zia); else await unlinkZyra(db, u.id);
   await db.delete(chatTurns).where(eq(chatTurns.userId, u.id));
-  await audit(c, 'superior.app_unlinked', { slug: 'zyra' }, u.id);
+  await audit(c, 'superior.app_unlinked', { slug }, u.id);
   return c.json({ ok: true });
 });
 // Stories: the site's newest, the words of one, or a new one on a topic. Nothing here is kept.
@@ -231,13 +253,21 @@ superior.post('/home', homeCode);
 superior.delete('/home', async (c) => {
   const u = c.get('user');
   const gone = await c.get('db').delete(homeNikos).where(eq(homeNikos.userId, u.id)).returning({ t: homeNikos.tokenHash });
-  if (gone[0]?.t) await audit(c, 'superior.home_unlinked', {}, u.id);
+  await endLine(c.env, u.id);
+  if (gone[0]?.t) { await c.get('db').delete(chatTurns).where(eq(chatTurns.userId, u.id)); await audit(c, 'superior.home_unlinked', {}, u.id); }
   return c.json({ ok: true });
+});
+// What irori lets Niko see and ask for. Chosen there, asked now, and not kept: with the hub away it isn't known here.
+superior.get('/home', async (c) => {
+  if (!(await homeOf(c))?.tokenHash) return c.json({ linked: false, can: await homeLinkOn(c.get('db')) });
+  if (await tooMany(c, 'superior-home:' + c.get('user').id, 60, 15)) return c.json({ error: 'That’s a lot at once. Try again in a little while.' }, 429);
+  const r = await askHome(c.env, c.get('user').id, { do: 'may' });
+  return c.json({ linked: true, can: true, may: r.may ? { rooms: r.may.rooms === true, lists: r.may.lists === true, doors: r.may.doors === true, change: r.may.change === true } : null });
 });
 
 // ---------------------------------------------------------------- Activity: this person's own entries, in plain words
 const SAID: Record<string, string> = {
-  'superior.open': 'Opened', 'superior.app_on': 'Switched on', 'superior.app_off': 'Switched off', 'superior.app_linked': 'Let Niko read', 'superior.app_unlinked': 'Stopped Niko reading', 'superior.changes_on': 'Let Niko prepare changes in', 'superior.changes_off': 'Stopped Niko changing', 'superior.shift_moved': 'You moved a shift in', 'superior.shift_added': 'You added a shift in', 'superior.read': 'Looked something up in', 'superior.watch': 'Checked what’s coming up in', 'superior.alerts_on': 'Turned on alerts on a device', 'superior.alerts_off': 'Turned off alerts on a device', 'superior.kept': 'Kept a note from Niko', 'superior.declined': 'Turned down a note from Niko',
+  'superior.open': 'Opened', 'superior.app_on': 'Switched on', 'superior.app_off': 'Switched off', 'superior.app_linked': 'Let Niko read', 'superior.app_unlinked': 'Stopped Niko reading', 'superior.changes_on': 'Let Niko prepare changes in', 'superior.changes_off': 'Stopped Niko changing', 'superior.shift_moved': 'You moved a shift in', 'superior.shift_added': 'You added a shift in', 'superior.changed': 'You made a change in', 'superior.read': 'Looked something up in', 'superior.watch': 'Checked what’s coming up in', 'superior.alerts_on': 'Turned on alerts on a device', 'superior.alerts_off': 'Turned off alerts on a device', 'superior.kept': 'Kept a note from Niko', 'superior.declined': 'Turned down a note from Niko',
   'superior.linked': 'Linked Niko', 'superior.unlinked': 'Ended the link with Niko', 'superior.home_linked': 'Linked Niko at home', 'superior.home_unlinked': 'Ended the link with Niko at home', 'signup.joined': 'Joined Superior Niko', 'invite.accepted': 'Joined from an invite',
 };
 superior.get('/activity', async (c) => {
