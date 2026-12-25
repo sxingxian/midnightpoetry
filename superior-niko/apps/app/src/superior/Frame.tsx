@@ -108,6 +108,16 @@ export function Frame() {
   const [told, setTold] = useState('');
   const [focus, setFocus] = useState(false);
   const [show, setShow] = useState(false);
+  // The pages' menu on small screens. Going somewhere, Esc or a tap anywhere else closes it.
+  const [menu, setMenu] = useState(false), menuBtn = useRef<HTMLButtonElement>(null);
+  useEffect(() => setMenu(false), [pathname]);
+  useEffect(() => {
+    if (!menu) return;
+    const away = (e: PointerEvent) => { if (!(e.target as Element).closest('.sn-menu, #sn-pages')) setMenu(false); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { setMenu(false); menuBtn.current?.focus(); } };
+    document.addEventListener('pointerdown', away); document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc); };
+  }, [menu]);
   const locked = n.locked;
   const apps = useMemo(() => data?.apps ?? [], [data]);
   const app = pathname.startsWith('/apps/') ? apps.find((a) => a.slug === pathname.slice(6)) : undefined;
@@ -216,7 +226,10 @@ export function Frame() {
       <header>
         <b><span className="sn-sup">SUPERIOR </span>NIKO</b>
         <span className="sn-note">{days > 0 && <Link to="/account">Free trial, {days} {days === 1 ? 'day' : 'days'} left</Link>}</span>
-        {!locked && <nav aria-label="Pages">{PAGES.map(([to, label]) => <NavLink key={to} to={to} end={to !== '/apps'} className="sn-b" onClick={(e) => { e.preventDefault(); goTo(to); }}>{to === '/mind' && offers ? `Mind (${offers})` : label}</NavLink>)}<Link to="/account" className="sn-b sn-set" aria-label="Settings"><Icon name="user" size={19} /></Link></nav>}
+        {!locked && <>
+          <button ref={menuBtn} className="sn-menu" aria-label="Menu" aria-expanded={menu} aria-controls="sn-pages" onClick={() => setMenu(!menu)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16" /><path d="M4 12h16" /><path d="M4 18h16" /></svg></button>
+          <nav id="sn-pages" aria-label="Pages">{PAGES.map(([to, label], i) => <NavLink key={to} to={to} end={to !== '/apps'} className="sn-b" style={{ '--i': i } as CSSProperties} onClick={(e) => { e.preventDefault(); setMenu(false); goTo(to); }}>{to === '/mind' && offers ? `Mind (${offers})` : label}</NavLink>)}<Link to="/account" className="sn-b sn-set" style={{ '--i': PAGES.length } as CSSProperties} aria-label="Settings"><Icon name="user" size={19} /><span className="sn-setl">Settings</span></Link></nav>
+        </>}
       </header>
       <main className={(home ? 'sn-home' : '') + (talk ? ' sn-talk' : '')}>
         <section className="sn-stage" aria-label={home ? 'Home' : 'Page'}>
