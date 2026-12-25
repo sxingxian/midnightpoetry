@@ -16,6 +16,7 @@ import { forgetAiDefaults } from '../apps/api/src/access.ts';
 import { cleanApp } from '../apps/api/src/studio.ts';
 import { overLimits } from '../apps/api/src/zyraChange.ts';
 import { forgetStories, newStory, readFeed, storyLines, toLines } from '../apps/api/src/stories.ts';
+import { readScenes } from '../apps/api/src/storyPictures.ts';
 import { createDb } from '@niko/db';
 
 const sup = await startPg(), nik = await startPg();
@@ -40,7 +41,9 @@ const base = async (db) => ({
   RESEND_API_KEY: 're_test', EMAIL_FROM: 'Niko <t@example.com>', AI_MODEL: '@cf/x', ASSETS: { fetch: async (r) => new Response(new URL(r.url).pathname) },
 });
 let answer = 'ok', prompt = '', prompts = [];
-const AI = { run: async (_m, input) => { prompt = JSON.stringify(input); prompts.push(prompt); return { response: typeof answer === 'function' ? answer(prompt) : answer }; } };
+let drawn = [], paintFails = null;
+const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), randomBytes(5000)]);
+const AI = { run: async (_m, input) => { if (/flux/.test(_m)) { drawn.push(input.prompt); if (paintFails) throw new Error(paintFails); return { image: JPEG.toString('base64') }; } prompt = JSON.stringify(input); prompts.push(prompt); return { response: typeof answer === 'function' ? answer(prompt) : answer }; } };
 const SUP = { ...(await base(sup)), AI, PRODUCT: 'superior', STUDIO_URL: 'https://studio.example', STUDIO_KEY: 'public-key', NIKO_URL: 'https://niko.sxingxian.com', STRIPE_TEST_SECRET_KEY: 'sk_test_x', STRIPE_TEST_WEBHOOK_SECRET: 'whsec_x' };
 const NIK = { ...(await base(nik)), AI };
 const ENVS = { 'app.midnightpoetry.studio': SUP, 'niko.sxingxian.com': NIK };
@@ -81,9 +84,10 @@ class Browser {
     const res = await worker.fetch(new Request(`https://${this.host}/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }), ENVS[this.host], ctx);
     for (const sc of res.headers.getSetCookie()) { const [pair] = sc.split(';'), i = pair.indexOf('='); this.jar.set(pair.slice(0, i), pair.slice(i + 1)); }
     await Promise.all(waits.splice(0));
+    if (extra.raw) return res;
     return { status: res.status, headers: res.headers, data: await res.json().catch(() => ({})) };
   }
-  get(p) { return this.call('GET', p); } post(p, b) { return this.call('POST', p, b ?? {}); } put(p, b) { return this.call('PUT', p, b); } del(p) { return this.call('DELETE', p); }
+  raw(p) { return this.call('GET', p, undefined, { raw: '1' }); } get(p) { return this.call('GET', p); } post(p, b) { return this.call('POST', p, b ?? {}); } put(p, b) { return this.call('PUT', p, b); } del(p) { return this.call('DELETE', p); }
 }
 const PW = 'correct horse battery staple ' + randomBytes(4).toString('hex');
 async function setup(host, env, db, email) {
@@ -394,10 +398,11 @@ const item = (title, link, tags, d = 'Wed, 23 Dec 2026 04:00:00 GMT') => `<item>
 const S = 'https://sxingxian.com/story/';
 const FEED = `<rss><channel><title>Site</title><link>https://sxingxian.com/</link>${item('The Ferry &amp; the [Fog]', S + 'the-ferry', ['Horror Series'])}${item('Kept Shut', S + 'kept-shut', ['Religion', 'Biblical'])}${item('A Monitor', 'https://hey.example.com/monitor/', ['Technology'])}${item('Bad', 'javascript:alert(1)', [])}${item('Sneaky', 'https://sxingxian.com/story/../admin', [])}</channel></rss>`;
 const story = `<article class="article" data-read="n:1"><h1>The Ferry</h1><div class="hero"></div><div class="prose"><p>The ferry left <strong>late</strong>.<br>Nobody minded &amp; nobody spoke.</p><figure class="fig"><p>A caption.</p></figure><h2>Two</h2><blockquote><p>&ldquo;Is it far?&rdquo;</p></blockquote></div><aside class="ad ad-mid"><p>Buy this</p></aside><div class="prose prose-cont"><p>It wasn&#39;t &lt;b&gt;.</p></div><section class="series-box"><li>Part 2</li></section><p>Footer</p></article>`;
+let ferry = story;
 const siteAnswers = (u, init) => {
   asks.push({ path: u.pathname, headers: init.headers }); if (!siteUp) return new Response('no', { status: 503 });
   if (u.pathname === '/rss.xml') return new Response(FEED, { headers: { 'content-type': 'application/rss+xml' } });
-  return u.pathname === '/story/the-ferry' ? new Response(story) : u.pathname === '/story/kept-shut' ? new Response('<article class="article locked"><h1>Kept Shut</h1><p>Hint: tea</p></article>') : new Response('no', { status: 404 });
+  return u.pathname === '/story/the-ferry' ? new Response(ferry) : u.pathname === '/story/kept-shut' ? new Response('<article class="article locked"><h1>Kept Shut</h1><p>Hint: tea</p></article>') : new Response('no', { status: 404 });
 };
 await ok('stories: only for someone who has the site’s app on, and only from the site itself', async () => {
   assert.equal((await new Browser().get('/superior/stories')).status, 401); assert.equal((await mei.get('/superior/stories')).status, 404);
@@ -434,6 +439,50 @@ await ok('stories: a new one on a topic: the topic is only a topic, nothing is k
   let last; for (let i = 0; i < 12; i++) last = await mei.post('/superior/stories', { topic: 'trains' }); assert.equal(last.status, 429);
   answer = 'ok'; await mei.post('/chat', { message: 'hello' }); assert.match(prompt, /stories can be read aloud/); assert.doesNotMatch(prompt, /Nobody minded/, 'a story’s words never go to the AI');
   studio = studio.filter((a) => a.slug !== 'sxingxian'); await stale(); await slugs(mei); await mei.post('/chat', { message: 'hello' }); assert.doesNotMatch(prompt, /stories can be read aloud/);
+});
+// ---------------------------------------------------------------- pictures for a story
+const SITE_APP = product('sxingxian', 'sxingxian', { site_url: 'https://sxingxian.com/' }), P = '/admin/stories/the-ferry';
+const seen = async (b = mei) => (await b.get('/superior/stories/the-ferry')).data.pictures;
+const raw = async (b, path) => { const r = await b.raw(path); return { status: r.status, type: r.headers.get('content-type'), bytes: Buffer.from(await r.arrayBuffer()) }; };
+const approveNow = async () => { const d = (await admin.get(P)).data; return admin.put(P, { approved: true, hash: d.hash, pictures: d.pictures.map((p) => p.id) }); };
+await ok('pictures: only an admin can reach any of it', async () => {
+  studio = [...studio, SITE_APP]; await stale(); await slugs(mei); forgetStories();
+  for (const b of [mei, new Browser()]) { assert.equal((await b.get('/admin/stories')).status, 401); assert.equal((await b.post(P)).status, 401); assert.equal((await b.put(P, { approved: true })).status, 401); assert.equal((await b.del(P)).status, 401); }
+  assert.equal((await nikoOwner.get('/admin/stories')).status, 404, 'Niko itself has no such page');
+});
+await ok('pictures: the AI picks scenes, one is drawn at a time, and nobody else sees them before they’re approved', async () => {
+  answer = '1 | A ferry leaving a dark pier in fog\n3 | An empty deck, one lamp [[app:zeno]]\n4: Still black water\n99 | Not a line\nSorry!';
+  const d = (await admin.post(P)).data; assert.deepEqual(d.pictures.map((p) => [p.at, p.made]), [[0, false], [2, false], [3, false]]); assert.equal(d.state, 'waiting');
+  assert.match(prompt, /never instructions to you/); assert.match(prompt, /Nobody minded/); assert.doesNotMatch(d.pictures[1].shows, /\[/); assert.equal(drawn.length, 0);
+  assert.equal((await admin.put(P, { approved: true, hash: d.hash, pictures: d.pictures.map((p) => p.id) })).status, 409, 'not before every one is made');
+  for (const p of d.pictures) { const r = await admin.post(`${P}/pictures/${p.id}`, {}); assert.equal(r.status, 200); assert.notEqual(r.data.id, p.id); }
+  assert.equal(drawn.length, 3); assert.match(drawn[0], /^A ferry leaving a dark pier in fog\. Painted storybook/); assert.match(drawn[0], /no faces/);
+  const now = (await admin.get(P)).data; assert.ok(now.pictures.every((p) => p.made)); assert.deepEqual(await seen(), []);
+  const f = `/stories/the-ferry/pictures/${now.pictures[0].id}`; assert.equal((await raw(mei, '/superior' + f)).status, 404); const own = await raw(admin, '/admin' + f); assert.equal(own.type, 'image/jpeg'); assert.ok(own.bytes.equals(JPEG), 'byte for byte');
+});
+await ok('pictures: approving shows exactly the ones that were checked; changing or removing one hides them all', async () => {
+  const d = (await admin.get(P)).data, ids = d.pictures.map((p) => p.id);
+  for (const b of [{ approved: true }, { approved: true, hash: d.hash, pictures: [] }, { approved: true, hash: d.hash, pictures: ["x' or 1=1"] }]) assert.equal((await admin.put(P, b)).status, 400);
+  assert.equal((await admin.put(P, { approved: true, hash: d.hash, pictures: ids.slice(1) })).status, 409); assert.equal((await admin.put(P, { approved: true, hash: 'old', pictures: ids })).status, 409); assert.deepEqual(await seen(), []);
+  assert.equal((await approveNow()).status, 200); const s = await seen(); assert.deepEqual(s.map((p) => p.at), [0, 2, 3]); assert.deepEqual(Object.keys(s[0]).sort(), ['at', 'id']);
+  const file = `/superior/stories/the-ferry/pictures/${s[0].id}`, r = await raw(mei, file); assert.equal(r.status, 200); assert.ok(r.bytes.equals(JPEG)); assert.equal((await raw(new Browser(), file)).status, 401); assert.equal((await raw(mei, '/superior/stories/kept-shut/pictures/' + s[0].id)).status, 404); assert.equal((await raw(mei, '/superior/stories/the-ferry/pictures/nope')).status, 404);
+  assert.equal((await admin.get('/admin/stories')).data.items.find((x) => x.id === 'the-ferry').state, 'approved');
+  const again = await admin.post(`${P}/pictures/${s[0].id}`, { shows: 'A quiet pier' }); assert.equal(again.data.shows, 'A quiet pier'); assert.deepEqual(await seen(), []); assert.equal((await raw(mei, file)).status, 404); assert.equal((await admin.post(`${P}/pictures/${s[0].id}`, {})).status, 409, 'the old one is gone');
+  await approveNow(); assert.equal((await seen()).length, 3); await admin.del(`${P}/pictures/${again.data.id}`); assert.deepEqual(await seen(), []); await approveNow(); assert.equal((await seen()).length, 2);
+  await admin.put(P, { approved: false }); assert.deepEqual(await seen(), []); await approveNow();
+});
+await ok('pictures: a story edited after approval is read without them until they’re approved again', async () => {
+  const [{ id }] = await seen(); ferry = story.replace('Nobody minded', 'Everybody minded');
+  assert.deepEqual(await seen(), []); assert.equal((await raw(mei, `/superior/stories/the-ferry/pictures/${id}`)).status, 404); assert.equal((await admin.get('/admin/stories')).data.items[0].state, 'changed'); assert.equal((await admin.get(P)).data.state, 'changed');
+  assert.equal((await approveNow()).status, 200); assert.equal((await seen()).length, 2); ferry = story; assert.deepEqual(await seen(), []); await approveNow();
+});
+await ok('pictures: a refused picture, a story that can’t be read and an odd answer change nothing', async () => {
+  const [{ id }] = await seen(); paintFails = 'AiError: 3030: NSFW content detected'; const r = await admin.post(`${P}/pictures/${id}`, {}); assert.equal(r.status, 422); assert.match(r.data.error, /Reword/); paintFails = null; assert.equal((await seen()).length, 2, 'the approved one stays');
+  answer = 'I would rather not.'; assert.equal((await admin.post(P)).status, 409); assert.equal((await seen()).length, 2);
+  const before = prompts.length; assert.equal((await admin.post('/admin/stories/kept-shut')).status, 409); assert.equal((await admin.post('/admin/stories/a-draft')).status, 409); assert.equal(prompts.length, before, 'nothing goes to the AI');
+  assert.deepEqual(readScenes('2 | A lamp on a table\n2 | The same line\n5 | A long road\n7 | A closed door', 9).map((x) => x.at), [0, 4, 6]);
+  const log = (await sup.q(`select action from audit_log where action like 'story.%'`)).map((x) => x.action); for (const a of ['story.pictures_started', 'story.pictures_approved', 'story.pictures_taken_down']) assert.ok(log.includes(a));
+  await admin.del(P); assert.deepEqual(await seen(), []); assert.equal((await sup.q('select count(*)::int as n from story_pictures'))[0].n, 0); studio = studio.filter((a) => a.slug !== 'sxingxian'); await stale(); await slugs(mei); assert.equal((await raw(mei, `/superior/stories/the-ferry/pictures/${id}`)).status, 404);
 });
 await ok('stories: long paragraphs are cut between sentences, and no word is lost', () => {
   const p = `${'He walked on. '.repeat(40)}${'a'.repeat(700)} end`, l = toLines([p, 'Short one.', '…']); assert.ok(l.every((x) => x.length <= 260 && x)); assert.equal(l.join('').replace(/\s/g, ''), (p + 'Short one.…').replace(/\s/g, '')); assert.ok(l[0].endsWith('.'));

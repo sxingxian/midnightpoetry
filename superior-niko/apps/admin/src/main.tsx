@@ -3,6 +3,7 @@ import { StrictMode, useCallback, useEffect, useRef, useState, type FormEvent } 
 import { createRoot } from 'react-dom/client';
 import { leaveAccount, api, ApiError, Meter, BackgroundPreview, DesignPreview, Field, PasswordField, SUPERIOR, Switch, WORDMARK } from '@niko/ui';
 import { AppsAdmin } from './apps';
+import { StoriesAdmin } from './stories';
 import { BACKGROUNDS, backgroundInfo, DESIGNS, designInfo, type BackgroundInfo, type DesignInfo } from '@niko/shared';
 import { cleanStudySettings, STUDY_DEFAULTS, STUDY_IDLE_STEPS, STUDY_JOBS, STUDY_PASS_STEPS, STUDY_SHARE_STEPS, STUDY_STOP_STEPS, studyJobKey, studyPassesText, WORKERS_FREE_NEURONS, type StudySettings, AI_OPTION_GROUPS, AI_PRESETS, aiAllowed, defaultOn, KN_DB_FREE_BYTES, KN_FILE_STEPS, KN_MB_FILE_STEPS, KN_MB_TOTAL_STEPS, type KnowledgeLimits, BUILTIN_TOKEN, hearPresetOf, imagePresetOf, presetOf, providedIds, voicePresetOf, HEAR_PROVIDERS, IMAGE_PROVIDERS, MAP_PROVIDERS, USAGE_KINDS, USAGE_NAMES, USAGE_STEPS, USAGE_UNITS, VOICE_PROVIDERS, type MapField, type ProvidedSetup, type UsageKind, aiHasBrain, aiOff, CALENDAR_LIMIT_STEPS, MAIL_SENDS_STEPS, GLANCE_PART_NAMES, GLANCE_PARTS, GLANCE_STEPS, GRACE_STEPS, lengthLabel, MAX_MONTHS, MAX_TRIAL_DAYS, money, offersLine, plansDiffer, plansOffered, showCode, toCents, unlockPlan, type AccessState, type AccountLimits, type GlanceLimits, type PaymentSettings } from '@niko/shared';
 import '@niko/ui/src/styles.css';
@@ -2170,7 +2171,7 @@ function AuditTab({ guard, person, onPerson }: { guard: (e: unknown) => void; pe
 }
 
 function Users({ onSignedOut, initialMe }: { onSignedOut: () => void; initialMe?: { name: string; email: string } | null }) {
-  const [tab, setTab] = useState<'users' | 'payments' | 'apps' | 'designs' | 'backgrounds' | 'ai' | 'keys' | 'glance' | 'limits' | 'knowledge' | 'data' | 'tools' | 'browser' | 'email' | 'security' | 'audit'>('users');
+  const [tab, setTab] = useState<'users' | 'payments' | 'apps' | 'stories' | 'designs' | 'backgrounds' | 'ai' | 'keys' | 'glance' | 'limits' | 'knowledge' | 'data' | 'tools' | 'browser' | 'email' | 'security' | 'audit'>('users');
   const [me, setMe] = useState<{ name: string; email: string } | null>(initialMe ?? null);
   const [auditFor, setAuditFor] = useState<string | null>(null);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
@@ -2192,7 +2193,7 @@ function Users({ onSignedOut, initialMe }: { onSignedOut: () => void; initialMe?
         <nav aria-label="Admin sections">
           <button className="nv" aria-current={tab === 'users' ? 'page' : undefined} onClick={() => setTab('users')}>Users</button>
           <button className="nv" aria-current={tab === 'payments' ? 'page' : undefined} onClick={() => setTab('payments')}>Payments</button>
-          {SUPERIOR ? <button className="nv" aria-current={tab === 'apps' ? 'page' : undefined} onClick={() => setTab('apps')}>Apps</button> : <>
+          {SUPERIOR ? <><button className="nv" aria-current={tab === 'apps' ? 'page' : undefined} onClick={() => setTab('apps')}>Apps</button><button className="nv" aria-current={tab === 'stories' ? 'page' : undefined} onClick={() => setTab('stories')}>Stories</button></> : <>
           <button className="nv" aria-current={tab === 'designs' ? 'page' : undefined} onClick={() => setTab('designs')}>Designs</button>
           <button className="nv" aria-current={tab === 'backgrounds' ? 'page' : undefined} onClick={() => setTab('backgrounds')}>Backgrounds</button></>}
           <button className="nv" aria-current={tab === 'ai' ? 'page' : undefined} onClick={() => setTab('ai')}>AI options</button>
@@ -2211,7 +2212,7 @@ function Users({ onSignedOut, initialMe }: { onSignedOut: () => void; initialMe?
       </aside>
       <main key={tab} className="hud-in">
         {tab === 'users' ? <PeopleTab onSignedOut={onSignedOut} onOpenPayments={() => setTab('payments')} onAudit={(id) => { setAuditFor(id); setTab('audit'); }} />
- : tab === 'apps' ? <AppsAdmin guard={guard} /> : tab === 'payments' ? <PaymentsAdmin guard={guard} /> : tab === 'designs' ? <DesignsAdmin guard={guard} /> : tab === 'backgrounds' ? <BackgroundsAdmin guard={guard} /> : tab === 'ai' ? <AiOptions guard={guard} /> : tab === 'keys' ? <KeysLibrary guard={guard} /> : tab === 'glance' ? <GlanceAdmin guard={guard} /> : tab === 'limits' ? <LimitsAdmin guard={guard} /> : tab === 'knowledge' ? <KnowledgeAdmin guard={guard} /> : tab === 'data' ? <DataSourcesAdmin guard={guard} /> : tab === 'tools' ? <ToolsAdmin guard={guard} /> : tab === 'browser' ? <BrowserAdmin guard={guard} /> : tab === 'email' ? <MailAdmin guard={guard} /> : tab === 'security' ? <>
+ : tab === 'apps' ? <AppsAdmin guard={guard} /> : tab === 'stories' ? <StoriesAdmin guard={guard} /> : tab === 'payments' ? <PaymentsAdmin guard={guard} /> : tab === 'designs' ? <DesignsAdmin guard={guard} /> : tab === 'backgrounds' ? <BackgroundsAdmin guard={guard} /> : tab === 'ai' ? <AiOptions guard={guard} /> : tab === 'keys' ? <KeysLibrary guard={guard} /> : tab === 'glance' ? <GlanceAdmin guard={guard} /> : tab === 'limits' ? <LimitsAdmin guard={guard} /> : tab === 'knowledge' ? <KnowledgeAdmin guard={guard} /> : tab === 'data' ? <DataSourcesAdmin guard={guard} /> : tab === 'tools' ? <ToolsAdmin guard={guard} /> : tab === 'browser' ? <BrowserAdmin guard={guard} /> : tab === 'email' ? <MailAdmin guard={guard} /> : tab === 'security' ? <>
           <header><h1>Security</h1><p className="sub" style={{ fontSize: 15 }}>Your own admin sign-in: authenticator app and recovery codes.</p></header>
           {note && <p className={note.ok ? 'ok' : 'err'} role="status">{note.text}</p>}
           <div className="two">

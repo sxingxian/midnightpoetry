@@ -1,12 +1,15 @@
 // The stories page and the bedtime reader: the newest public stories on sxingxian.com by their own tags, or a new one
-// written on any topic, read aloud a few sentences at a time on a plain dark screen. No pictures are made.
+// written on any topic, read aloud a few sentences at a time. An admin-approved set of pictures changes behind the words; without one the
+// screen is plain and dark.
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '@niko/ui';
 import { lineReader, useNiko } from '../niko';
 
 interface Story { id: string | null; title: string; at: string | null; tags: string[]; url: string }
-interface Tale { title: string; by: string; url?: string; wait: string; load: () => Promise<{ title: string; lines: string[] }> }
+interface Tale { title: string; by: string; url?: string; wait: string; load: () => Promise<Told> }
+/** `pictures`: the approved ones, each with the line it appears at. Often there are none. */
+interface Told { title: string; lines: string[]; pictures?: { id: string; at: number }[] }
 
 const day = (s: Story) => (s.at ? new Date(s.at).toLocaleDateString(undefined, { day: 'numeric', month: 'long' }) : '');
 const about = (s: Story) => [day(s), s.tags.join(', ')].filter(Boolean).join('. ');
@@ -29,7 +32,7 @@ export function Stories() {
   // Asked for by voice or in the ask bar. It only fills in the topic: reading and writing start with a tap.
   useEffect(() => { setTopic(asked.slice(0, 80)); setTag(''); }, [asked]);
 
-  const read = (s: Story) => setTale({ title: s.title, by: 'On sxingxian.com', url: s.url, wait: 'Opening the story…', load: () => api(`/superior/stories/${s.id}`) });
+  const read = (s: Story) => setTale({ title: s.title, by: 'On sxingxian.com', url: s.url, wait: 'Opening the story…', load: async () => { const t = await api<Told>(`/superior/stories/${s.id}`); return { ...t, pictures: t.pictures?.map((p) => ({ ...p, id: `/api/superior/stories/${s.id}/pictures/${p.id}` })) }; } });
   const want = topic.trim();
   const write = (e: FormEvent) => { e.preventDefault(); if (want.length > 1) setTale({ title: '', by: 'Written by Niko, just now', wait: 'Give me a moment. I’m writing it for you…', load: () => api('/superior/stories', { body: { topic: want } }) }); };
   const tags = [...new Set((all ?? []).flatMap((s) => s.tags))], words = wordsOf(want), first = all?.find((s) => s.id);
@@ -59,7 +62,7 @@ const pace = (line: string) => 2100 + line.split(' ').length * 370;
 function Reader({ tale, onClose }: { tale: Tale; onClose: () => void }) {
   const n = useNiko(), { reading } = n;
   const box = useRef<HTMLDialogElement>(null), main = useRef<HTMLButtonElement>(null);
-  const [story, setStory] = useState<{ title: string; lines: string[] } | null>(null);
+  const [story, setStory] = useState<Told | null>(null);
   const [err, setErr] = useState('');
   const [i, setI] = useState(0);
   const [playing, setPlaying] = useState(true);
@@ -67,9 +70,13 @@ function Reader({ tale, onClose }: { tale: Tale; onClose: () => void }) {
   const [over, setOver] = useState(false);
   const [note, setNote] = useState('');
   const [calm, setCalm] = useState(false);
+  const [shown, setShown] = useState(true);
+  const [bad, setBad] = useState<string[]>([]);
   const voice = useRef<ReturnType<typeof lineReader> | null>(null);
   const idle = useRef(0);
   const lines = story?.lines ?? [], line = lines[i] ?? '', going = !!line && playing && !over;
+  // The picture for this line, the one before it (fading out) and the next (loading ahead). One that won't load is left out.
+  const pics = (story?.pictures ?? []).filter((p) => !bad.includes(p.id)), at = Math.max(0, pics.filter((p) => p.at <= i).length - 1), lit = shown && pics.length > 0;
 
   useEffect(() => {
     let gone = false;
@@ -104,9 +111,10 @@ function Reader({ tale, onClose }: { tale: Tale; onClose: () => void }) {
   const go = (to: number) => { setOver(false); if (to >= lines.length) setOver(true); else setI(Math.max(0, to)); };
   const again = () => { setI(0); setOver(false); setPlaying(true); };
   return (
-    <dialog ref={box} className={'sn-tale' + (calm ? ' sn-calm' : '')} aria-label={story?.title || tale.title || 'Bedtime story'} onCancel={(e) => { e.preventDefault(); onClose(); }} onClose={onClose} onPointerMove={wake} onPointerDown={wake} onFocus={wake}
+    <dialog ref={box} className={'sn-tale' + (calm ? ' sn-calm' : '') + (lit ? ' sn-lit' : '')} aria-label={story?.title || tale.title || 'Bedtime story'} onCancel={(e) => { e.preventDefault(); onClose(); }} onClose={onClose} onPointerMove={wake} onPointerDown={wake} onFocus={wake}
       onKeyDown={(e) => { wake(); if (!story || over) return; if (e.key === 'ArrowRight') go(i + 1); else if (e.key === 'ArrowLeft') go(i - 1); else if (e.key === ' ' && !(e.target as HTMLElement).closest('button, a')) { e.preventDefault(); setPlaying(!playing); } }}>
-      <div className="sn-tb sn-up"><div><b>{story?.title || tale.title}</b><small>{tale.url ? <a href={tale.url} target="_blank" rel="noopener noreferrer">{tale.by}</a> : tale.by}</small></div><button onClick={onClose} aria-label="Close the story"><Sign d="M6 6l12 12M18 6L6 18" /></button></div>
+      {pics.length > 0 && <div className="sn-pics" aria-hidden="true">{pics.map((p, k) => (Math.abs(k - at) < 2 || (over && k === at)) && <img key={p.id} src={p.id} alt="" className={lit && k === at ? 'on' : ''} onError={() => setBad((b) => [...b, p.id])} />)}</div>}
+      <div className="sn-tb sn-up"><div><b>{story?.title || tale.title}</b><small>{tale.url ? <a href={tale.url} target="_blank" rel="noopener noreferrer">{tale.by}</a> : tale.by}{pics.length > 0 && <span> · Pictures made with AI</span>}</small></div><button onClick={onClose} aria-label="Close the story"><Sign d="M6 6l12 12M18 6L6 18" /></button></div>
       {note && <p className="sn-tnote" role="status">{note}</p>}
       {err ? <div className="sn-fin"><p role="alert">{err}</p><button className="sn-b sn-p" onClick={onClose}>Close</button></div>
         : !story ? <p className="sn-cap sn-wait" role="status">{tale.wait}</p>
@@ -117,6 +125,7 @@ function Reader({ tale, onClose }: { tale: Tale; onClose: () => void }) {
           <div className="sn-far" role="progressbar" aria-label="How far through" aria-valuemin={1} aria-valuemax={lines.length} aria-valuenow={i + 1}><i style={{ width: `${((i + 1) / lines.length) * 100}%` }} /></div>
           <div className="sn-tb sn-dn">
             <button aria-pressed={aloud} aria-label="Read aloud" onClick={() => { setNote(''); setAloud(!aloud); }}><Sign d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11" /></button>
+            {pics.length > 0 && <button aria-pressed={shown} aria-label="Pictures" onClick={() => setShown(!shown)}><Sign d="M4 5h16v14H4zM4 16l5-5 4 4 3-2.500 4 3.500M15.500 9h.01" /></button>}
             <button aria-label="Back a little" disabled={!i} onClick={() => go(i - 1)}><Sign d="M15 6l-6 6 6 6" /></button>
             <button className="sn-main" aria-label={playing ? 'Pause' : 'Carry on'} onClick={() => setPlaying(!playing)}><Sign d={playing ? 'M8 5v14M16 5v14' : 'M8 5.500v13l10.500-6.500z'} /></button>
             <button aria-label="On a little" onClick={() => go(i + 1)}><Sign d="M9 6l6 6-6 6" /></button>
