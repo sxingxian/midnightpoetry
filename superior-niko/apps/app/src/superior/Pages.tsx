@@ -2,6 +2,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '@niko/ui';
+import { Stories } from './Stories';
 import { line, Logo, Orb, Rows, useShared, type App } from './Frame';
 
 const GROUPS: [string, string][] = [['money', 'Money & plans'], ['home', 'Home & family'], ['work', 'Work & chats'], ['read', 'Read, reflect & create']];
@@ -74,11 +75,13 @@ export function AppPage() {
     <div className="sn-view" key={a.slug}>
       <div className="sn-vh"><Logo app={a} /><div><h2>{a.name}</h2><p className="sn-m sn-s">{a.kind}</p></div>
         {want ? go(`Open ${want.label[0]!.toLowerCase()}${want.label.slice(1)}`, at(want), true) : full}</div>
+      {a.stories ? <Stories /> : <>
       {a.headline && <p className="sn-big">{a.headline}</p>}
       {a.about && <p className="sn-m sn-about">{a.about}</p>}
       {a.screens.length > 0 && <nav className="sn-row sn-go2" aria-label={`Screens in ${a.name}`}>{rest.map((s) => go(s.label, at(s)))}{want && full}</nav>}
       {a.reads && <Reads app={a} />}
       <Rows items={[...a.facts.map((f) => [f.label, f.value] as [string, string]), ['Address', new URL(a.url).hostname]]} />
+      </>}
     </div>
   );
 }
