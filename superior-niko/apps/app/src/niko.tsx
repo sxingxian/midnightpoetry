@@ -2,7 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { startAuthentication } from '@simplewebauthn/browser';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { type AppChange, type HeldAction, type HeldReply, type TaskInfo, type WorkbenchJob, type WorkbenchPlan, type KnHabit, type KnTarget, KN_HABITS, meetingNow, speakable, stripTags, toAddress, aiAllowed, mapsOn, hearOption, voiceOption, hearOrder, isWeatherQuestion, isTransportQuestion, voiceOrder, minutesText, MAP_MODES, type MapAskMode, type Brief, type EnginePrefs, type MapMode, type MapResult, type Me, type VoiceSource, type WeatherCard } from '@niko/shared';
+import { firstPart, settleMs, type AppChange, type HeldAction, type HeldReply, type TaskInfo, type WorkbenchJob, type WorkbenchPlan, type KnHabit, type KnTarget, KN_HABITS, meetingNow, speakable, stripTags, toAddress, aiAllowed, mapsOn, hearOption, voiceOption, hearOrder, isWeatherQuestion, isTransportQuestion, voiceOrder, minutesText, MAP_MODES, type MapAskMode, type Brief, type EnginePrefs, type MapMode, type MapResult, type Me, type VoiceSource, type WeatherCard } from '@niko/shared';
 
 /** Where an answer came from in the person's files (from /chat). `ask`: the closest piece is only similar, so Home asks
  *  "Is this the one?". `taught`: the piece that leads is one the person taught. */
@@ -176,6 +176,13 @@ interface NikoState {
   /** Opens one item on Inbox, Calendar or Notes (as the AI's [[item:…]] does). */
   openItem: (view: 'inbox' | 'calendar' | 'notes', title: string) => void;
   say: (text: string) => void;
+  /** The words of a question while it is still being said ('' when it's over). True: they are already understood. */
+  setPartialHandler: (fn: ((words: string) => boolean) | null) => void;
+  /** An answer worked out here, without AI: shown and said like any other. own: it holds what an app sent back, which the
+   *  person keeps from other services, so only a voice on this device may say it. */
+  answer: (question: string, text: string, own: boolean) => void;
+  /** Says something nobody asked for, only when nothing else is going on. Tells whether it did. */
+  speakUp: (text: string, own: boolean) => boolean;
   setStatus: (label: string, line: string, mode?: CoreMode) => void;
   /** Back to the resting label and line ("Standing by"). */
   rest: () => void;
@@ -240,9 +247,29 @@ export const useNiko = () => useContext(Ctx);
 const restingVoices = new Map<string, number>();
 const isResting = (v: string, e: EnginePrefs | undefined) => Math.max(restingVoices.get(v) ?? 0, e?.voiceRest?.[v]?.until ?? 0) > Date.now();
 /** One voice made on Niko's server (Cloudflare, the user's own server, a voice key), played as audio. */
-function serverSpeech(source: VoiceSource, text: string): Speech {
+/** The first sentence plays while the rest is being made, so a long answer starts as soon as a short one. If the rest can't
+ *  be made, this device's own voice finishes it, rather than the answer stopping half-way. */
+function serverSpeech(source: VoiceSource, whole: string): Speech {
+  const [text, rest] = firstPart(whole);
   const ctl = new AbortController();
-  let el: HTMLAudioElement | null = null, url = '';
+  let el: HTMLAudioElement | null = null, url = '', stopped = false;
+  const more = async () => {
+    const r = await fetch('/api/voice/tts', { method: 'POST', credentials: 'same-origin', signal: AbortSignal.any([ctl.signal, AbortSignal.timeout(15_000)]), headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: rest, source, rest: true }) });
+    if (!r.ok) throw new Error('That voice stopped.');
+    return r.blob();
+  };
+  const finish = (next: Promise<Blob>) => void next.then(async (b) => {
+    if (stopped || !el) return;
+    URL.revokeObjectURL(url); url = URL.createObjectURL(b);
+    // The same player goes on: browsers let one that has already played keep playing.
+    el.onended = cleanup; el.onerror = cleanup; el.src = url;
+    await el.play();
+  }).catch(() => {
+    if (stopped || !window.speechSynthesis) return cleanup();
+    const u = new SpeechSynthesisUtterance(rest!);
+    u.onend = cleanup; u.onerror = cleanup;
+    window.speechSynthesis.speak(u);
+  });
   let resolveDone!: () => void;
   const done = new Promise<void>((a) => { resolveDone = a; });
   const cleanup = () => { if (url) URL.revokeObjectURL(url); url = ''; resolveDone(); };
@@ -262,12 +289,13 @@ function serverSpeech(source: VoiceSource, text: string): Speech {
       el = new Audio(url);
       el.onended = cleanup; el.onerror = cleanup;
       await el.play();
+      if (rest) { const next = more(); next.catch(() => undefined); el.onended = () => finish(next); }
     } catch (e) {
       cleanup();
       throw new Error(ctl.signal.aborted ? 'That voice took too long to answer.' : (e as Error).message);
     } finally { window.clearTimeout(timer); }
   })();
-  return { started, done, stop: () => { ctl.abort(); el?.pause(); cleanup(); } };
+  return { started, done, stop: () => { stopped = true; ctl.abort(); el?.pause(); cleanup(); } };
 }
 /** This device's location, rounded to about 1 km, if the browser has it or the user allows it now. Never stored. */
 function whereAmI(): Promise<{ lat: number; lon: number } | undefined> {
@@ -395,6 +423,7 @@ export function NikoProvider({ children }: { children: ReactNode }) {
   const [micOn, setMicOn] = useState(false);
   const navigate = useNavigate();
   const handler = useRef<((p: string, quiet?: boolean) => boolean) | null>(null);
+  const partial = useRef<((words: string) => boolean) | null>(null);
   const glanceHandler = useRef<((p: string) => boolean) | null>(null);
   const rec = useRef<any>(null);
   const active = useRef(false); // true after the mic button: the next phrase is a command even without "Niko"
@@ -693,8 +722,6 @@ export function NikoProvider({ children }: { children: ReactNode }) {
 
   /** After Niko answers, keep listening for a few seconds so the conversation can carry on without saying "Niko" again. */
   const FOLLOW_UP_MS = 9000;
-  /** How long the words must stay the same before what the browser heard is taken as said. */
-  const SETTLE_MS = 1200;
   /** keep: listen without changing the line on screen. After a stop, an error or the end of an answer the line says
    * what to say next ("Say “continue”…"); replacing it with "Go on" a moment later lost that, and looked like a glitch. */
   const listenForFollowUp = useCallback((keep = false) => {
@@ -715,7 +742,7 @@ export function NikoProvider({ children }: { children: ReactNode }) {
 
   /** Speaks with the first voice in the user's order that works, ending with the device voice. */
   /** after: once said, this label and line show (and Niko listens for the reply to them, unless listen is false). */
-  const say = useCallback((text: string, answerFrom = -1, after?: { label: string; line: string; listen?: boolean }) => {
+  const say = useCallback((text: string, answerFrom = -1, after?: { label: string; line: string; listen?: boolean }, mine = false) => {
     const engine = meRef.current?.engine as EnginePrefs | undefined;
     stopSpeech(); endFollowUp(); capture.current?.cancel(); capture.current = null; hearing.current++;
     // Quiet: nothing is said aloud and nothing is heard; the answer is on screen.
@@ -743,7 +770,7 @@ export function NikoProvider({ children }: { children: ReactNode }) {
         listenForFollowUp(!!after); }, 450);
     };
     // An answer from another app that the person keeps from AI: only voices that run on this device may say it.
-    const own = answerFrom >= 0 && !!last.current?.own;
+    const own = mine || (answerFrom >= 0 && !!last.current?.own);
     speaking.current = true;
     lastSaid.current = { text, until: Number.POSITIVE_INFINITY };
     muteMic();
@@ -1223,12 +1250,12 @@ export function NikoProvider({ children }: { children: ReactNode }) {
     r.continuous = true; r.interimResults = true; r.maxAlternatives = 3; r.lang = navigator.language || 'en-US';
     const began = new Map<number, number>(); // when each phrase started, to take its sound for the voice check
     // Browsers can take seconds to call a sentence finished, longer with noise around. Once the words stop changing for
-    // SETTLE_MS, what was heard is taken as said (and the browser's late final for it is skipped). Tapping the mic
+    // a moment (settleMs: shorter when the sentence sounds finished), what was heard is taken as said (and the browser's late final for it is skipped). Tapping the mic
     // takes it at once.
     const sent = new Set<number>();
     let settle: number | undefined;
     const take = (i: number, alts: string[], from: number, final: boolean) => {
-      window.clearTimeout(settle); settle = undefined; sendNow.current = null; setTalking(false);
+      window.clearTimeout(settle); settle = undefined; sendNow.current = null; setTalking(false); partial.current?.('');
       // Niko's own last line, heard late through the speaker: never a question.
       // (Except the words Niko asks for, such as “try again”, which are in its own line by design.)
       if (final && Date.now() < lastSaid.current.until && alts[0] && isEcho(alts[0], lastSaid.current.text) && !alts.some((a) => matchWake(a)?.command) && !(resumeIntent(alts[0]) && !saidItself(alts[0]))) return;
@@ -1266,7 +1293,8 @@ export function NikoProvider({ children }: { children: ReactNode }) {
           window.clearTimeout(settle);
           const go = () => { if (rec.current === r && !sent.has(i)) take(i, alts, from, false); };
           sendNow.current = go;
-          settle = window.setTimeout(go, SETTLE_MS);
+          const words = hit?.command || alts[0]!;
+          settle = window.setTimeout(go, partial.current?.(words) ? 500 : settleMs(words));
         }
       }
     };
@@ -1648,6 +1676,17 @@ export function NikoProvider({ children }: { children: ReactNode }) {
     setGlanceHandler: (fn) => { glanceHandler.current = fn; },
     openItem: (view, title) => { setReply(null); setPictureId(null); setPendingOpen({ view, title, at: Date.now() }); goSelf('/' + view); },
     say,
+    setPartialHandler: (fn) => { partial.current = fn; },
+    answer: (question, text, own) => {
+      askId.current++; inFlight.current = 0; failStreak.current = 0;
+      last.current = { question, answer: text, from: 0, own };
+      setResumable(null); setSteps([]); setPictureId(null); setWeather(null); setKnowledge(null); setDataUsed(null); setHeld(null); setActions(null); setNextStep(null);
+      setReply(text); say(text, 0);
+    },
+    speakUp: (text, own) => {
+      if (speaking.current || capture.current || active.current || typingNow() || quietRef.current || lockedRef.current || inFlight.current || !(navigator.userActivation?.hasBeenActive ?? true)) return false;
+      say(text, -1, { label: 'Standing by', line: '', listen: false }, own); return true;
+    },
     setStatus: (l, t, m) => { setLabel(l); setLine(t); if (m) setMode(m); },
     rest: idle,
     carryOn: () => (wantRec.current ? listenForFollowUp() : idle()),

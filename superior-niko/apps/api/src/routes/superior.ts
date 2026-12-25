@@ -234,7 +234,7 @@ superior.delete('/home', async (c) => {
 
 // ---------------------------------------------------------------- Activity: this person's own entries, in plain words
 const SAID: Record<string, string> = {
-  'superior.open': 'Opened', 'superior.app_on': 'Switched on', 'superior.app_off': 'Switched off', 'superior.app_linked': 'Let Niko read', 'superior.app_unlinked': 'Stopped Niko reading', 'superior.changes_on': 'Let Niko prepare changes in', 'superior.changes_off': 'Stopped Niko changing', 'superior.shift_moved': 'You moved a shift in', 'superior.shift_added': 'You added a shift in', 'superior.read': 'Looked something up in', 'superior.kept': 'Kept a note from Niko', 'superior.declined': 'Turned down a note from Niko',
+  'superior.open': 'Opened', 'superior.app_on': 'Switched on', 'superior.app_off': 'Switched off', 'superior.app_linked': 'Let Niko read', 'superior.app_unlinked': 'Stopped Niko reading', 'superior.changes_on': 'Let Niko prepare changes in', 'superior.changes_off': 'Stopped Niko changing', 'superior.shift_moved': 'You moved a shift in', 'superior.shift_added': 'You added a shift in', 'superior.read': 'Looked something up in', 'superior.watch': 'Checked what’s coming up in', 'superior.kept': 'Kept a note from Niko', 'superior.declined': 'Turned down a note from Niko',
   'superior.linked': 'Linked Niko', 'superior.unlinked': 'Ended the link with Niko', 'superior.home_linked': 'Linked Niko at home', 'superior.home_unlinked': 'Ended the link with Niko at home', 'signup.joined': 'Joined Superior Niko', 'invite.accepted': 'Joined from an invite',
 };
 superior.get('/activity', async (c) => {

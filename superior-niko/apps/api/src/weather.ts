@@ -77,6 +77,13 @@ async function forecast(place: Place, units: 'C' | 'F'): Promise<any> {
   return cached(`fc:${params}`, 15 * 60, () => getJson(om('api', `/v1/forecast?${params}`)));
 }
 
+/** The chance of rain for each of the next 24 hours at one place. */
+export async function rainHours(place: Place, units: 'C' | 'F'): Promise<{ at: number; rain: number }[]> {
+  const j = await forecast(place, units), times: unknown[] = Array.isArray(j?.hourly?.time) ? j.hourly.time : [], now = Date.now();
+  return times.map((t, i) => ({ at: Date.parse(`${t}:00Z`) - (Number(j.utc_offset_seconds) || 0) * 1000, rain: Number(j.hourly.precipitation_probability?.[i]) }))
+    .filter((h) => Number.isFinite(h.rain) && h.at > now - 3600_000 && h.at < now + 86400_000);
+}
+
 /** The forecast for one place as a short summary: now, the next 24 hours, and 7 days. */
 export async function forecastText(place: Place, units: 'C' | 'F' = 'C'): Promise<string> {
   const f = units === 'F';

@@ -19,6 +19,13 @@ It lives in this folder of the studio repository but is a separate service: its 
 
 **Changing shifts in Zyra.** A separate choice on the same page, with a key that can add and update (one that can delete is refused). The AI passes on what was asked and nothing more; `apps/api/src/zyraChange.ts` finds the shift, reads the person's role, groups and the space's limits from Zyra at that moment, and makes a card. The change happens only when the person taps the card: a signed pass for exactly those values, once, for 10 minutes. Zyra checks the role, times and clashes itself. A spoken or typed yes does nothing. Not here: cancelling, swaps, availability, adding shifts for others, groups and members.
 
+**One step ahead.** Home shows what's happening, the one best next step with its reason, and what's waiting, from the calendar, mail, Zyra
+and the chance of rain at the person's home place. The rules are in `packages/shared/src/ahead.ts`: fixed, no AI, so they are instant and free,
+and nothing is called free when something couldn't be read. While a question is still being typed (or heard by the browser), the same facts
+answer it early when all of its words are understood; anything else goes to the AI as before, which doesn't see those early answers. Settings,
+Connections has "When Niko speaks first": only when asked, on screen (the start), or out loud too. An answer's first sentence is spoken while
+the voice for the rest is being made. Listening through a cloud service has no words until the person stops, so there it can't answer early.
+
 **For the next apps.** An app should tell Niko what the person may do, any warnings, and who will be told, so its rules are not copied here. Zyra gives the role, groups and limits; comparing with the limits is the one part done here (`overLimits`).
 
 **What other apps send back, and AI.** Settings → Connections → "Let AI read what my other apps send back", off to begin with. Off: the AI sees the question and picks the days, code writes the answer, only voices that run on the device may say it, and the conversation keeps a placeholder. On: the AI reads it and writes the answer. Switching it off, or ending the link, clears the conversation so far.

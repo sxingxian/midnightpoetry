@@ -3,7 +3,7 @@
 // A person's own keys are counted too, for them to see, but never limited. Months run in UTC.
 import { and, eq, sql } from 'drizzle-orm';
 import { usageCounts, type Db } from '@niko/db';
-import { includedEntry, type UsageKind } from '@niko/shared';
+import { includedEntry, USAGE_KINDS, type UsageKind } from '@niko/shared';
 import { accountLimitsFor } from './limits';
 
 export const monthOf = (d = new Date()) => d.toISOString().slice(0, 7);
@@ -15,6 +15,17 @@ export async function countUse(db: Db, userId: string, kind: UsageKind, entry: s
   if (!(n > 0)) return;
   await db.execute(sql`insert into usage_counts (user_id, month, kind, entry, n) values (${userId}, ${monthOf()}, ${kind}, ${entry.slice(0, 40)}, ${Math.round(n)})
     on conflict (user_id, month, kind, entry) do update set n = usage_counts.n + excluded.n`).catch((e) => console.warn('usage count failed', String(e).slice(0, 120)));
+}
+
+/** One answer is said in two parts, so the voice can start on its first sentence. The second part isn't a second spoken
+ *  reply; it can't be claimed more often than replies were counted, so nothing is spoken for free. */
+export async function secondPart(db: Db, userId: string, entry: string): Promise<boolean> {
+  const r = await db.execute(sql`insert into usage_counts (user_id, month, kind, entry, n)
+    select user_id, month, 'voice-rest', entry, 1 from usage_counts where user_id = ${userId} and month = ${monthOf()} and kind = 'voice' and entry = ${entry.slice(0, 40)}
+    on conflict (user_id, month, kind, entry) do update set n = usage_counts.n + 1
+      where usage_counts.n < (select v.n from usage_counts v where v.user_id = excluded.user_id and v.month = excluded.month and v.kind = 'voice' and v.entry = excluded.entry)
+    returning n`).catch(() => null);
+  return ((r as { rows?: unknown[] } | null)?.rows ?? (r as unknown[] | null) ?? []).length > 0;
 }
 
 /** This month's counts for one person: per service, and totals per kind (included and their own). */
@@ -37,7 +48,7 @@ export async function includedByUser(db: Db, month = monthOf()): Promise<Record<
   const out: Record<string, Record<UsageKind, number>> = {};
   for (const r of rows) {
     const k = r.kind as UsageKind;
-    if (!includedEntry(k, r.entry)) continue;
+    if (!USAGE_KINDS.includes(k) || !includedEntry(k, r.entry)) continue;
     (out[r.userId] ??= { brain: 0, voice: 0, hear: 0, image: 0, map: 0 })[k] += r.n;
   }
   return out;

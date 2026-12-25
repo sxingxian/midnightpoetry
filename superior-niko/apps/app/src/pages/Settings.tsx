@@ -5,7 +5,7 @@ import { passkeyError } from '../passkeyError';
 import { KOKORO_DOWNLOAD_MB, kokoroDownload, kokoroReady, kokoroRemove, kokoroSpeak, kokoroSpeed, kokoroSupported, kokoroTooSlow } from '../kokoro';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { AI_PRESETS, aiProviderOf, brainOrder, thinkOrder, MAX_AI_KEYS, NOT_CHAT, presetOf, type AiKeyInfo, type BrainEntry, type BrainRest } from '@niko/shared';
+import { SPEAK_FIRST, AI_PRESETS, aiProviderOf, brainOrder, thinkOrder, MAX_AI_KEYS, NOT_CHAT, presetOf, type AiKeyInfo, type BrainEntry, type BrainRest } from '@niko/shared';
 import { backgroundInfo, designInfo, type CalendarLink } from '@niko/shared';
 import { cleanGlancePrefs, GLANCE_LIMIT_DEFAULTS, GLANCE_PART_NAMES, GLANCE_PARTS, GLANCE_REMIND_STEPS, GLANCE_STEPS, glanceEvery, type GlancePart, type GlancePrefs } from '@niko/shared';
 import { AI_OPTION_GROUPS, aiAllowed, brainOption, hearOption, imageOption, knowledgeAccess, voiceOption } from '@niko/shared';
@@ -253,7 +253,9 @@ export function Connections() {
       </section>
     );
   };
+  const SPEAKS = { ask: ['Only when I ask', 'Home stays quiet, and nothing is looked up until you start to ask.'], screen: ['On screen', 'Home shows what’s next and why. Nothing is said aloud.'], aloud: ['Out loud too', 'Niko also says it, once, while Home is open. Never between 22:00 and 07:00.'] } as const, speaks = perm.speakFirst ?? 'screen';
   const permRows = <>
+    {SUPERIOR && <div className="row" style={{ flexWrap: 'wrap' }}><span className="txt" style={{ flexBasis: 220 }}><b>When Niko speaks first</b><span className="sub">{SPEAKS[speaks][1]}</span></span><div role="group" aria-label="When Niko speaks first" className="cal-kind-pick" style={{ flexWrap: 'wrap' }}>{SPEAK_FIRST.map((k) => <button key={k} type="button" className="seg" aria-pressed={speaks === k} onClick={() => void setPerm({ speakFirst: k })}>{SPEAKS[k][0]}</button>)}</div></div>}
     {SUPERIOR && <div className="row"><span className="txt"><b>Let AI read what my other apps send back</b><span className="sub">{perm.appsToAi ? 'On: the AI reads it to write your answer.' : 'Off: Superior Niko shows it to you itself. It isn’t sent to the AI.'}</span></span><Switch on={!!perm.appsToAi} onChange={(v) => setPerm({ appsToAi: v })} label="Let AI read what my other apps send back" /></div>}
     <div className="row"><span className="txt"><b>Draft replies and invites</b><span className="sub">Prepared for you to review</span></span><Switch on={perm.draft} onChange={(v) => setPerm({ draft: v })} label="Draft replies and invites" /></div>
     <div className="row"><span className="txt"><b>Reply in chat apps</b><span className="sub">Telegram, Slack and Discord</span></span><Switch on={perm.chatReply} onChange={(v) => setPerm({ chatReply: v })} label="Reply in chat apps" /></div>

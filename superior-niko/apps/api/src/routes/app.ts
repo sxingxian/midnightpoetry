@@ -1,9 +1,9 @@
 import { and, desc, eq, gt, inArray, ne, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { chatTurns, connections, glanceState, mailBoxes, mailItems, messages, oauthStates, pendingSends, providerApps, sessions, users, type Db } from '@niko/db';
-import { justYes, passwordProblem, thinkOrder, wantsDeep, cleanGlancePrefs, GLANCE_PARTS, glanceEvery, type GlancePart, aiAllowed, brainOption, hearOption, imageOption, voiceOption, aiProviderOf, brainKind, brainOrder, BRAIN_ENTRY, HEAR_ENTRY, hearOrder, IMAGE_ENTRY, imageOrder, MAX_IMAGE_KEYS, type ImageShape, type ImageSource, isWeatherQuestion, isTransportQuestion, MAP_ENTRY, MAP_MODES, type MapAskMode, mapOption, mapPreset, mapsOn, mapChain, mapCountryLists, MAX_MAP_COUNTRIES, MAX_MAP_KEYS, type MapMode, type MapSource, MAX_HEAR_KEYS, PAGE_SIZES, type HearSource, MAX_AI_KEYS, MAX_VOICE_KEYS, VOICE_ENTRY, type BrainEntry, type BrainRest, type VoiceSource, type WeatherCard, plainText, stripTags, cleanKnowledgePrefs, knowledgeAccess, stripTableTags, tableTags, isRemotePlace, knLearnPlaceOf, knPlaceOf, knRemoteOf, knSearchOf, cleanDeviceKnowledge, cleanTableResults, cleanTarget, learnTags, learnAllowed, forgetTags, asksToForget, notesToForget, splitFacts, stripLearnTags, choicesTag, stripChoicesTag, situationOf, judgeTag, stripJudgeTag, type KnHow, type KnLearnAsk, dataBlock, dataTags, stripDataTags, DATA_RULE, LIVE_RULE, liveOrder, placesBlock, studyAccess, toldInterest, findsAsk, topicTag, stripTopicTag, localParts, zoneOk, studyJobOn } from '@niko/shared';
+import { justYes, type AheadFacts, type AheadState, SPEAK_FIRST, type SpeakFirst, passwordProblem, thinkOrder, wantsDeep, cleanGlancePrefs, GLANCE_PARTS, glanceEvery, type GlancePart, aiAllowed, brainOption, hearOption, imageOption, voiceOption, aiProviderOf, brainKind, brainOrder, BRAIN_ENTRY, HEAR_ENTRY, hearOrder, IMAGE_ENTRY, imageOrder, MAX_IMAGE_KEYS, type ImageShape, type ImageSource, isWeatherQuestion, isTransportQuestion, MAP_ENTRY, MAP_MODES, type MapAskMode, mapOption, mapPreset, mapsOn, mapChain, mapCountryLists, MAX_MAP_COUNTRIES, MAX_MAP_KEYS, type MapMode, type MapSource, MAX_HEAR_KEYS, PAGE_SIZES, type HearSource, MAX_AI_KEYS, MAX_VOICE_KEYS, VOICE_ENTRY, type BrainEntry, type BrainRest, type VoiceSource, type WeatherCard, plainText, stripTags, cleanKnowledgePrefs, knowledgeAccess, stripTableTags, tableTags, isRemotePlace, knLearnPlaceOf, knPlaceOf, knRemoteOf, knSearchOf, cleanDeviceKnowledge, cleanTableResults, cleanTarget, learnTags, learnAllowed, forgetTags, asksToForget, notesToForget, splitFacts, stripLearnTags, choicesTag, stripChoicesTag, situationOf, judgeTag, stripJudgeTag, type KnHow, type KnLearnAsk, dataBlock, dataTags, stripDataTags, DATA_RULE, LIVE_RULE, liveOrder, placesBlock, studyAccess, toldInterest, findsAsk, topicTag, stripTopicTag, localParts, zoneOk, studyJobOn } from '@niko/shared';
 import { accessState, APPS, BRIEF_PARTS, checkAppKey, KOKORO_VOICES, MAX_RELAY_BYTES, voiceOrder, WORKERS_VOICES, PROVIDERS, SEND_COUNTDOWN_SECONDS, type Appearance, type Brief, type HeldReply, type HeldAction, type WorkbenchPlan, type BriefPart, type BriefProblem, type EnginePrefs, type Permissions, type GlanceItem, cleanMailPrefs } from '@niko/shared';
-import { oauthRedirects, type AppEnv, type Env } from '../env';
+import { isSuperior, oauthRedirects, type AppEnv, type Env } from '../env';
 import { hmacSha256Hex, randomToken, seal, unseal } from '../lib/crypto';
 import { audit, requireUser, tooMany } from '../lib/session';
 import { hashPassword, verifyPassword } from '../lib/password';
@@ -19,14 +19,14 @@ import { nikoMail } from './mail';
 import { lentNotes, superior } from './superior';
 import { appIn, APPS_RULE, appsBlock, appsFor } from '../studio';
 import { storiesOf, STORIES_RULE } from '../stories';
-import { asksZyra, lookZyra, sayZyra, stripZyra, unlinkZyra, ZYRA_KEPT, zyraBlock, zyraDays, zyraLink, zyraOf, ZyraProblem, zyraRule, type ZyraLook } from '../zyra';
+import { AHEAD_DAYS, aheadDays, asksZyra, lookZyra, sayZyra, stripZyra, unlinkZyra, ZYRA_KEPT, zyraBlock, zyraDays, zyraLink, zyraOf, ZyraProblem, zyraRule, type ZyraLook } from '../zyra';
 import { changeRule, prepareZyra, shiftAsk, ZYRA_CARD, type Prepared } from '../zyraChange';
 import { wbSettings, workbenchTool, WORKBENCH_RULE } from '../workbench';
 import { filedLines, openContent } from '../nikoMail';
 import type { TaskStart } from '../agentKeeper';
 import { noAnswerMessage, pictureOf } from '../brains';
 import { agentTools } from '../agentTools';
-import { cleanWhere, forecastCard, forecastText, geocode, setOpenMeteoKey, stripWeatherTags, weatherTags } from '../weather';
+import { cleanWhere, forecastCard, forecastText, geocode, rainHours, setOpenMeteoKey, stripWeatherTags, weatherTags } from '../weather';
 import { audioProblem, defaultHearLabel, hear, hearServerKey, HEAR_PROVIDERS_LIST, hearKeyInfo, hearKeyProblem, hearKeys, loadHearKeys, MAX_AUDIO_BYTES, saveHearKeys, type HearKey } from '../hears';
 import { NOT_ON_ACCOUNT, offFor } from '../access';
 import { armStudy, findsOn, followOn, touchActive } from '../study';
@@ -44,7 +44,7 @@ import { countryOf, cleanPoint, findRoute, loadMapKeys, mapKeyInfo, mapKeys, map
 import { IMAP_PROVIDERS, imapCheck, isImapProvider } from '../mailbox';
 import { lockInfo, lockOf } from '../lock';
 import { arranged } from '../provided';
-import { nextReset, usageGate } from '../usage';
+import { nextReset, secondPart, usageGate } from '../usage';
 import { lock } from './lock';
 import { usage } from './usage';
 import { designs } from './designs';
@@ -249,6 +249,7 @@ app.patch('/me', async (c) => {
       ...(typeof p.chatReply === 'boolean' ? { chatReply: p.chatReply } : {}),
       ...(typeof p.files === 'boolean' ? { files: p.files } : {}),
       ...(typeof p.appsToAi === 'boolean' ? { appsToAi: p.appsToAi } : {}),
+      ...(SPEAK_FIRST.includes(p.speakFirst as SpeakFirst) ? { speakFirst: p.speakFirst } : {}),
     };
   }
   if (Object.keys(set).length) await c.get('db').update(users).set(set).where(eq(users.id, u.id));
@@ -724,6 +725,41 @@ async function recentChats(c: import('hono').Context<AppEnv>): Promise<Brief['ch
 }
 
 app.get('/brief', async (c) => c.json(await buildBrief(c, clampNum(Number(c.req.query('tz')), -840, 840, 0), briefParts(c.req.query('parts')))));
+// What Home needs to see one step ahead, and to answer before a question is finished: only looked up, never changed, never
+// kept here, and never given to an AI. The app works out the next step from it by fixed rules.
+app.get('/ahead', async (c) => {
+  if (!isSuperior(c.env)) return c.json({ error: 'Not found.' }, 404);
+  const u = c.get('user'), db = c.get('db'), tz = clampNum(Number(c.req.query('tz')), -840, 840, 0), now = Date.now();
+  if (await tooMany(c, 'ahead:' + u.id, 60, 15)) return c.json({ error: 'That’s a lot at once. Try again in a little while.' }, 429);
+  const [linked, link, wx] = await Promise.all([
+    db.select({ provider: connections.provider }).from(connections).where(eq(connections.userId, u.id)),
+    appsFor(c.env, db, u, c.get('site').host, (p) => c.executionCtx.waitUntil(p)).then((apps) => (zyraOf(apps) ? zyraLink(db, u.id) : undefined)),
+    weatherFor(c.env, db, u, () => credentials(c.env, db, u.id, 'open-meteo') as Promise<{ home?: string; units?: string } | null>).catch(() => null),
+  ]);
+  const has = (ids: string[]) => linked.some((l) => ids.includes(l.provider));
+  // Seen when the person opens Activity: once a day, not every few minutes.
+  if (link && !(await tooMany(c, 'ahead-note:' + u.id, 1, 1440))) await audit(c, 'superior.watch', { slug: 'zyra' }, u.id);
+  const [brief, zyra, rain] = await Promise.all([
+    buildBrief(c, tz, new Set(['mail', 'events'] as BriefPart[])),
+    link ? lookZyra(c.env, db, link, aheadDays(link.zone, now)).catch((e) => { if (!(e instanceof ZyraProblem)) console.warn(`ahead zyra: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return null; }) : undefined,
+    // Only the home place they set: this never asks a device where it is.
+    wx?.home && wx.on[0] === 'open-meteo' ? openMeteoKey(c.env, db).then(setOpenMeteoKey).then(() => geocode(wx.home)).then(async (p) => (p ? { place: p.name.split(',')[0]!, hours: await rainHours(p, wx.units) } : null)).catch(() => null) : null,
+  ]);
+  const state = (part: BriefPart, on: boolean): AheadState => (!on ? 'none' : brief.problems.some((p) => p.part === part) ? 'failed' : 'ok');
+  const facts: AheadFacts = {
+    events: brief.events, mail: brief.mail.slice(0, 20), shifts: zyra?.at ?? [], rain,
+    calendar: state('events', has(['google-calendar', 'outlook-calendar', 'ical'])), mailbox: state('mail', has(['gmail', 'outlook-mail', ...IMAP_PROVIDERS])),
+    zyra: !link ? 'none' : !zyra || zyra.more ? 'failed' : 'ok',
+    // A full list may be cut short: only the days before its last entry are known.
+    until: Math.min(brief.events.length >= 50 ? brief.events.at(-1)!.start : Infinity, now + AHEAD_DAYS * 86400_000),
+  };
+  return c.json(facts, 200, { 'cache-control': 'no-store' });
+});
+// As the person starts to ask: the day is read now, so the question doesn't wait for it. Nothing comes back.
+app.post('/brief/warm', async (c) => {
+  if (!(await tooMany(c, 'warm:' + c.get('user').id, 60, 15))) await chatBrief(c, clampNum(Number(c.req.query('tz')), -840, 840, 0));
+  return c.body(null, 204);
+});
 app.get('/brief/chats', async (c) => c.json({ chats: await recentChats(c) }));
 
 // New items on Home. The app asks about once a minute while Home is open and on screen; each kind is read from its
@@ -1853,7 +1889,7 @@ app.post('/image', async (c) => {
 // "Preview" may pass settings that are not saved yet; they are used for that one request only.
 // A voice that fails is set to rest (usage limit, refused key, no answer), so the next lines skip it straight away.
 const TTS_MAX_CHARS = 800;
-type TtsBody = { text?: string; source?: string; workersVoice?: string; baseUrl?: string; voice?: string; model?: string; apiKey?: string; key?: any; preview?: boolean };
+type TtsBody = { text?: string; source?: string; workersVoice?: string; baseUrl?: string; voice?: string; model?: string; apiKey?: string; key?: any; preview?: boolean; /** The second part of an answer whose first sentence was just spoken. */ rest?: boolean };
 const ttsError = (c: { json: (b: unknown, s: any) => Response }, error: string, status = 502, rest?: BrainRest | null) => c.json({ error, ...(rest ? { rest } : {}) }, status);
 app.post('/voice/tts', async (c) => {
   const b = await c.req.json<TtsBody>().catch(() => ({} as TtsBody));
@@ -1868,7 +1904,8 @@ app.post('/voice/tts', async (c) => {
   // Included voices (the admin's keys and Cloudflare's) stop at the month's amount; the app then skips this voice
   // until the 1st and speaks with the next one.
   const gate = await usageGate(db, u, 'voice');
-  if (!preview && gate.blocked(source)) return ttsError(c, gate.message, 429, { until: nextReset().getTime(), why: 'limit' });
+  const counted = !preview && b.rest === true && await secondPart(db, u.id, source);
+  if (!preview && !counted && gate.blocked(source)) return ttsError(c, gate.message, 429, { until: nextReset().getTime(), why: 'limit' });
   try {
     let out: { bytes: Uint8Array; type: string };
     // A voice the admin has turned off for this account is refused; the app then speaks with the next one.
@@ -1897,7 +1934,7 @@ app.post('/voice/tts', async (c) => {
     // The app gave up waiting and asked the next voice: this one isn't counted (nobody hears it).
     if (c.req.raw.signal?.aborted) return ttsError(c, 'Stopped waiting.', 499);
     if (!preview && (u.engine as unknown as EnginePrefs)?.voiceRest?.[source]) await noteVoice(db, u, source, null);
-    if (!preview) await gate.count(source);
+    if (!preview && !counted) await gate.count(source);
     return new Response(out.bytes, { headers: { 'content-type': out.type, 'cache-control': 'no-store' } });
   } catch (e) {
     // The app stopped waiting: not this voice's fault, so it isn't skipped.
