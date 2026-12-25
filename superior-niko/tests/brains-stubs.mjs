@@ -50,3 +50,5 @@ export const mailItems = { name: 'mail_items', id: 'id', userId: 'user_id', fold
 export const mailDaily = { name: 'mail_daily', userId: 'user_id', day: 'day' };
 export const mailServiceDaily = { name: 'mail_service_daily', service: 'service', day: 'day' };
 export const aiDay = { name: 'ai_day', day: 'day', who: 'who', neurons: 'neurons', calls: 'calls' };
+export const sessions = { name: 'sessions', id: 'id', expiresAt: 'expires_at' };
+export const pushDevices = { name: 'push_devices', id: 'id', userId: 'user_id', sessionId: 'session_id' };
