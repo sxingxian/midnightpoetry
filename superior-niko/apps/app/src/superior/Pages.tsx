@@ -2,6 +2,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '@niko/ui';
+import { LOOK } from '@niko/shared';
 import { Stories } from './Stories';
 import { line, Logo, Orb, Rows, useShared, type App } from './Frame';
 
@@ -61,6 +62,31 @@ function Reads({ app: a }: { app: App }) {
 
 const Never = ({ items }: { items: string[] }) => <><h3 className="sn-gap">Never</h3><ul className="sn-m sn-how sn-nev">{items.map((x) => <li key={x}>{x}</li>)}</ul></>;
 const AiNote = ({ name }: { name: string }) => <p className="sn-m sn-s">AI doesn’t see what {name} sends back unless you allow it in <Link to="/connections">Settings, Connections</Link>.</p>;
+
+/** The look-only apps (LOOK): a code made there and typed here, and the few things Niko may then ask. */
+function Look({ app: a }: { app: App }) {
+  const { reload, tell } = useShared();
+  const k = LOOK[a.slug]!, linked = a.reads!.linked;
+  const [code, setCode] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const act = async (method: string, said: string, body?: unknown) => { setBusy(true); setErr(''); try { await api(`/superior/apps/${a.slug}/key`, { method, body }); setCode(''); await reload(); tell(said); } catch (e) { setErr(message(e)); } finally { setBusy(false); } };
+  return (
+    <section className="sn-reads" aria-label={`What Niko may see in ${k.name}`}>
+      <p className="sn-m" role="status"><b>{linked ? 'Linked.' : 'Not linked yet.'}</b> {linked ? `Only when you ask. Try “${k.example}”` : `Niko can open ${k.name}, but can’t see inside.`}</p>
+      {!linked && <>
+        <ol className="sn-m sn-how"><li>In {k.name}, {k.where}.</li><li>Tap “Make a code” and type it here. It works once, for ten minutes.</li></ol>
+        <form className="sn-link" onSubmit={(e) => { e.preventDefault(); void act('POST', `${k.name} is linked. Try asking: ${k.example}`, { key: code }); }}><input aria-label={`Code from ${k.name}`} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={9} placeholder={`Code from ${k.name}`} /><button className="sn-b sn-p" disabled={busy || code.replace(/[^A-Z0-9]/g, '').length !== 8}>Link</button></form>
+      </>}
+      {err && <p className="err" role="alert">{err}</p>}
+      <h3 className="sn-gap">What Niko may see</h3>
+      <Rows items={k.asks.map((x): [string, string, string] => [x.label, x.note, 'Look'])} />
+      <Never items={[...k.never, 'Changing, sending or paying anything']} />
+      <AiNote name={k.name} />
+      {linked && <div className="sn-row"><button className="sn-b" disabled={busy} onClick={() => void act('DELETE', `${k.name} is unlinked. What it told me is gone from our conversation.`)}>End the link</button></div>}
+    </section>
+  );
+}
 
 /** Zia: a code made there and typed here. What it may do is chosen here, and is never more than Zia's own token allows. */
 function Zia({ app: a }: { app: App }) {
@@ -149,7 +175,7 @@ export function AppPage() {
       {a.headline && <p className="sn-big">{a.headline}</p>}
       {a.about && <p className="sn-m sn-about">{a.about}</p>}
       {a.screens.length > 0 && <nav className="sn-row sn-go2" aria-label={`Screens in ${a.name}`}>{rest.map((s) => go(s.label, at(s)))}{want && full}</nav>}
-      {a.reads && (a.slug === 'zia' ? <Zia app={a} /> : a.slug === 'irori' ? <Irori app={a} /> : <Reads app={a} />)}
+      {a.reads && (a.slug === 'zia' ? <Zia app={a} /> : a.slug === 'irori' ? <Irori app={a} /> : LOOK[a.slug] ? <Look app={a} /> : <Reads app={a} />)}
       <Rows items={[...a.facts.map((f) => [f.label, f.value] as [string, string]), ['Address', new URL(a.url).hostname]]} />
       </>}
     </div>
