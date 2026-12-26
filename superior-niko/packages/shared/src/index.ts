@@ -16,6 +16,7 @@ export * from './browser';
 export * from './browserPage';
 export * from './ahead';
 export * from './alerts';
+export * from './look';
 import { MAP_PROVIDERS, mapPreset, type MapProvider, type MapSource } from './maps';
 
 export type ProviderGroup = 'mail' | 'calendar' | 'notes' | 'automation' | 'messaging' | 'weather' | 'ai';

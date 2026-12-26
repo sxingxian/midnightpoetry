@@ -16,7 +16,8 @@ import { appsFor, homeLinkOn, text } from '../studio';
 import { readPass } from '../mcpTools';
 import { linkZyra, stopChanges, unlinkZyra, zyraLink, zyraOf, ZyraProblem } from '../zyra';
 import { resumeZyra, runZyra, zyraPass } from '../zyraChange';
-import { AppProblem, linkZia, runZia, unlinkZia, ziaChanges, ziaLink, ziaOf } from '../zia';
+import { AppProblem, linkLook, lookLinks, looksInto, unlinkLook } from '../look';
+import { linkZia, runZia, unlinkZia, ziaChanges, ziaLink, ziaOf } from '../zia';
 import { iroriOf, runIrori } from '../irori';
 import { askHome, endLine } from '../homeLine';
 import { alerts } from './alerts';
@@ -34,9 +35,9 @@ const canLink = (c: C) => !!c.env.NIKO_URL && !!c.env.LINK_SECRET;
 const linkOf = async (c: C) => (await c.get('db').select().from(linkedNikos).where(eq(linkedNikos.userId, c.get('user').id)).limit(1))[0];
 
 superior.get('/', async (c) => {
-  const [apps, l, h, z, zia, [own]] = await Promise.all([mine(c), linkOf(c), homeOf(c), zyraLink(c.get('db'), c.get('user').id), ziaLink(c.get('db'), c.get('user').id), c.get('db').select({ n: count() }).from(connections).where(eq(connections.userId, c.get('user').id))]);
+  const [apps, l, h, z, zia, looks, [own]] = await Promise.all([mine(c), linkOf(c), homeOf(c), zyraLink(c.get('db'), c.get('user').id), ziaLink(c.get('db'), c.get('user').id), lookLinks(c.get('db'), c.get('user').id), c.get('db').select({ n: count() }).from(connections).where(eq(connections.userId, c.get('user').id))]);
   const stories = storiesOf(apps), reads = (a: { slug: string }) => (a.slug === zyraOf(apps)?.slug ? { linked: !!z, until: z?.expiresAt ?? null, changes: !!z?.changes }
-    : a.slug === ziaOf(apps)?.slug ? { linked: !!zia, until: null, changes: !!zia?.changes } : a.slug === iroriOf(apps)?.slug ? { linked: !!h?.tokenHash, until: null, changes: false } : null);
+    : a.slug === ziaOf(apps)?.slug ? { linked: !!zia, until: null, changes: !!zia?.changes } : a.slug === iroriOf(apps)?.slug ? { linked: !!h?.tokenHash, until: null, changes: false } : looksInto(apps, a.slug) ? { linked: looks.some((x) => x.slug === a.slug), until: null, changes: false } : null);
   return c.json({ apps: apps.map(({ logo, since, ...a }) => ({ ...a, logo: !!logo, fresh: Date.now() - since < 7 * 86400_000, reads: reads(a), stories: a.slug === stories?.slug })), linked: !!l, home: !!h?.tokenHash, canLink: canLink(c), connected: !!own?.n });
 });
 superior.post('/apps/:slug', async (c) => {
@@ -53,15 +54,16 @@ superior.post('/opened/:slug', async (c) => {
   if (app) await audit(c, 'superior.open', { slug: app.slug }, c.get('user').id);
   return c.json({ ok: true });
 });
-// Letting Niko read an app: a key the person made there (Zyra), or a short code from it (Zia).
+// Letting Niko read an app: a key the person made there (Zyra), or a short code from it (Zia and the look-only apps).
 superior.post('/apps/:slug/key', async (c) => {
   const u = c.get('user'), db = c.get('db');
   const slug = c.req.param('slug'), apps = await mine(c);
-  if (!(slug === 'zyra' && zyraOf(apps)) && !(slug === 'zia' && ziaOf(apps))) return c.json({ error: 'Niko can’t read that app.' }, 404);
+  if (!(slug === 'zyra' && zyraOf(apps)) && !(slug === 'zia' && ziaOf(apps)) && !looksInto(apps, slug)) return c.json({ error: 'Niko can’t read that app.' }, 404);
   if (await tooMany(c, 'superior-key:' + u.id, 10, 15)) return c.json({ error: 'Too many attempts. Try again in 15 minutes.' }, 429);
   const b = await c.req.json<{ key?: unknown; changes?: unknown }>().catch(() => ({} as { key?: unknown; changes?: unknown }));
-  try { await (slug === 'zia' ? linkZia : linkZyra)(c.env, db, u.id, b.key, b.changes === true); } catch (e) { if (e instanceof ZyraProblem || e instanceof AppProblem) return c.json({ error: e.message }, 400); throw e; }
-  await audit(c, b.changes === true ? 'superior.changes_on' : 'superior.app_linked', { slug }, u.id);
+  const changes = !looksInto(apps, slug) && b.changes === true;
+  try { await (looksInto(apps, slug) ? linkLook(c.env, db, u.id, slug, b.key) : (slug === 'zia' ? linkZia : linkZyra)(c.env, db, u.id, b.key, changes)); } catch (e) { if (e instanceof ZyraProblem || e instanceof AppProblem) return c.json({ error: e.message }, 400); throw e; }
+  await audit(c, changes ? 'superior.changes_on' : 'superior.app_linked', { slug }, u.id);
   return c.json({ ok: true });
 });
 // Zyra: only ever down, to reading; changing again takes a key again. Zia's token can do the same either way, so there it is a choice.
@@ -109,9 +111,9 @@ superior.post('/change/:step{next|run}', async (c) => {
 // Ending it also ends the conversation so far, so nothing the app said stays in it.
 superior.delete('/apps/:slug/key', async (c) => {
   const u = c.get('user'), db = c.get('db');
-  const slug = c.req.param('slug'), zia = slug === 'zia' ? await ziaLink(db, u.id) : undefined;
-  if (slug !== 'zyra' && !zia) return c.json({ error: 'Niko can’t read that app.' }, 404);
-  if (zia) await unlinkZia(c.env, db, zia); else await unlinkZyra(db, u.id);
+  const slug = c.req.param('slug'), zia = slug === 'zia' ? await ziaLink(db, u.id) : undefined, look = (await lookLinks(db, u.id)).find((x) => x.slug === slug);
+  if (slug !== 'zyra' && !zia && !look) return c.json({ error: 'Niko can’t read that app.' }, 404);
+  if (zia) await unlinkZia(c.env, db, zia); else if (look) await unlinkLook(c.env, db, look); else await unlinkZyra(db, u.id);
   await db.delete(chatTurns).where(eq(chatTurns.userId, u.id));
   await audit(c, 'superior.app_unlinked', { slug }, u.id);
   return c.json({ ok: true });
