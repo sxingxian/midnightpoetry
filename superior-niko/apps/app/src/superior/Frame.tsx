@@ -223,6 +223,9 @@ export function Frame() {
 
   // ---------------------------------------------------------------- what is on screen
   const thinking = n.mode === 'thinking';
+  // Whether saying "Niko" works right now, said by the ask bar: Home's words are the day's, and pages have their own.
+  const deaf = n.wakeNote ?? (n.quiet && n.me?.engine.wake ? `${n.quiet.why === 'meeting' ? `Quiet during ${n.quiet.title ?? 'your meeting'}` : 'Quiet'}. I’m not listening for “Niko”.` : null);
+  const hears = !!n.me?.engine.wake && n.micOn && !deaf;
   // A map, a picture or the browser takes the glass page's place, as an app would.
   const big = n.browser ? <BrowserPanel s={n.browser} d={n.browserDriver} phone={innerWidth < 901} onClose={n.closeBrowser} onHandToNiko={n.handToNiko} /> : n.map ? <MapCard v={n.map} tabbable /> : n.picture ? <PictureCard pic={n.picture} tabbable /> : null;
   const home = pathname === '/' && !big;
@@ -320,11 +323,13 @@ export function Frame() {
           {chips.map((t) => <button key={t} className="sn-b" onClick={() => void n.ask(t)}>{t}</button>)}
           {home && (n.sight || sights.length > 0) && <button className="sn-b" onClick={() => (n.sight ? n.stopShowing() : setShow(!show))} aria-expanded={n.sight ? undefined : show}>{n.sight ? 'Stop showing Niko' : 'Show Niko something'}</button>}
         </div><button className="sn-b sn-moreb" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Less' : 'More'}</button></div>
-        {hint && <p className={'sn-hint' + (hint.kind ? ` sn-${hint.kind}` : '')} role="status">{hint.text}</p>}
+        {hint ? <p className={'sn-hint' + (hint.kind ? ` sn-${hint.kind}` : '')} role="status">{hint.text}</p>
+          : n.mode === 'listening' && (!home || talk) ? <p className="sn-hint" role="status">{n.line}</p>
+          : deaf && n.mode === 'idle' ? <p className="sn-hint sn-stop" role="status">{deaf}</p> : null}
         <div className="sn-askw" ref={askw}><i className="sn-glow" aria-hidden="true"><i /></i>
           <form className="sn-ask" onSubmit={submit}>
             <button type="button" className="sn-orb" aria-label="Superior Niko. Go home" onClick={() => goTo('/')} />
-            <input ref={input} value={text} onChange={(e) => { setText(e.target.value); n.typing(!!e.target.value, true); listen(e.target.value, true); }} onFocus={() => setFocus(true)} onBlur={() => { setFocus(false); n.typing(false); }} autoComplete="off" maxLength={2000} placeholder="Ask Niko anything" aria-label="Ask Niko" />
+            <input ref={input} value={text} onChange={(e) => { setText(e.target.value); n.typing(!!e.target.value, true); listen(e.target.value, true); }} onFocus={() => setFocus(true)} onBlur={() => { setFocus(false); n.typing(false); }} autoComplete="off" maxLength={2000} placeholder={hears ? 'Say “Niko” or type' : 'Ask Niko anything'} aria-label="Ask Niko" />
             {n.mode === 'thinking' || n.mode === 'speaking' ? <button type="button" className="sn-ib" onClick={n.stop} aria-label="Stop"><Icon name="stop" /></button> : <MicButton size={21} live={n.mode === 'listening'} label="Speak to Niko" />}
             <button className="sn-ib sn-go" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" /></svg></button>
           </form>

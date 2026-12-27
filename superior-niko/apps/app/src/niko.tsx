@@ -146,6 +146,8 @@ interface NikoState {
   answerHabit: (yes: boolean) => void;
   brief: Brief | null;
   micOn: boolean;
+  /** Why Niko can't hear its name although the wake word is on, and what helps; null while it can (or the setting is off). */
+  wakeNote: string | null;
   /** Someone is talking into the mic now: the mic button sends what they said straight away. */
   talking: boolean;
   /** Listening for a follow-up after an answer until this time (ms), for the bar that runs down; 0 when not. */
@@ -421,6 +423,7 @@ export function NikoProvider({ children }: { children: ReactNode }) {
   const localHabitsRef = useRef(localHabits); localHabitsRef.current = localHabits;
   const [brief, setBrief] = useState<Brief | null>(null);
   const [micOn, setMicOn] = useState(false);
+  const [wakeNote, setWakeNote] = useState<string | null>(null);
   const navigate = useNavigate();
   const handler = useRef<((p: string, quiet?: boolean) => boolean) | null>(null);
   const partial = useRef<((words: string) => boolean) | null>(null);
@@ -459,6 +462,13 @@ export function NikoProvider({ children }: { children: ReactNode }) {
   const saidItself = (heard: string) => { const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim(); const h = norm(heard); return !!h && norm(lastSaid.current.text).includes(h); };
   /** The mic is switched off while Niko talks: whatever it was holding (Niko's own voice) is thrown away. */
   const muteMic = () => { try { rec.current?.abort(); } catch { /* not running */ } rec.current = null; };
+  /** The wake word is on, and may listen now. */
+  const wakeOn = () => { const m = meRef.current; return !!SR && !!(m?.engine as EnginePrefs | undefined)?.wake && m?.access?.has !== false && !quietRef.current; };
+  // The browser refused to listen: tried again at the next click (once, so a refusal isn't asked about over and over) and
+  // whenever the page is looked at again.
+  const refused = useRef(false), clickTried = useRef(false);
+  /** Times in a row the browser's recognition failed without hearing anything. */
+  const srFails = useRef(0);
   const unmuteMic = () => { if (wantRec.current && !rec.current) startRecRef.current(); };
   // The last question and Niko's answer, and where a stopped answer picks up again ("continue").
   const last = useRef<{ question: string; answer: string | null; from: number; own?: boolean } | null>(null);
@@ -1273,7 +1283,13 @@ export function NikoProvider({ children }: { children: ReactNode }) {
         voicePassHeard(from, () => void ask(t), () => { active.current = true; setMode('listening'); setLabel('Listening'); setLine(OTHER_LINE); listenWindow(); });
       }
     };
+    r.onstart = () => {
+      if (!refused.current) return;
+      refused.current = false; clickTried.current = false; setWakeNote(null);
+      if (modeRef.current === 'idle' && !active.current) idle();
+    };
     r.onresult = (ev: any) => {
+      if (srFails.current) { srFails.current = 0; setWakeNote(null); }
       for (let i = ev.resultIndex; i < ev.results.length; i++) {
         const res = ev.results[i];
         if (speaking.current || rec.current !== r) continue; // Niko's own voice, or a recogniser already switched off
@@ -1301,14 +1317,26 @@ export function NikoProvider({ children }: { children: ReactNode }) {
     r.onend = () => {
       if (rec.current === r) rec.current = null;
       // Restarts on its own (browsers stop listening after a while), except while Niko talks: say() brings it back.
-      if (wantRec.current && !speaking.current) setTimeout(startRec, 300); else if (!wantRec.current) setMicOn(false);
+      if (wantRec.current && !speaking.current) setTimeout(startRec, srFails.current > 2 ? 10_000 : 300); else if (!wantRec.current) setMicOn(false);
     };
     r.onerror = (ev: any) => {
       if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
         // Some browsers (Safari, iOS) only allow listening after a tap. One tap on the mic keeps it on from then on.
         wantRec.current = false; setMicOn(false);
-        setLabel('Mic is off'); setLine('Tap the mic once so Niko can listen for its name.');
-      }
+        const tap = 'Tap the mic once so Niko can listen for its name.';
+        setLabel('Mic is off'); setLine(tap);
+        if (!wakeOn()) return;
+        refused.current = true; setWakeNote(tap);
+        // Blocked for good: only the browser's own settings can undo that, so a tap isn't what to ask for.
+        void navigator.permissions?.query({ name: 'microphone' as PermissionName }).then((p) => {
+          if (p.state !== 'denied' || !refused.current) return;
+          const how = 'Your browser is blocking the mic. Allow it for this site in the browser’s settings, then come back.';
+          setWakeNote(how); setLine(how);
+        }).catch(() => undefined); // not every browser can say
+      } else if (['network', 'audio-capture', 'language-not-supported'].includes(ev.error)) {
+        // It would fail the same way for ever while the screen says "Say Niko".
+        if (++srFails.current === 3 && wakeOn()) setWakeNote(ev.error === 'audio-capture' ? 'Niko can’t find a microphone on this device.' : 'This browser’s speech recognition isn’t working, so Niko can’t hear its name. Try Chrome or Safari.');
+      } else if (ev.error === 'no-speech' && srFails.current) { srFails.current = 0; setWakeNote(null); }
     };
     try { r.start(); rec.current = r; setMicOn(true); } catch { /* already started */ }
   }, [SR, ask]);
@@ -1322,6 +1350,16 @@ export function NikoProvider({ children }: { children: ReactNode }) {
     return () => { wantRec.current = false; try { rec.current?.stop(); } catch { /* noop */ } };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me?.id, (me?.engine as any)?.wake, me?.access?.has]);
+
+  // Listening for the name comes back by itself: at the first click after the browser refused (Safari and phones want one),
+  // and when the page is looked at again (browsers stop listening in the background, and refuse to start there).
+  useEffect(() => {
+    const again = () => { if (!refused.current || !wakeOn()) return; wantRec.current = true; startRecRef.current(); };
+    const click = () => { if (!refused.current || clickTried.current) return; clickTried.current = true; again(); };
+    const seen = () => { if (document.visibilityState === 'visible') { clickTried.current = false; again(); } };
+    window.addEventListener('click', click, true); window.addEventListener('keydown', click, true); document.addEventListener('visibilitychange', seen);
+    return () => { window.removeEventListener('click', click, true); window.removeEventListener('keydown', click, true); document.removeEventListener('visibilitychange', seen); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggleMic = useCallback(() => {
     if (lockedRef.current) { requestUnlockFn(); return; }
@@ -1355,23 +1393,24 @@ export function NikoProvider({ children }: { children: ReactNode }) {
     const thinking = inFlight.current !== 0 && inFlight.current === askId.current;
     inFlight.current = 0;
     askId.current++; // an answer still on its way is kept for "continue", not spoken
+    // Stopped means stopped: no follow-up is listened for afterwards (it heard videos and people nearby, and started again).
+    // With the wake word on, only the name is, as the line on screen says; with it off, nothing.
+    wantRec.current = wakeOn();
     stopSpeech(); endFollowUp(); capture.current?.cancel(); capture.current = null; hearing.current++; active.current = false; unmuteMic(); setTalking(false); sendNow.current = null;
     if (picCtl.current) { const c = picCtl.current; picCtl.current = null; c.abort(); }
     if (locationWait.current) { const w = locationWait.current; locationWait.current = null; w(false); }
     const l = last.current;
     if (l && (thinking || (l.answer && l.from < l.answer.length))) {
       if (thinking) setResumable({ canContinue: true });
-      // Stopped means stopped: nothing listens afterwards (it heard videos and people nearby, and started again).
-      wantRec.current = false;
       setMode('idle'); setLabel('Stopped');
       setLine(SR && (meRef.current?.engine as EnginePrefs | undefined)?.wake ? 'Say “Niko, continue” to carry on, or tap the mic.' : 'Tap the mic and say “continue” to carry on, or “try again”.');
-    } else { wantRec.current = false; idle(); }
+    } else idle();
   }, [idle, listenForFollowUp]);
   stopRef.current = stop;
   /** A story is being read: anything Niko was saying or hearing ends, and the mic stays off so the voice is never taken
    *  for a question. While paused, the screen lock's clock runs as usual. */
   const reading = useCallback((s: 'on' | 'paused' | 'off') => {
-    if (s === 'off') { speaking.current = false; idle(); return; }
+    if (s === 'off') { speaking.current = false; idle(); window.setTimeout(unmuteMic, 450); return; }
     if (s === 'on') { if (!speaking.current || progress.current) stop(); speaking.current = true; muteMic(); setMode('speaking'); setLabel('Reading'); setLine('Reading you a story.'); } else setMode('idle');
   }, [idle, stop]);
 
@@ -1670,7 +1709,7 @@ export function NikoProvider({ children }: { children: ReactNode }) {
   }, [me?.id, me?.knowledge?.study?.available, me?.knowledge?.study?.on]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const value = useMemo<NikoState>(() => ({
-    me, refreshMe, mode, label, line, steps, reading, reply, weather, knowledge, followUp: nextStep, teach: teachFn, undoFollowUp: undoFollowUpFn, dismissFollowUp: () => setNextStep(null), quiet, setQuiet: setQuietFn, habitAsk, answerHabit: answerHabitFn, brief, micOn, talking, followUntil, typingPaused, typing, voiceSupported: !!SR || (hearsFor(me).length > 0 && captureSupported()), toggleMic, stop, ask,
+    me, refreshMe, mode, label, line, steps, reading, reply, weather, knowledge, followUp: nextStep, teach: teachFn, undoFollowUp: undoFollowUpFn, dismissFollowUp: () => setNextStep(null), quiet, setQuiet: setQuietFn, habitAsk, answerHabit: answerHabitFn, brief, micOn, wakeNote: !(me?.engine as EnginePrefs | undefined)?.wake || quiet ? null : SR ? wakeNote : 'This browser can’t listen for “Niko”. Chrome and Safari can.', talking, followUntil, typingPaused, typing, voiceSupported: !!SR || (hearsFor(me).length > 0 && captureSupported()), toggleMic, stop, ask,
     dismissReply: () => setReply(null),
     setCommandHandler: (fn) => { handler.current = fn; },
     setGlanceHandler: (fn) => { glanceHandler.current = fn; },
@@ -1748,7 +1787,7 @@ export function NikoProvider({ children }: { children: ReactNode }) {
     unlock: unlockFn,
     unlockWithPasskey: unlockWithPasskeyFn,
     lockNow: lockNowFn,
-  }), [me, refreshMe, mode, label, line, steps, reply, weather, knowledge, nextStep, quiet, habitAsk, brief, micOn, talking, followUntil, typingPaused, SR, toggleMic, stop, ask, say, voiceProblem, idle, pendingOpen, listenForFollowUp, resumable, pictures, pictureId, map, mapCountry, browserS, fullscreenAsk, locked, lockAsk, voiceChip, voiceNote, dataUsed, held, actions, wbPlan, jobs, sight, tasks, vmOn, vmHere, bannerLater]); // eslint-disable-line react-hooks/exhaustive-deps
+  }), [me, refreshMe, mode, label, line, steps, reply, weather, knowledge, nextStep, quiet, habitAsk, brief, micOn, wakeNote, talking, followUntil, typingPaused, SR, toggleMic, stop, ask, say, voiceProblem, idle, pendingOpen, listenForFollowUp, resumable, pictures, pictureId, map, mapCountry, browserS, fullscreenAsk, locked, lockAsk, voiceChip, voiceNote, dataUsed, held, actions, wbPlan, jobs, sight, tasks, vmOn, vmHere, bannerLater]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
