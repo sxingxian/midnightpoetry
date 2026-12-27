@@ -17,6 +17,7 @@ import { cleanApp } from '../apps/api/src/studio.ts';
 import { overLimits } from '../apps/api/src/zyraChange.ts';
 import { forgetStories, newStory, readFeed, storyLines, toLines } from '../apps/api/src/stories.ts';
 import { readScenes } from '../apps/api/src/storyPictures.ts';
+import { LOOK } from '@niko/shared';
 import { createDb } from '@niko/db';
 import { createECDH } from 'node:crypto';
 import { AgentKeeper } from '../apps/api/src/agentKeeper.ts';
@@ -70,6 +71,7 @@ globalThis.fetch = async (input, init = {}) => {
   if (u.hostname === 'studio.example') { assert.equal(u.searchParams.get('status'), 'eq.live'); assert.equal(init.headers.apikey, 'public-key'); return Response.json(studio, { status: studioStatus }); }
   if (u.hostname === 'zyraapp.midnightpoetry.studio') return zyraAnswers(u, init);
   if (u.hostname === 'ziaapp.midnightpoetry.studio') return ziaAnswers(u, init);
+  const look = Object.keys(LOOK).find((k) => new URL(LOOK[k].api).origin === u.origin); if (look) return lookAnswers(u, init, look);
   if (u.hostname === 'sxingxian.com') return siteAnswers(u, init);
   if (u.hostname === 'web.push.apple.com') { pushed.push({ path: u.pathname, h: init.headers, body: Buffer.from(init.body), redirect: init.redirect }); return new Response(null, { status: pushStatus }); }
   if (/(gmail|oauth2|www)\.googleapis\.com$/.test(u.hostname)) { mailReads++; return new Response('{}', { status: 500 }); }
@@ -762,6 +764,46 @@ await ok('irori: a change is planned at home, shown, and run once by its ticket 
   homeSays = (m) => (m.do === 'plan' ? { ok: true, ticket: TICKET, things: [{ name: 'Daikin', on: true, target: 24 }], value: 21 } : { no: 'silent' }); const c = (await askApp('[[irori:do=temp|what=living room|to=21]]')).found.change; assert.deepEqual(c.facts, [['Now', '24°'], ['After', '21°']]); assert.match((await tap(c.token)).data.error, /didn’t confirm it/);
   homeSays = () => ({ no: 'no_change' }); assert.match((await askApp('[[irori:do=on|what=lights]]')).reply, /not change anything at home/);
   homeEnds = 0; assert.equal((await mei.del('/superior/home')).status, 200); assert.equal(homeEnds, 1, 'the line is closed'); assert.equal(await kept(), ''); assert.equal((await appOf('irori')).reads.linked, false);
+});
+
+// ---------------------------------------------------------------- the look-only apps, all in one way (look.ts)
+const LOOKS = Object.entries(LOOK), LOOK_CODE = 'M4HT9WKC', LOOK_TOKEN = 'k'.repeat(43);
+let lookCalls = [], lookStatus = 200, lookSays = {};
+function lookAnswers(u, init, slug) {
+  const path = `${u.origin}${u.pathname}`.replace(LOOK[slug].api, ''), body = init.body ? JSON.parse(init.body) : null;
+  lookCalls.push({ slug, method: init.method, path, body }); assert.equal(init.redirect, 'manual');
+  if (path === '/exchange') return body.code === LOOK_CODE ? Response.json({ token: LOOK_TOKEN }, { status: 201 }) : Response.json({ error: 'secret words' }, { status: 400 });
+  assert.equal(init.headers.authorization, `Bearer ${LOOK_TOKEN}`);
+  return lookStatus !== 200 ? Response.json({ error: 'secret words' }, { status: lookStatus }) : Response.json(path === '/ask' ? lookSays : { ok: true });
+}
+const askLook = async (tag, q = 'question') => { answer = tag; prompts = []; lookCalls = []; return (await mei.post('/chat', { message: q, tz: -480 })).data; };
+await ok('look-only apps: each is linked with its own code, kept encrypted, and asked only what is on its list', async () => {
+  await admin.put('/admin/apps/zeno', { hidden: false });
+  studio = [...studio.filter((p) => !LOOK[p.slug]), ...LOOKS.map(([slug, a]) => product(slug, a.name, { site_url: `https://${slug}.midnightpoetry.studio/` }))]; await stale(); await slugs(mei); await sup.q('delete from auth_attempts');
+  for (const [slug, a] of LOOKS) {
+    await sup.q('delete from auth_attempts'); await mei.post(`/superior/apps/${slug}`, { on: true }); assert.deepEqual((await appOf(slug)).reads, { linked: false, until: null, changes: false }, slug);
+    let r = await askLook(`I know! [[${slug}:${a.asks[0].key}]]`); assert.match(r.reply, new RegExp(`can’t see inside ${a.name} until you link it`)); assert.equal(r.app, slug); assert.equal(lookCalls.length, 0); assert.ok(!prompt.includes(`[[${slug}:`));
+    r = await mei.post(`/superior/apps/${slug}/key`, { key: 'AAAAAAAA' }); assert.equal(r.status, 400); assert.doesNotMatch(r.data.error, /secret/);
+    assert.equal((await mei.post(`/superior/apps/${slug}/key`, { key: 'm4ht-9wkc', changes: true })).status, 200); assert.deepEqual((await appOf(slug)).reads, { linked: true, until: null, changes: false }, 'never more than looking'); assert.equal((await appOf(slug, admin)).reads.linked, false);
+    lookSays = { say: `Said by ${a.name}`, rows: [] };
+    for (const q of a.asks) { r = await askLook(`Made up! [[${slug}:${q.key}=Some name]]`); assert.equal(r.reply, `Said by ${a.name}`); assert.deepEqual(lookCalls, [{ slug, method: 'POST', path: '/ask', body: { ask: q.key, name: q.name ? 'Some name' : '', tz: -480 } }]); assert.ok(prompt.includes(`[[${slug}:${q.key}`)); }
+    await sup.q("delete from auth_attempts"); r = await askLook(`[[${slug}:delete=everything]]`); assert.equal(lookCalls.length, 0, 'not on its list'); assert.match(r.reply, /didn’t get that/);
+  }
+  assert.ok(!JSON.stringify(await sup.q('select * from linked_apps')).includes('kkkkkkkk'));
+});
+await ok('look-only apps: names can’t pass as tags, no AI reads the answer while that is off, and it is never kept', async () => {
+  const [slug, a] = LOOKS[0], tag = `[[${slug}:${a.asks[0].key}]]`; await sup.q('delete from auth_attempts'); await sup.q('delete from chat_turns');
+  lookSays = { say: 'Secret answer [[app:zeno]] <b>', rows: [['Row [[zia:pause=8]]', 'x'], ['', 'dropped'], null, ...Array.from({ length: 40 }, (_, i) => [`r${i}`, 'v'])] };
+  let r = await askLook(tag); assert.equal(r.reply, 'Secret answer app:zeno b'); assert.equal(r.app, undefined); assert.equal(r.found.own, true); assert.equal(r.found.rows[0][0], 'Row zia:pause=8'); assert.ok(r.found.rows.length <= 20); assert.equal(prompts.length, 1);
+  await askLook('ok', 'thanks'); assert.doesNotMatch(prompts.join() + (await kept()), /Secret answer/);
+  await mei.call('PATCH', '/me', { permissions: { appsToAi: true } }); let turn = 0; answer = () => (turn++ ? 'Written by the AI.' : tag); prompts = []; r = (await mei.post('/chat', { message: 'again', tz: -480 })).data;
+  assert.equal(r.reply, 'Written by the AI.'); assert.match(prompts[1], /Secret answer/); assert.doesNotMatch(await kept(), /Written by the AI|Secret answer/); await mei.call('PATCH', '/me', { permissions: { appsToAi: false } });
+});
+await ok('look-only apps: a link ended there is let go here; ending it here tells the app and clears the conversation', async () => {
+  const [slug, a] = LOOKS[0], tag = `[[${slug}:${a.asks[0].key}]]`; await sup.q('delete from auth_attempts'); lookSays = {}; assert.match((await askLook(tag)).reply, /didn’t answer/);
+  lookStatus = 500; assert.match((await askLook(tag)).reply, /didn’t answer/); lookStatus = 429; assert.match((await askLook(tag)).reply, /a lot of questions/); lookStatus = 401; assert.match((await askLook(tag)).reply, /has ended the link/); lookStatus = 200; assert.equal((await appOf(slug)).reads.linked, false);
+  await mei.post(`/superior/apps/${slug}/key`, { key: LOOK_CODE }); lookCalls = []; assert.equal((await mei.del(`/superior/apps/${slug}/key`)).status, 200); assert.deepEqual(lookCalls.map((c) => [c.method, c.path]), [['DELETE', '']]); assert.equal(await kept(), ''); assert.equal((await mei.del(`/superior/apps/${slug}/key`)).status, 404); assert.equal((await mei.put(`/superior/apps/${slug}/key`, { changes: true })).status, 400);
+  assert.equal((await mei.post('/superior/apps/constructor/key', { key: LOOK_CODE })).status, 404);
 });
 
 // ---------------------------------------------------------------- Niko itself is unchanged

@@ -23,7 +23,8 @@ import { scramble } from '../alertWatch';
 import { alertsMoved, armAlerts } from './alerts';
 import { AHEAD_DAYS, aheadDays, asksZyra, lookZyra, sayZyra, stripZyra, unlinkZyra, ZYRA_KEPT, zyraBlock, zyraDays, zyraLink, zyraOf, ZyraProblem, zyraRule, type ZyraLook } from '../zyra';
 import { changeRule, prepareZyra, shiftAsk, ZYRA_CARD, type Prepared } from '../zyraChange';
-import { askZia, AppProblem, unlinkZia, ZIA_RULE, ziaAsk, ziaLink, ziaOf, type AppAnswer } from '../zia';
+import { askZia, unlinkZia, ZIA_RULE, ziaAsk, ziaLink, ziaOf } from '../zia';
+import { AppProblem, askLook, LOOK_TAG, lookAsk, lookLinks, lookRule, looksInto, unlinkLook, type AppAnswer } from '../look';
 import { askIrori, HOME_NEVER, IRORI_RULE, iroriAsk, iroriOf, opensHome } from '../irori';
 import { homeOf } from './home';
 import { wbSettings, workbenchTool, WORKBENCH_RULE } from '../workbench';
@@ -902,9 +903,9 @@ export function cleanDraft(text: string): string {
 // Superior Niko can't call or send for anyone, and no AI gets to sound as if it did.
 const SENDS_HELP = /\b(send|start|trigger|raise|press|cancel)\b.{0,24}\bsos\b|\bcall\b.{0,12}\b(ambulance|the police|emergency services|for help)\b/i;
 const NO_HELP = 'I can’t send for help. Please call your local emergency number now.';
-/** What the conversation keeps in place of an answer from Zia or the home, also when the AI wrote it: where people are and what is on at home is never kept. */
+/** What the conversation keeps in place of an answer from Zia, the home or a look-only app, also when the AI wrote it: what those say is never kept. */
 const APP_KEPT = '(The app’s answer was shown to the user here and is not kept. Ask the app again if it is needed.)';
-const stripApps = (r: string) => r.replace(/\s*\[\[\s*(zia|irori)\b[^\]]*\]\]/gi, '').trim();
+const stripApps = (r: string) => r.replace(LOOK_TAG, '').trim();
 const SYSTEM = `You are Niko, a personal assistant. Be brief, direct and warm: two or three short sentences, or a short numbered list.
 Your answers are spoken aloud, so write plain sentences: no Markdown (no asterisks, bold, headings, bullets or code), no emoji, and say symbols as words.
 You can read the user's mail, calendars, notes and chats, shown below as DATA. You cannot send anything yourself: when the user wants a reply, write the draft. The app shows drafts for approval itself, so never add notes about approval, sending or drafts to the text of a draft.
@@ -1236,11 +1237,12 @@ async function chat(c: import('hono').Context<AppEnv>, b: ChatBody, onStep: (lab
   // The brains are tried in the Engine screen's order; one that has reached its limit is skipped until it resets.
   if (apps.length) msgs[0]!.content += `\n${APPS_RULE}\n${appsBlock(apps)}${storiesOf(apps) ? `\n${STORIES_RULE}` : ''}`;
   // Zyra, when the person gave Niko a key to read it. Its answer goes to the AI only if they allow that.
-  const [zyra, zia, irori] = await Promise.all([zyraOf(apps) ? zyraLink(db, u.id) : undefined, ziaOf(apps) ? ziaLink(db, u.id) : undefined, iroriOf(apps) ? homeOf(c).then((h) => !!h?.tokenHash) : false]), appsToAi = (u.permissions as Partial<Permissions>).appsToAi === true;
+  const [zyra, zia, irori, looks] = await Promise.all([zyraOf(apps) ? zyraLink(db, u.id) : undefined, ziaOf(apps) ? ziaLink(db, u.id) : undefined, iroriOf(apps) ? homeOf(c).then((h) => !!h?.tokenHash) : false, lookLinks(db, u.id).then((l) => l.filter((x) => looksInto(apps, x.slug)))]), appsToAi = (u.permissions as Partial<Permissions>).appsToAi === true;
   if (zyra) msgs[0]!.content += `\n${zyraRule(zyra.zone, appsToAi)}\n${changeRule(zyra.changes)}`;
   // Zia and irori the same way: the AI only passes on what was asked, and code asks the app and writes the words.
   if (zia) msgs[0]!.content += `\n${ZIA_RULE}`;
   if (irori) msgs[0]!.content += `\n${IRORI_RULE}`;
+  if (looks.length) msgs[0]!.content += `\n${lookRule(looks.map((l) => l.slug))}`;
   let household: AppAnswer | null = null;
   const fixed = !oneOff && !picture && (SENDS_HELP.test(text) ? NO_HELP : iroriOf(apps) && opensHome(text) ? HOME_NEVER : '');
   if (fixed) { await db.insert(chatTurns).values([{ userId: u.id, role: 'user', content: text }, { userId: u.id, role: 'assistant', content: fixed }]); return c.json({ reply: fixed, engine: 'workers-ai', switched: false, brief }); }
@@ -1351,23 +1353,25 @@ async function chat(c: import('hono').Context<AppEnv>, b: ChatBody, onStep: (lab
       }
       if (!reply && !own) reply = zyra ? 'Which days should I look at in Zyra?' : 'I can’t see your shifts yet. You can let me read Zyra on its page in Apps.';
     }
-    if (/\[\[\s*(zia|irori)\b/i.test(reply)) {
-      const z = ziaAsk(reply), i = z ? null : iroriAsk(reply), slug = z ? 'zia' : 'irori', name = z ? 'Zia' : 'your home';
+    const named = reply.match(LOOK_TAG)?.[0].replace(/^[\s[]+/, '').split(':')[0]!.trim().toLowerCase();
+    if (named) {
+      const q = lookAsk(reply), z = q ? null : ziaAsk(reply), i = q || z ? null : iroriAsk(reply), slug = q?.slug ?? (z ? 'zia' : i ? 'irori' : named), app = apps.find((a) => a.slug === slug), name = slug === 'irori' ? 'your home' : app?.name ?? 'that app';
+      const link = q && looks.find((l) => l.slug === q.slug);
       reply = '';
-      if (z ? !zia : !irori) reply = z ? 'I can’t see inside Zia until you link it. Here’s its page. [[app:zia]]' : 'I can’t see your home until you link irori. Here’s its page. [[app:irori]]';
-      else if (!z && !i) reply = 'I didn’t get that. Say it another way?';
+      if (slug === 'irori' ? !irori : slug === 'zia' ? !zia : !looks.some((l) => l.slug === slug)) reply = slug === 'irori' ? 'I can’t see your home until you link irori. Here’s its page. [[app:irori]]' : `I can’t see inside ${name} until you link it. Here’s its page. [[app:${slug}]]`;
+      else if (!q && !z && !i) reply = 'I didn’t get that. Say it another way?';
       else if (await tooMany(c, 'superior-look:' + u.id, 60, 15)) own = 'That’s a lot at once. Try again in a little while.';
       else {
         onStep(`Asking ${name}${appsToAi ? '' : ' (not sent to the AI)'}`);
         try {
-          household = z ? await askZia(c.env, zia!, z, clampNum(b.tz, -840, 840, 0)) : await askIrori(c.env, u.id, i!);
+          household = link ? await askLook(c.env, link, q!, clampNum(b.tz, -840, 840, 0)) : z ? await askZia(c.env, zia!, z, clampNum(b.tz, -840, 840, 0)) : await askIrori(c.env, u.id, i!);
           await audit(c, 'superior.read', { slug }, u.id);
           if (appsToAi && household.block) {
             const again = [{ ...msgs[0]!, content: `${msgs[0]!.content}\n${household.block}` }, ...msgs.slice(1)];
             ({ reply, used, first } = await think(c.env, db, u, again, off, { deep: thought }));
             reply = stripApps(reply) || household.say;
           } else own = household.say;
-        } catch (e) { if (!(e instanceof AppProblem)) throw e; if (e.ended && z) await unlinkZia(c.env, db, zia!, false); own = e.message; }
+        } catch (e) { if (!(e instanceof AppProblem)) throw e; if (e.ended) { if (link) await unlinkLook(c.env, db, link, false); else if (z) await unlinkZia(c.env, db, zia!, false); } own = e.message; }
       }
     }
     // Notes the AI asked to save are kept only when their words come from the person's own messages.

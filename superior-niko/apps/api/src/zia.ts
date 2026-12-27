@@ -2,52 +2,23 @@
 // pausing the person's own location. An adult makes a code in Zia and types it here; it is swapped for a token that can
 // do only that. Zia is asked only when the person asks, tells each person named that they looked, and nothing it
 // answers is kept. As with Zyra (zyra.ts), the AI reads the answer only if the person allows that.
-import { and, eq } from 'drizzle-orm';
 import { linkedApps, type Db } from '@niko/db';
-import { normalizeCode, type AppChange } from '@niko/shared';
 import type { Env } from './env';
-import { seal, unseal } from './lib/crypto';
+import { callApp, linkByCode, mineOf, tokenOf, type AppAnswer, type Link } from './look';
 import { PASS_MS, signPass, type McpPass } from './mcpTools';
 import { text, type OpenableApp } from './studio';
 
 const SITE = 'https://ziaapp.midnightpoetry.studio', MIN = 60_000;
-/** Something to tell the person, in words written here (never the app's own). */
-export class AppProblem extends Error { constructor(message: string, readonly ended = false) { super(message); } }
-/** What an app's answer becomes: a sentence, rows, perhaps a card; and the same facts for the AI, if it may read them. */
-export interface AppAnswer { say: string; rows: [string, string][]; change?: AppChange; block?: string }
-
 export const ziaOf = (apps: (OpenableApp & { on: boolean })[]) => apps.find((a) => a.slug === 'zia' && a.on && a.url === `${SITE}/`);
-const mine = (userId: string) => and(eq(linkedApps.userId, userId), eq(linkedApps.slug, 'zia'));
-type Link = typeof linkedApps.$inferSelect;
-export const ziaLink = async (db: Db, userId: string): Promise<Link | undefined> => (await db.select().from(linkedApps).where(mine(userId)).limit(1))[0];
-
-async function zia(path: string, token: string | null, body?: unknown, method = 'POST'): Promise<any> {
-  const r = await fetch(`${SITE}/api/v1/niko${path}`, {
-    method, redirect: 'manual', signal: AbortSignal.timeout(10_000),
-    headers: { 'x-zia-csrf': '1', ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined,
-  }).catch(() => null);
-  if (r?.status === 401) throw new AppProblem('Zia has ended the link, so I’ve let it go. You can link it again on Zia’s page.', true);
-  if (r?.status === 429) throw new AppProblem('That’s a lot of questions for Zia. Try again in a little while.');
-  if (r?.status === 400 && !token) throw new AppProblem('That code isn’t right, or it has run out. Make a new one in Zia.');
-  if (!r?.ok) throw new AppProblem('Zia didn’t answer. Try again in a moment.');
-  return r.json().catch(() => { throw new AppProblem('Zia didn’t answer. Try again in a moment.'); });
-}
-const tokenOf = async (env: Env, l: Link) => (await unseal<string>(env.ENCRYPTION_KEY, l.token)) ?? '';
-
-export async function linkZia(env: Env, db: Db, userId: string, raw: unknown, changes: boolean): Promise<void> {
-  const code = normalizeCode(raw);
-  if (code.length !== 8) throw new AppProblem('The code has eight letters and numbers.');
-  const token = (await zia('/exchange', null, { code }))?.token;
-  if (!/^[\w-]{43}$/.test(String(token))) throw new AppProblem('Zia didn’t answer. Try again in a moment.');
-  const row = { token: await seal(env.ENCRYPTION_KEY, token), person: '', zone: 'UTC', changes, expiresAt: null, linkedAt: new Date() };
-  await db.insert(linkedApps).values({ userId, slug: 'zia', ...row }).onConflictDoUpdate({ target: [linkedApps.userId, linkedApps.slug], set: row });
-}
+export const ziaLink = async (db: Db, userId: string): Promise<Link | undefined> => (await db.select().from(linkedApps).where(mineOf(userId, 'zia')).limit(1))[0];
+const zia = (path: string, token: string | null, body?: unknown, method = 'POST') => callApp('Zia', `${SITE}/api/v1/niko${path}`, token, body, method, { 'x-zia-csrf': '1' });
+export const linkZia = (env: Env, db: Db, userId: string, raw: unknown, changes: boolean) => linkByCode(env, db, userId, 'zia', 'Zia', raw, (code) => zia('/exchange', null, { code }), changes);
 /** Ends it here whatever Zia answers; Zia is told, so its own page says so too. */
 export async function unlinkZia(env: Env, db: Db, l: Link, tell = true): Promise<void> {
   if (tell) await tokenOf(env, l).then((t) => zia('', t, undefined, 'DELETE')).catch(() => undefined);
-  await db.delete(linkedApps).where(mine(l.userId));
+  await db.delete(linkedApps).where(mineOf(l.userId, 'zia'));
 }
-export const ziaChanges = (db: Db, userId: string, changes: boolean) => db.update(linkedApps).set({ changes }).where(mine(userId));
+export const ziaChanges = (db: Db, userId: string, changes: boolean) => db.update(linkedApps).set({ changes }).where(mineOf(userId, 'zia'));
 
 // ---------------------------------------------------------------- what the AI is told, and what it asks for
 export const ZIA_RULE = `You can ask Zia, the user's family app, where people in their family are, in words. When they ask where someone in their family is, whether someone is home or on the way, or who is home, reply with only [[zia:where=NAME]], with the name as they said it, or [[zia:where=everyone]]. Ask again for every such question: never answer it from earlier in the conversation, and never guess.

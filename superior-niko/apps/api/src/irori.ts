@@ -7,7 +7,8 @@ import type { Env } from './env';
 import { askHome, type LineAnswer } from './homeLine';
 import { PASS_MS, signPass, type McpPass } from './mcpTools';
 import { text, type OpenableApp } from './studio';
-import { AppProblem, join, type AppAnswer } from './zia';
+import { AppProblem, type AppAnswer } from './look';
+import { join } from './zia';
 
 export const iroriOf = (apps: (OpenableApp & { on: boolean })[]) => apps.find((a) => a.slug === 'irori' && a.on && a.url === 'https://irori.midnightpoetry.studio/');
 export interface HomeMay { rooms: boolean; lists: boolean; doors: boolean; change: boolean }
