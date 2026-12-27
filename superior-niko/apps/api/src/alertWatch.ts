@@ -1,5 +1,5 @@
 // Alerts while Niko is closed: one look at the person's day, run by their AgentKeeper about every 15 minutes, 07:00 to
-// 22:00 where they are. It only reads, uses no AI, and stops by itself when no device wants alerts. What it keeps between
+// 22:00 where they are. It only reads, uses no AI, and stops by itself when no device and no Telegram chat wants alerts. What it keeps between
 // looks is sealed: when today's and tomorrow's events start (by a scrambled id, never a title) and what it already said.
 import { and, eq, gt } from 'drizzle-orm';
 import { appSettings, createDb, pushDevices, sessions, users, type Db, type User } from '@niko/db';
@@ -7,6 +7,7 @@ import { accessState, ALERT_LIMITS, alertDay, alertHours, alertsFor, alertUntil,
 import { isSuperior, type Env } from './env';
 import { seal, sha256, unseal } from './lib/crypto';
 import { sendPush, type PushSub } from './push';
+import { telegramState, tellTelegram } from './telegram';
 
 export interface KeptWatch { userId: string; next: number; day?: string; sent?: number; morning?: string; sealed?: string }
 interface Seen { at: Record<string, number>; told: string[]; moved: { h: string; from: number; at: number }[] }
@@ -38,8 +39,9 @@ export async function movedOf(env: Env, w: KeptWatch | undefined, now: number): 
 export async function watchStep(env: Env, w: KeptWatch, now: number, read: ReadFacts): Promise<KeptWatch | null> {
   if (!isSuperior(env)) return null;
   const db = createDb(env.DATABASE_URL), [u] = await db.select().from(users).where(eq(users.id, w.userId)).limit(1);
-  const perm = (u?.permissions ?? {}) as Partial<Permissions>, devices = u?.status === 'active' && perm.speakFirst !== 'ask' ? await devicesOf(db, u.id) : [];
-  if (!u || !devices.length) return null;
+  const perm = (u?.permissions ?? {}) as Partial<Permissions>, wants = u?.status === 'active' && perm.speakFirst !== 'ask';
+  const [devices, chat] = wants ? await Promise.all([devicesOf(db, u.id), telegramState(env, db, u.id).then((t) => t.linked)]) : [[], false];
+  if (!u || (!devices.length && !chat)) return null;
   const p = cleanAlertPrefs(perm.alerts), next = nextCheck(p, now), day = alertDay(now, p.zone), hours = alertHours(now, p.zone), summary = morningDue(p, now, w.morning);
   // No plan or free time left: nothing is read; looked at again later, in case they come back.
   const pay = (await db.select().from(appSettings).where(eq(appSettings.key, 'payments')).limit(1))[0];
@@ -56,8 +58,9 @@ export async function watchStep(env: Env, w: KeptWatch, now: number, read: ReadF
   for (const a of found) {
     const key = await scramble(u.id, a.key);
     if (told.includes(key) || (a.kind !== 'morning' && sent >= ALERT_LIMITS.day)) continue;
-    // Not taken by any device just now: it is said at the next look instead.
-    if (!(await deliver(env, db, devices, { title: a.title, body: a.body, tag: a.kind }))) { missed = true; continue; }
+    // Not taken anywhere just now: it is said at the next look instead.
+    const took = await Promise.all([deliver(env, db, devices, { title: a.title, body: a.body, tag: a.kind }), chat && tellTelegram(env, db, u.id, a)]);
+    if (!took.some(Boolean)) { missed = true; continue; }
     told.push(key);
     if (a.kind === 'morning') morning = day; else sent++;
     const m = a.kind === 'moved' ? f.events.find((e) => a.key === movedKey(e)) : undefined;

@@ -11,6 +11,7 @@ ok(!isEcho('', said) && !isEcho('hello there', ''), 'empty text is never echo');
 // Wake word
 ok(matchWake('Niko what is on today')?.command === 'what is on today', 'wake word with a command');
 ok(matchWake('Nico')?.command === '', 'the name alone');
+ok(matchWake('Superior NIKO')?.command === '' && matchWake('hey superior Niko, brief me')?.command === 'brief me', 'its full name');
 ok(matchWake('Nikon camera') === null, 'Nikon is not Niko');
 
 // ---- Changing screen by voice
