@@ -729,8 +729,10 @@ await ok('settings: one changed here stays, whatever Niko says, until asked to f
   assert.match((await engineOf()).engine.brains[0], /^key:nx/); assert.equal((await engineOf()).permissions.chatReply, false);
 });
 await ok('settings: a server and addresses are checked, and nothing unknown gets in', async () => {
-  lent = lends({ brain: { set: { brains: ['key:in', 'key:gone', 'self-hosted-ai', 'nonsense'], model: 'huge' }, keys: [KEY('in', 'claude-x', 'k', 'http://10.0.0.1/v1')], server: { baseUrl: 'https://models.example.com/v1', model: 'llama-70b', apiKey: 'sk-niko-3' } }, think: { set: { think: ['self-hosted-ai'] }, server: { baseUrl: 'http://localhost:1' } } });
+  lent = lends({ brain: { set: { brains: ['key:in', 'key:gone', 'self-hosted-ai', 'nonsense'], model: 'huge' }, keys: [KEY('in', 'claude-x', 'k', 'http://10.0.0.1/v1')], server: { baseUrl: 'https://models.example.com/v1', model: 'llama-70b', apiKey: 'sk-niko-3' } }, think: { set: { think: ['self-hosted-ai'] }, server: { baseUrl: 'http://localhost:1' } },
+    voice: { set: { voices: ['vkey:v1', 'vkey:v2'] }, keys: [{ id: 'v1', provider: 'azure', region: 'evil.example/', voice: 'x', apiKey: 'k' }, { id: 'v2', provider: 'elevenlabs', voice: 'abc', apiKey: 'k', extra: 'no' }] } });
   await ago(); await mei.get('/superior'); let e = (await engineOf()).engine; assert.deepEqual(e.brains, ['self-hosted-ai']); assert.equal(e.model, 'fast'); assert.equal((await itemOf('brain')).value, 'Your own server');
+  const { keys } = (await mei.get('/voice/keys')).data; assert.deepEqual(keys.map((k) => k.provider), ['elevenlabs'], 'a region that is an address is refused, as when typed'); assert.deepEqual(e.voices, [`vkey:${keys[0].id}`]);
   const rows = () => sup.q(`select meta from connections where provider = 'self-hosted-ai'`); assert.equal((await rows()).length, 1); assert.equal((await rows())[0].meta.from, 'niko');
   assert.equal((await mei.del('/connections/self-hosted-ai')).status, 200); assert.equal((await itemOf('brain')).from, 'here'); await sup.q(`update taken_settings set own = '["voice"]'`); lent = lends(); await ago(); await mei.get('/superior'); assert.equal((await rows()).length, 0);
 });

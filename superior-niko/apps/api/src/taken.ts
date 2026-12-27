@@ -3,17 +3,18 @@
 // always did. A setting the person changes here is theirs: it is left alone until they ask to follow their Nikos again.
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { connections, linkedNikos, takenSettings, users, type Db } from '@niko/db';
-import { aiAllowed, better, brainKind, brainOption, brainOrder, cleanDataPrefs, hearOption, hearOrder, imageOption, imageOrder, KOKORO_VOICES, mapOption, mapOrder, strength, TAKEN, TAKEN_LIST, TAKEN_NAME, thinkOrder, voiceOption, voiceOrder, WORKERS_VOICES, type EnginePrefs, type Taken } from '@niko/shared';
+import { aiAllowed, better, brainKind, brainOption, brainOrder, cleanDataPrefs, hearOption, hearOrder, imageOption, imageOrder, KOKORO_VOICES, mapOption, mapOrder, NOT_CHAT, PROVIDERS, strength, TAKEN, TAKEN_LIST, TAKEN_NAME, thinkOrder, voiceOption, voiceOrder, WORKERS_VOICES, type EnginePrefs, type Taken } from '@niko/shared';
 import { offFor } from './access';
 import { loadKeys, saveKeys } from './brains';
 import { saveWeather } from './datasources';
 import type { Env } from './env';
-import { loadHearKeys, saveHearKeys } from './hears';
-import { loadImageKeys, saveImageKeys } from './images';
+import { hearKeyProblem, loadHearKeys, saveHearKeys } from './hears';
+import { imageKeyProblem, loadImageKeys, saveImageKeys } from './images';
 import { seal, sha256, unseal } from './lib/crypto';
-import { loadMapKeys, saveMapKeys } from './maps';
+import { loadMapKeys, mapKeyProblem, saveMapKeys } from './maps';
 import { publicHttpsUrl } from './providers';
-import { loadVoiceKeys, saveVoiceKeys } from './voices';
+import { hearKeyFrom, imageKeyFrom, mapKeyFrom, voiceKeyFrom } from './routes/app';
+import { loadVoiceKeys, saveVoiceKeys, voiceKeyProblem } from './voices';
 
 export interface LentGroup { set: Record<string, unknown>; keys?: Record<string, unknown>[]; server?: Record<string, string> }
 export type Lent = Partial<Record<Taken, LentGroup>>;
@@ -30,15 +31,16 @@ type Row = typeof takenSettings.$inferSelect;
 const ORDER: Partial<Record<Taken, (e: any) => string[]>> = { brain: brainOrder, think: thinkOrder, voice: voiceOrder, hear: hearOrder, image: imageOrder, map: mapOrder };
 const FIELDS: Partial<Record<Taken, string[]>> = { brain: ['brains', 'brain', 'model'], think: ['think', 'deeper'], voice: ['voices', 'workersVoice', 'kokoroVoice'], hear: ['hears'], image: ['images'], map: ['maps', 'mapCountries'] };
 /** Where each kind of key is kept, how it is named in an order, the person's own server of that kind, and what the account may use. */
-const STORES: { groups: Taken[]; prefix: string; server?: [string, string]; option: (entry: string, k?: any) => string; load: (env: Env, db: Db, id: string) => Promise<any[]>; save: (env: Env, db: Db, id: string, keys: any[]) => Promise<void> }[] = [
-  { groups: ['brain', 'think'], prefix: 'key:', server: ['self-hosted-ai', 'self-hosted-ai'], option: (x, k) => brainOption(x, k?.baseUrl), load: loadKeys, save: saveKeys },
-  { groups: ['voice'], prefix: 'vkey:', server: ['self-hosted', 'self-hosted-voice'], option: voiceOption, load: loadVoiceKeys, save: saveVoiceKeys },
-  { groups: ['hear'], prefix: 'skey:', server: ['self-hosted', 'self-hosted-hear'], option: hearOption, load: loadHearKeys, save: saveHearKeys },
-  { groups: ['image'], prefix: 'ikey:', server: ['self-hosted', 'self-hosted-image'], option: imageOption, load: loadImageKeys, save: saveImageKeys },
-  { groups: ['map'], prefix: 'mkey:', option: mapOption, load: loadMapKeys, save: saveMapKeys },
+const STORES: { groups: Taken[]; prefix: string; server?: [string, string]; option: (entry: string, k?: any) => string; /** The same checks as when a key is typed in here. */ clean: (k: any) => object | null; load: (env: Env, db: Db, id: string) => Promise<any[]>; save: (env: Env, db: Db, id: string, keys: any[]) => Promise<void> }[] = [
+  { groups: ['brain', 'think'], prefix: 'key:', server: ['self-hosted-ai', 'self-hosted-ai'], option: (x, k) => brainOption(x, k?.baseUrl), clean: (k) => { const x = { label: text(k.label, 40), baseUrl: text(k.baseUrl, 500), model: text(k.model, 200), apiKey: text(k.apiKey, 4000) }; return publicHttpsUrl(x.baseUrl) && x.model && !NOT_CHAT.test(x.model) ? x : null; }, load: loadKeys, save: saveKeys },
+  { groups: ['voice'], prefix: 'vkey:', server: ['self-hosted', 'self-hosted-voice'], option: voiceOption, clean: (k) => { const x = voiceKeyFrom(k); return voiceKeyProblem(x) ? null : x; }, load: loadVoiceKeys, save: saveVoiceKeys },
+  { groups: ['hear'], prefix: 'skey:', server: ['self-hosted', 'self-hosted-hear'], option: hearOption, clean: (k) => { const x = hearKeyFrom(k); return hearKeyProblem(x) ? null : x; }, load: loadHearKeys, save: saveHearKeys },
+  { groups: ['image'], prefix: 'ikey:', server: ['self-hosted', 'self-hosted-image'], option: imageOption, clean: (k) => { const x = imageKeyFrom(k); return imageKeyProblem(x) ? null : x; }, load: loadImageKeys, save: saveImageKeys },
+  { groups: ['map'], prefix: 'mkey:', option: mapOption, clean: (k) => { const x = mapKeyFrom(k); return mapKeyProblem(x) ? null : x; }, load: loadMapKeys, save: saveMapKeys },
 ];
 const storeOf = (g: Taken) => STORES.find((s) => s.groups.includes(g));
 const RULES = ['draft', 'chatReply', 'files'] as const;
+const text = (v: unknown, n: number) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const NAME = { niko: 'Niko', home: 'home' };
 
@@ -74,7 +76,7 @@ export async function settle(env: Env, db: Db, userId: string): Promise<void> {
   for (const store of STORES) {
     const mine = (await store.load(env, db, userId)) as AnyKey[], keep = mine.filter((k) => !had.has(k.id)), wanted = new Map<string, AnyKey>();
     // Every key the linked Nikos share of this kind, under a name of its own here.
-    const theirs = await Promise.all(lent.map(async ({ from, groups }) => ({ from, groups, keys: new Map(await Promise.all((store.groups.flatMap((g) => groups[g]?.keys ?? []) as unknown as AnyKey[]).filter((k) => typeof k?.id === 'string' && typeof k.apiKey === 'string' && (!k.baseUrl || publicHttpsUrl(k.baseUrl)) && aiAllowed(off, store.option(store.prefix, k))).map(async (k): Promise<[string, AnyKey]> => {
+    const theirs = await Promise.all(lent.map(async ({ from, groups }) => ({ from, groups, keys: new Map(await Promise.all((store.groups.flatMap((g) => groups[g]?.keys ?? []) as unknown as AnyKey[]).flatMap((k) => { const x = typeof k?.id === 'string' && typeof k.apiKey === 'string' && store.clean(k); return x && aiAllowed(off, store.option(store.prefix, x)) ? [{ ...x, id: k.id } as AnyKey] : []; }).map(async (k): Promise<[string, AnyKey]> => {
       const kept = keep.find((x) => x.apiKey && x.apiKey === k.apiKey && x.baseUrl === k.baseUrl && x.model === k.model); // the person has the same key here already
       return [k.id, kept ?? { ...k, id: `${from[0]}x${(await sha256(`${from}\u0000${store.prefix}${k.id}`)).slice(0, 10)}`, label: `${String(k.label ?? '').slice(0, 30)} (from ${NAME[from]})` }];
     }))) })));
@@ -117,7 +119,7 @@ export async function settle(env: Env, db: Db, userId: string): Promise<void> {
       const provider = store.server[1], from = servers.get(provider), at = and(eq(connections.userId, userId), eq(connections.provider, provider));
       if (from !== 'here' && (server || from)) {
         await db.delete(connections).where(at);
-        if (server) await db.insert(connections).values({ id: crypto.randomUUID(), userId, provider, secretEnc: await seal(env.ENCRYPTION_KEY, server.secret), meta: { from: server.from, label: `From ${NAME[server.from]}`, ...(server.secret.model ? { model: server.secret.model } : {}) } });
+        if (server) await db.insert(connections).values({ id: crypto.randomUUID(), userId, provider, secretEnc: await seal(env.ENCRYPTION_KEY, Object.fromEntries((PROVIDERS.find((p) => p.id === provider)?.fields ?? []).map((f) => [f.key, text(server!.secret[f.key], 2000)]))), meta: { from: server.from, label: `From ${NAME[server.from]}`, ...(server.secret.model ? { model: server.secret.model } : {}) } });
       }
     }
   }
