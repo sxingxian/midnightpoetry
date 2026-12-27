@@ -9,7 +9,7 @@
  * DELETE -> the link ends. `next` is a key of the app's own `next` list below, sent when the answer is "nothing yet".
  */
 export interface LookAsk { key: string; label: string; note: string; /** When Niko should ask it. */ when: string; /** What the name in it is, if it takes one. */ name?: string; /** Private: the AI reads it only if the person said so for this app. */ private?: true }
-export interface LookApp { name: string; api: string; /** The app's page where the code is made. It shows its Superior Niko section only when opened from here. */ open: string; /** Anything to know before opening it. */ tip?: string; example: string; asks: LookAsk[]; never: string[]; /** What to offer when there is nothing yet: a screen of the app (screens.ts; else its front page), or Astro's `draw`. */ next?: Record<string, string>; /** The question Niko asks by itself while Home is open (its rows are what waits), and how the person would ask it. */ soon?: { ask: string; say: string } }
+export interface LookApp { name: string; api: string; /** The app's page where the code is made. It shows its Superior Niko section only when opened from here. */ open: string; /** Anything to know before opening it. */ tip?: string; example: string; asks: LookAsk[]; never: string[]; /** What to offer when there is nothing yet: a screen of the app (screens.ts; else its front page), or Astro's `draw`. */ next?: Record<string, string>; /** The question Niko asks by itself while Home is open (its rows are what waits), and how the person would ask it. */ soon?: { ask: string; say: string; /** What is most pressing comes first: 1, a deadline; 2, someone is waiting; 3, the rest. */ rank: number } }
 
 export const LOOK: Record<string, LookApp> = {
   astro: {
@@ -56,6 +56,7 @@ export const LOOK: Record<string, LookApp> = {
       { key: 'unpaid', label: 'Who hasn’t paid', note: 'Each person, and what for', when: 'who hasn’t paid them back for a bill', name: 'the person or the bill’s place' },
     ],
     never: ['What was ordered', 'Payment details', 'Emails and usernames'],
+    soon: { ask: 'unpaid', say: 'Who hasn’t paid me yet?', rank: 3 },
   },
   digibook: {
     name: 'digibook', api: 'https://digibookapp.midnightpoetry.studio/api/niko', open: '/settings', example: 'How far am I in my book?',
@@ -75,7 +76,7 @@ export const LOOK: Record<string, LookApp> = {
     ],
     never: ['Your keys and sign-ins'],
     next: { channels: 'Plan a post', desk: 'Open My desk' },
-    soon: { ask: 'waiting', say: 'What is waiting for me in Zorix?' },
+    soon: { ask: 'waiting', say: 'What is waiting for me in Zorix?', rank: 2 },
   },
   zephyr: {
     name: 'Zephyr', api: 'https://zephyrapp.midnightpoetry.studio/api/v1/niko', open: '/settings/security', tip: 'Zephyr may ask you to sign in again first.', example: 'When does my Bali link end?',
@@ -89,6 +90,6 @@ export const LOOK: Record<string, LookApp> = {
     ],
     never: ['Passcodes and the links themselves', 'The pictures: those open in Zephyr'],
     next: { albums: 'Make an album', shared: 'Share some photos', people: 'Name someone', library: 'Add photos' },
-    soon: { ask: 'ending', say: 'Which of my share links end soon?' },
+    soon: { ask: 'ending', say: 'Which of my share links end soon?', rank: 1 },
   },
 };

@@ -1,7 +1,7 @@
 import { and, desc, eq, gt, inArray, ne, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { chatTurns, connections, glanceState, mailBoxes, mailItems, messages, oauthStates, pendingSends, providerApps, sessions, users, type Db } from '@niko/db';
-import { justYes, lastingIds, type AppAsk, type AheadFacts, type AheadState, SPEAK_FIRST, type SpeakFirst, passwordProblem, thinkOrder, wantsDeep, cleanGlancePrefs, GLANCE_PARTS, glanceEvery, type GlancePart, aiAllowed, brainOption, hearOption, imageOption, voiceOption, aiProviderOf, brainKind, brainOrder, BRAIN_ENTRY, HEAR_ENTRY, hearOrder, IMAGE_ENTRY, imageOrder, MAX_IMAGE_KEYS, type ImageShape, type ImageSource, isWeatherQuestion, isTransportQuestion, MAP_ENTRY, MAP_MODES, type MapAskMode, mapOption, mapPreset, mapsOn, mapChain, mapCountryLists, MAX_MAP_COUNTRIES, MAX_MAP_KEYS, type MapMode, type MapSource, MAX_HEAR_KEYS, PAGE_SIZES, type HearSource, MAX_AI_KEYS, MAX_VOICE_KEYS, VOICE_ENTRY, type BrainEntry, type BrainRest, type VoiceSource, type WeatherCard, plainText, stripTags, cleanKnowledgePrefs, knowledgeAccess, stripTableTags, tableTags, isRemotePlace, knLearnPlaceOf, knPlaceOf, knRemoteOf, knSearchOf, cleanDeviceKnowledge, cleanTableResults, cleanTarget, learnTags, learnAllowed, forgetTags, asksToForget, notesToForget, splitFacts, stripLearnTags, choicesTag, stripChoicesTag, situationOf, judgeTag, stripJudgeTag, type KnHow, type KnLearnAsk, dataBlock, dataTags, stripDataTags, DATA_RULE, LIVE_RULE, liveOrder, placesBlock, studyAccess, toldInterest, findsAsk, topicTag, stripTopicTag, localParts, zoneOk, studyJobOn } from '@niko/shared';
+import { justYes, lastingIds, LOOK, needsMe, pickHome, pickLinked, type Picked, type AppAsk, type AheadFacts, type AheadState, SPEAK_FIRST, type SpeakFirst, passwordProblem, thinkOrder, wantsDeep, cleanGlancePrefs, GLANCE_PARTS, glanceEvery, type GlancePart, aiAllowed, brainOption, hearOption, imageOption, voiceOption, aiProviderOf, brainKind, brainOrder, BRAIN_ENTRY, HEAR_ENTRY, hearOrder, IMAGE_ENTRY, imageOrder, MAX_IMAGE_KEYS, type ImageShape, type ImageSource, isWeatherQuestion, isTransportQuestion, MAP_ENTRY, MAP_MODES, type MapAskMode, mapOption, mapPreset, mapsOn, mapChain, mapCountryLists, MAX_MAP_COUNTRIES, MAX_MAP_KEYS, type MapMode, type MapSource, MAX_HEAR_KEYS, PAGE_SIZES, type HearSource, MAX_AI_KEYS, MAX_VOICE_KEYS, VOICE_ENTRY, type BrainEntry, type BrainRest, type VoiceSource, type WeatherCard, plainText, stripTags, cleanKnowledgePrefs, knowledgeAccess, stripTableTags, tableTags, isRemotePlace, knLearnPlaceOf, knPlaceOf, knRemoteOf, knSearchOf, cleanDeviceKnowledge, cleanTableResults, cleanTarget, learnTags, learnAllowed, forgetTags, asksToForget, notesToForget, splitFacts, stripLearnTags, choicesTag, stripChoicesTag, situationOf, judgeTag, stripJudgeTag, type KnHow, type KnLearnAsk, dataBlock, dataTags, stripDataTags, DATA_RULE, LIVE_RULE, liveOrder, placesBlock, studyAccess, toldInterest, findsAsk, topicTag, stripTopicTag, localParts, zoneOk, studyJobOn } from '@niko/shared';
 import { accessState, APPS, BRIEF_PARTS, checkAppKey, KOKORO_VOICES, MAX_RELAY_BYTES, voiceOrder, WORKERS_VOICES, PROVIDERS, SEND_COUNTDOWN_SECONDS, type Appearance, type Brief, type HeldReply, type HeldAction, type WorkbenchPlan, type BriefPart, type BriefProblem, type EnginePrefs, type Permissions, type GlanceItem, cleanMailPrefs } from '@niko/shared';
 import { isSuperior, oauthRedirects, type AppEnv, type Env } from '../env';
 import { hmacSha256Hex, randomToken, seal, unseal } from '../lib/crypto';
@@ -24,7 +24,7 @@ import { alertsMoved, armAlerts } from './alerts';
 import { AHEAD_DAYS, aheadDays, asksZyra, lookZyra, sayZyra, stripZyra, unlinkZyra, ZYRA_KEPT, zyraBlock, zyraDays, zyraLink, zyraOf, ZyraProblem, zyraRule, type ZyraLook } from '../zyra';
 import { changeRule, prepareZyra, shiftAsk, ZYRA_CARD, type Prepared } from '../zyraChange';
 import { askZia, unlinkZia, ZIA_RULE, ziaAsk, ziaLink, ziaOf } from '../zia';
-import { AppProblem, askLook, LOOK_TAG, lookAsks, lookLinks, lookRule, looksInto, mayAi, unlinkLook, waitsIn, type AppAnswer } from '../look';
+import { AppProblem, askLook, LOOK_TAG, lookAsks, lookLinks, lookRule, looksInto, mayAi, unlinkLook, together, waitsIn, type AppAnswer } from '../look';
 import { askIrori, HOME_NEVER, IRORI_RULE, iroriAsk, iroriOf, opensHome } from '../irori';
 import { homeOf } from './home';
 import { wbSettings, workbenchTool, WORKBENCH_RULE } from '../workbench';
@@ -1276,6 +1276,14 @@ async function chat(c: import('hono').Context<AppEnv>, b: ChatBody, onStep: (lab
   const fixed = !oneOff && !picture && (SENDS_HELP.test(text) ? NO_HELP : iroriOf(apps) && opensHome(text) ? HOME_NEVER : '');
   if (fixed) { await db.insert(chatTurns).values([{ userId: u.id, role: 'user', content: text }, { userId: u.id, role: 'assistant', content: fixed }]); return c.json({ reply: fixed, engine: 'workers-ai', switched: false, brief }); }
   let look: ZyraLook | null = null, prepared: Prepared | null = null, own = '';
+  // Superior Niko's own mind (mind.ts): when it understands every word, no AI is asked what is meant. When the AI fails, its
+  // best reading of the question still gets an answer from the person's own apps.
+  const tagsOf = (p: Picked) => p.asks.map((a) => `[[${a.slug}:${a.ask}${a.name ? `=${a.name.replace(/[\]|=]/g, ' ')}` : ''}]]`).join('');
+  const minds = isSuperior(c.env) && !oneOff && !picture ? { picked: pickLinked(text, looks.map((l) => l.slug), apps.map((a) => a.slug).filter((x) => looksInto(apps, x))), home: pickHome(text, { zia: !!zia, irori, zyra: !!zyra }, new Date(Date.now() - clampNum(b.tz, -840, 840, 0) * 60_000)) } : null;
+  const known = !minds ? '' : minds.home ?? (minds.picked.sure ? tagsOf(minds.picked) : ''), needs = !!known && !minds?.home && !!minds?.picked.needs;
+  let noAi = false;
+  // For "what needs me?": the rest of the day, in Niko's own words. Only what was already looked up for this question.
+  const dayToo = () => { const now = Date.now(), e = brief.events.find((x) => x.start > now && x.start < now + 16 * 3600_000 && !x.allDay), n = brief.mail.length; return [e && `Next in your calendar is ${e.title}, ${e.time}.`, n && (n === 1 ? `One email is waiting, from ${brief.mail[0]!.from}.` : `${n} emails are waiting.`)].filter(Boolean).join(' '); };
   // A bare yes after a card never does the change, and no AI gets to say that it did.  Both turns: they share a time.
   if (justYes(text) && history.slice(-2).some((h) => h.content.endsWith(ZYRA_CARD))) return c.json({ reply: 'Tap the button on the card to do it. I don’t take a spoken or typed yes for changes.', engine: 'workers-ai', switched: false, brief });
   let reply = '', used = 'workers-ai', first = 'workers-ai', thought = false;
@@ -1297,7 +1305,9 @@ async function chat(c: import('hono').Context<AppEnv>, b: ChatBody, onStep: (lab
   // The weather card shows the first place the agent looked up, like the weather tag below.
   let toolWx = false;
   try {
-    ({ reply, used, first, deep: thought } = agentOn
+    if (known) reply = known;
+    else try {
+      ({ reply, used, first, deep: thought } = agentOn
       ? await runAgent(c.env, db, u, msgs, off, [...(aiAllowed(off, 'ag:tasks') ? [taskTool(c, text, clampNum(b.tz, -840, 840, 0), brief, `${SYSTEM}\n${AGENT_RULE}\n${TASK_RULE}${dsBlock ? `\n${AGENT_DATA_RULE}\n${dsBlock}` : ''}\nThe user's name is ${u.name || 'not given'}.${data ? `\n<DATA>\n${data}\n</DATA>` : ''}`, () => { taskStarted = true; })] : []), ...agentTools({
         env: c.env, db, userId: u.id, brief, tz: clampNum(b.tz, -840, 840, 0),
         ...(wx ? { weather: { units, onPlace: (p) => { if (!toolWx) { toolWx = true; wxCard = null; } cardFor(p, p.name.split(',')[0]); } } } : {}),
@@ -1306,6 +1316,14 @@ async function chat(c: import('hono').Context<AppEnv>, b: ChatBody, onStep: (lab
         ...((u.permissions as Partial<Permissions> | null)?.draft !== false ? { drafts: { onHeld: (h) => { held.push(h); } } } : {}),
       }), ...await mcpTools(c.env, db, u, off, text, (a) => { actions.push(a); }), ...wbTools], onStep, { deep })
       : await think(c.env, db, u, msgs, off, { deep }));
+    } catch (e) {
+      const best = minds ? tagsOf(minds.picked) : '';
+      if (!best && minds && needsMe(text) && dayToo()) { noAi = true; reply = dayToo(); }
+      else if (!best) throw e;
+      else {
+        noAi = true; reply = best;
+      }
+    }
     // Niko asked a data source: run those actions (each value checked) and ask again with what came back.
     const dataAsks = ds.sources.length ? dataTags(reply) : [];
     if (dataAsks.length) {
@@ -1375,7 +1393,7 @@ async function chat(c: import('hono').Context<AppEnv>, b: ChatBody, onStep: (lab
           await audit(c, 'superior.read', { slug: 'zyra' }, u.id);
           if (appsToAi) {
             const again = [{ ...msgs[0]!, content: `${msgs[0]!.content}\n${zyraBlock(look)}` }, ...msgs.slice(1)];
-            ({ reply, used, first } = await think(c.env, db, u, again, off, { deep: thought }));
+            try { ({ reply, used, first } = await think(c.env, db, u, again, off, { deep: thought })); } catch (e) { if (!minds) throw e; reply = ''; }
             reply = stripZyra(reply) || sayZyra(look);
           } else own = sayZyra(look);
         } catch (e) { if (!(e instanceof ZyraProblem)) throw e; own = e.message; }
@@ -1406,15 +1424,17 @@ async function chat(c: import('hono').Context<AppEnv>, b: ChatBody, onStep: (lab
           say: '', rows: here.flatMap((x) => x.r.rows.map(([a, v]): [string, string] => [a, several ? `${v} (${nameOf(x.slug)})` : v])),
           ...Object.fromEntries((['more', 'change'] as const).flatMap((k) => { const v = here.find((x) => x.r[k])?.r[k]; return v ? [[k, v]] : []; })),
         };
-        askAi = here.find((x) => x.may.ask && !x.r.change)?.may.ask;
+        askAi = noAi ? undefined : here.find((x) => x.may.ask && !x.r.change)?.may.ask;
         // What the AI may read, it answers from. The rest is said by Niko itself, in the app's own words.
         const read = here.filter((x) => x.may.ok && x.r.block), rest = got.filter((x) => !read.some((y) => y.slug === x.slug && y.get === x.get));
-        own = rest.map((x) => ('problem' in x ? x.problem : x.r.say)).join(' ');
+        own = together(rest.map((x) => ('problem' in x ? { name: '', say: x.problem, rows: [] } : { name: nameOf(x.slug), say: x.r.say, rows: x.r.rows })), needs && rest.length === got.length);
         if (read.length) {
           const again = [{ ...msgs[0]!, content: `${msgs[0]!.content}\n${read.map((x) => x.r.block).join('\n')}${rest.length ? '\nNiko itself shows the user the rest under your answer. You may not read it: don’t guess at it or mention it.' : ''}` }, ...msgs.slice(1)];
-          ({ reply, used, first } = await think(c.env, db, u, again, off, { deep: thought }));
-          reply = stripApps(reply) || read.map((x) => x.r.say).join(' ');
+          try { if (!noAi) ({ reply, used, first } = await think(c.env, db, u, again, off, { deep: thought })); } catch (e) { if (!minds) throw e; reply = ''; }
+          reply = stripApps(reply) || together(read.map((x) => ({ name: nameOf(x.slug), say: x.r.say, rows: x.r.rows })), needs && !rest.length);
         }
+        if (needs && !read.length) own = `${own} ${dayToo()}`.trim();
+        if (noAi) own = `My AI isn’t answering just now, so this comes straight from ${several ? 'your apps' : nameOf(slug)}. ${own}`.trim();
       }
     }
     // Notes the AI asked to save are kept only when their words come from the person's own messages.
@@ -1447,7 +1467,9 @@ async function chat(c: import('hono').Context<AppEnv>, b: ChatBody, onStep: (lab
   } catch (e) {
     console.error(`chat: no brain answered: ${String((e as Error)?.message ?? e).slice(0, 300)}`);
     if (e instanceof BrainFail && e.message === 'included used up') return c.json({ error: e.detail, usedUp: true, ...(oneOff ? {} : { brief }) }, 429);
-    return c.json({ error: noAnswerMessage(e, !!picture), ...(oneOff ? {} : { brief }) }, 502);
+    // Not a dead end: what it can still do without any AI.
+    const still = minds && looks[0] ? ` I can still look in your apps. Try “${LOOK[looks[0].slug]!.example}”` : '';
+    return c.json({ error: noAnswerMessage(e, !!picture) + still, ...(oneOff ? {} : { brief }) }, 502);
   }
   if (oneOff) reply = cleanDraft(reply);
   else reply = plainText(reply) || reply;
