@@ -96,6 +96,9 @@ export function Frame() {
   const [mindError, setMindError] = useState('');
   const [text, setText] = useState('');
   const [asked, setAsked] = useState('');
+  // The page a question was asked from. An answer that didn't open another one gets a phone's whole screen, not the space above that page.
+  const [from, setFrom] = useState('');
+  useEffect(() => { if (n.mode === 'thinking') setFrom(pathname); }, [n.mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const [told, setTold] = useState('');
   const [focus, setFocus] = useState(false);
   const [show, setShow] = useState(false);
@@ -147,7 +150,7 @@ export function Frame() {
   }, [orbit, mode]);
 
   // ---------------------------------------------------------------- asking
-  const open = useCallback((a: App, screen?: string) => { n.dismissReply(); setAsked(''); setTold(''); nav(pageOf(a, screen)); }, [n, nav]);
+  const open = useCallback((a: App, screen?: string) => { n.dismissReply(); setAsked(''); setTold(''); nav(pageOf(a, screen)); root.current?.scrollTo(0, 0); }, [n, nav]);
   const goTo = useCallback((to: string) => { n.dismissReply(); setAsked(''); setTold(''); setShow(false); nav(to); root.current?.scrollTo(0, 0); }, [n, nav]);
   // An alert was tapped while the app was already open: Home, read again. And alerts are kept going when the app opens.
   useEffect(() => {
@@ -185,7 +188,7 @@ export function Frame() {
       topic.current = g?.kind === 'look' ? g.topic : null; setHint(null); setGot(null);
       if (g?.kind === 'look') {
         const { text: t, rows, own } = g.answer;
-        setAsked(earlyRef.current?.q ?? p); setTold(''); setEarly(null); setGot(g.answer); setFound({ for: t, rows });
+        setAsked(earlyRef.current?.q ?? p); setTold(''); setFrom(pathname); setEarly(null); setGot(g.answer); setFound({ for: t, rows });
         n.answer(p, t, own && !n.me?.permissions?.appsToAi); return true;
       }
       setEarly(null);
@@ -202,7 +205,7 @@ export function Frame() {
       return false;
     });
     return () => n.setCommandHandler(null);
-  }, [apps, open, goTo, see.fresh, n.me?.permissions?.appsToAi]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [apps, open, goTo, pathname, see.fresh, n.me?.permissions?.appsToAi]); // eslint-disable-line react-hooks/exhaustive-deps
   // What an app sent back for an answer, or a change prepared there: shown under the answer it belongs to.
   const [found, setFound] = useState<Found | null>(null);
   useEffect(() => { const on = (e: Event) => setFound((e as CustomEvent<Found>).detail); window.addEventListener('niko:found', on); return () => window.removeEventListener('niko:found', on); }, []);
@@ -258,6 +261,8 @@ export function Frame() {
   // An answer can end with what to do next: its own, or else the step waiting on Home.
   const onward = !n.reply || thinking || (mineNow && found.more) ? null : got?.next && got.text === n.reply ? { label: got.next.label, go: () => act(got.next!.do) } : first !== 'ask' && see.facts && ahead.step ? { label: `Next: ${ahead.step.text.replace(/\.$/, '')}`, go: () => { setLater(new Set([...later, ahead.step!.key])); ahead.step!.go(); } } : null;
 
+  const alone = !home && !big && !!n.reply && !thinking && from === pathname, card = mineNow && !!found.more?.card;
+  const back = alone && <button className="sn-b sn-under" onClick={() => goTo(pathname + location.search)}>Back to {app?.name ?? PAGES.find(([to]) => to === pathname)?.[1] ?? 'the page'}</button>;
   const off = n.me?.aiOff ?? [];
   const sights = (['camera', 'screen', 'photo'] as const).filter((k) => aiAllowed(off, `ag:sight:${k}`) && (k === 'photo' || (k === 'camera' ? canUseCamera() : canShareScreen())));
   const more = (app ? apps.filter((x) => x.on && x.slug !== app.slug && x.group === app.group) : apps.filter((x) => x.on)).slice(0, 2).map((x) => `Open ${x.name}`);
@@ -275,7 +280,7 @@ export function Frame() {
           <nav id="sn-pages" aria-label="Pages">{PAGES.map(([to, label], i) => <NavLink key={to} to={to} end={to !== '/apps'} className="sn-b" style={{ '--i': i } as CSSProperties} onClick={(e) => { e.preventDefault(); setMenu(false); goTo(to); }}>{to === '/mind' && offers ? `Mind (${offers})` : label}</NavLink>)}<Link to="/account" className="sn-b sn-set" style={{ '--i': PAGES.length } as CSSProperties} aria-label="Settings"><Icon name="user" size={19} /><span className="sn-setl">Settings</span></Link></nav>
         </>}
       </header>
-      <main className={(home ? 'sn-home' : '') + (talk || showNext ? ' sn-talk' : '') + (showNext ? ' sn-ahead' : '')}>
+      <main className={(home ? 'sn-home' : '') + (talk || showNext ? ' sn-talk' : '') + (showNext ? ' sn-ahead' : '') + (alone ? ' sn-alone' : '')}>
         <section className="sn-stage" aria-label={home ? 'Home' : 'Page'}>
           {home ? <div className="sn-well" /> : big ? <div className="sn-view sn-bigview">{big}</div> : <Outlet context={shared} />}
         </section>
@@ -289,13 +294,14 @@ export function Frame() {
                 {early ? <p className="sn-you">{early.q}…</p> : asked && (n.reply || thinking) && <p className="sn-you">{asked}</p>}
                 {thinking && <div className="sn-card"><ul className="sn-steps">{(n.steps.length ? n.steps : ['Thinking it over']).map((s, i, all) => <li key={i} className={i === all.length - 1 ? 'sn-now' : ''}><span>{s}</span></li>)}</ul></div>}
                 {n.reply && n.steps.length > 0 && !thinking && <p className="sn-you sn-s">{[...new Set(n.steps)].join(', ')}</p>}
-                {said && <Said text={said} />}
+                {said && !card && <Said text={said} />}
                 {mineNow && found.rows.length > 0 && <div className="sn-card"><Rows items={found.rows} /></div>}
-                {mineNow && found.more && <More key={found.for} m={found.more} app={apps.find((x) => x.on && x.slug === found.more!.slug)} onDrawn={(d) => { setFound({ for: d.say, rows: d.rows, more: d.more }); n.answer(asked, d.say, !n.me?.permissions?.appsToAi); }} />}
+                {mineNow && found.more && <More key={found.for} m={found.more} app={apps.find((x) => x.on && x.slug === found.more!.slug)} said={<Said text={said} />} back={back} onDrawn={(d) => { setFound({ for: d.say, rows: d.rows, more: d.more }); n.answer(asked, d.say, !n.me?.permissions?.appsToAi); }} />}
                 {(mineNow || pending) && (found.change || found.back) && <ChangeCard key={found.for + (found.back ?? '')} f={found} show={showChange} />}
                 {n.reply && n.voiceProblem && <p className="sn-you sn-s">Your first voice couldn’t speak, so I used the next one. <Link to="/voice">Voice settings</Link></p>}
                 {(mineNow || pending) && found.change ? null : n.reply ? <ResumeRow /> : !thinking && note && <div className="sn-card sn-note">{note}</div>}
                 {onward && !early && <div className="sn-row"><button className="sn-b" onClick={onward.go}>{onward.label}</button></div>}
+                {back && !card && <div className="sn-row sn-under">{back}</div>}
                 <div className="sn-extras"><AnswerCards onCorrect={() => type('No, ')} /></div>
               </>}
             {!locked && n.habitAsk && <><p>{n.line}</p><HabitRow /></>}

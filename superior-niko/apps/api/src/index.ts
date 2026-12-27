@@ -95,8 +95,7 @@ const SECURITY_HEADERS: Record<string, string> = {
     // blob: shows the pictures Niko makes, which are kept only in the page's memory.
     // OpenFreeMap: the map picture (style, tiles, labels and icons) only; places and routes come through Niko's server.
     // live.browser.run: the built-in browser's live picture, opened with a short-lived pass Niko's server hands out.
-    // Astro: only the pictures of its cards, the same for everyone.
-    "img-src 'self' data: blob: https://astroapp.midnightpoetry.studio/cards/", "media-src 'self' blob:", "connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://tiles.openfreemap.org wss://live.browser.run", "worker-src 'self'", "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self'", "object-src 'none'",
+    "img-src 'self' data: blob:", "media-src 'self' blob:", "connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://tiles.openfreemap.org wss://live.browser.run", "worker-src 'self'", "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self'", "object-src 'none'",
   ].join('; '),
 };
 
