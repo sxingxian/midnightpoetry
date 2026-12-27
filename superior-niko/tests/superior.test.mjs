@@ -65,12 +65,14 @@ const product = (slug, name, more = {}) => ({ slug, name, kind: `${name} things`
 let studio = [product('zeno', 'Zeno'), product('zia', 'Zia')], studioStatus = 200;
 /** Settings are kept for 30 seconds per Worker; here two Workers share this process, so they are forgotten in between. */
 const forget = () => { forgetPayments(); forgetStripeMode(); forgetAiDefaults(); };
+let cardAsked = [];
 globalThis.fetch = async (input, init = {}) => {
   const u = new URL(String(input instanceof Request ? input.url : input));
   if (u.hostname === 'api.resend.com') { const b = JSON.parse(init.body); emails.push({ to: b.to[0], subject: b.subject, html: b.html }); return Response.json({ id: 'em' }); }
   if (u.hostname === 'studio.example') { assert.equal(u.searchParams.get('status'), 'eq.live'); assert.equal(init.headers.apikey, 'public-key'); return Response.json(studio, { status: studioStatus }); }
   if (u.hostname === 'zyraapp.midnightpoetry.studio') return zyraAnswers(u, init);
   if (u.hostname === 'ziaapp.midnightpoetry.studio') return ziaAnswers(u, init);
+  if (u.pathname.startsWith('/cards/')) { cardAsked.push(u.href); return u.pathname.endsWith('/the-star.jpg') ? new Response('jpg', { headers: { 'content-type': 'image/jpeg' } }) : new Response('<!doctype html>', { headers: { 'content-type': 'text/html' } }); }
   const look = Object.keys(LOOK).find((k) => new URL(LOOK[k].api).origin === u.origin); if (look) return lookAnswers(u, init, look);
   if (u.hostname === 'sxingxian.com') return siteAnswers(u, init);
   if (u.hostname === 'web.push.apple.com') { pushed.push({ path: u.pathname, h: init.headers, body: Buffer.from(init.body), redirect: init.redirect }); return new Response(null, { status: pushStatus }); }
@@ -809,6 +811,15 @@ await ok('today’s card: drawn only from the person’s tap, in Astro’s seale
   assert.deepEqual(lookCalls.map((x) => x.body), [{}, { position: 39 }], 'the deck is sealed before the place is told');
   assert.ok((await mei.get('/superior/activity')).data.items.some((x) => x.text === 'You drew today’s card in Astro'));
   lookCalls = []; lookDeck = { size: 78, first: true }; assert.equal((await draw(mei, .2)).status, 409); assert.equal(lookCalls.length, 1); lookDeck = {};
+});
+await ok('a card’s picture comes through Niko’s own address, from Astro only, because the page shows nothing from elsewhere', async () => {
+  const r = await mei.get('/superior/card/astro-the-star.jpg'); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'image/jpeg');
+  assert.deepEqual(cardAsked, ['https://astroapp.midnightpoetry.studio/cards/astro/the-star.jpg']);
+  assert.equal((await mei.get('/superior/card/astro_marseille-gone.jpg')).status, 404, 'a page instead of a picture'); cardAsked = [];
+  for (const bad of ['astro-..%2f..%2fapi%2fme.jpg', 'other-the-star.jpg', 'astro-the-star.svg']) assert.equal((await mei.get('/superior/card/' + bad)).status, 404, bad);
+  assert.equal(cardAsked.length, 0);
+  const page = await worker.fetch(new Request('https://app.midnightpoetry.studio/'), SUP, { waitUntil() {}, passThroughOnException() {} });
+  assert.equal(page.headers.get('cross-origin-embedder-policy'), 'require-corp'); assert.match(page.headers.get('content-security-policy'), /img-src 'self' data: blob:;/);
 });
 await ok('look-only apps: names can’t pass as tags, no AI reads the answer while that is off, and it is never kept', async () => {
   const [slug, a] = LOOKS[0], tag = `[[${slug}:${a.asks[0].key}]]`; await sup.q('delete from auth_attempts'); await sup.q('delete from chat_turns');

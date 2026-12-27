@@ -1,5 +1,5 @@
 // Under an app's answer: what to do next when there is nothing there yet, and today's card from Astro.
-import { useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { api } from '@niko/ui';
 import { LOOK, type AppMore } from '@niko/shared';
 import type { App } from './Frame';
@@ -29,16 +29,23 @@ function Fan({ slug, onDrawn }: { slug: string; onDrawn: (d: Drawn) => void }) {
 }
 const Star = () => <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3c1.6 10.6 6.4 15.4 17 17-10.6 1.6-15.4 6.4-17 17-1.6-10.6-6.4-15.4-17-17 10.6-1.6 15.4-6.4 17-17z" /></svg>;
 
-export function More({ m, app, onDrawn }: { m: AppMore; app: App | undefined; onDrawn: (d: Drawn) => void }) {
-  if (!app) return null;
+/** The picture of today's card. It waits face down until the picture is here, and is left out if it can't be had: the words name the card. */
+function Face({ card }: { card: NonNullable<AppMore['card']> }) {
+  const [is, setIs] = useState<'' | 'sn-turn' | 'bad'>('');
+  return is === 'bad' ? null : <div className={'sn-flip ' + is}><img src={`/api/superior/card/${card.deck}-${card.id}${card.reversed ? '-r' : ''}.jpg`} width={480} height={744} alt="" onLoad={() => setIs('sn-turn')} onError={() => setIs('bad')} /><span className="sn-back" aria-hidden="true"><Star /></span></div>;
+}
+
+/** `said`: the answer, set beside the card. `back`: the way back to the page underneath, on a phone. */
+export function More({ m, app, said, back, onDrawn }: { m: AppMore; app: App | undefined; said: ReactNode; back: ReactNode; onDrawn: (d: Drawn) => void }) {
+  if (!app) return m.card ? said : null;
   const to = (key: string) => new URL(app.screens.find((s) => s.key === key)?.path ?? '/', app.url).href;
   const link = (key: string, label: string, first = false) => <a className={'sn-b' + (first ? ' sn-p' : '')} href={to(key)} target="_blank" rel="noopener noreferrer">{label}</a>;
   if (m.next === 'draw') return <Fan slug={m.slug} onDrawn={onDrawn} />;
   if (m.card) return (
-    <div className="sn-drawn">
-      <div className="sn-flip"><img src={new URL(`/cards/${m.card.deck}/${m.card.id}${m.card.reversed ? '-r' : ''}.jpg`, app.url).href} width={480} height={744} alt="" /><span className="sn-back" aria-hidden="true"><Star /></span></div>
-      {link('today', `Read it in ${app.name}`)}
-    </div>
+    <>
+      <div className="sn-drawn"><Face card={m.card} />{said}</div>
+      <div className="sn-row">{link('today', `Read it in ${app.name}`)}{back}</div>
+    </>
   );
   const label = m.next && LOOK[m.slug]?.next?.[m.next];
   return label ? <div className="sn-row">{link(m.next!, label, true)}</div> : null;

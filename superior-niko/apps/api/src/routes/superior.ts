@@ -2,7 +2,7 @@
 import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { auditLog, chatTurns, connections, homeNikos, linkedNikos, mcpDone, users } from '@niko/db';
-import { normalizeCode, searchWords } from '@niko/shared';
+import { LOOK, normalizeCode, searchWords } from '@niko/shared';
 import { isSuperior, type AppEnv } from '../env';
 import { KnError } from '../knowledge';
 import { listLearned, saveNote } from '../learned';
@@ -162,6 +162,14 @@ superior.get('/logo/:slug', async (c) => {
   const type = r?.headers.get('content-type')?.split(';')[0] ?? '';
   if (!r?.ok || !/^image\/(svg\+xml|png|webp|jpeg)$/.test(type)) return c.body(null, 404);
   return new Response(r.body, { headers: { 'content-type': type, 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" } });
+});
+
+// A card's picture from Astro, passed on like the logos: the page is cross-origin isolated, so it shows only what Niko serves.
+superior.get('/card/:file{astro(?:_marseille)?-[a-z0-9-]{2,42}\\.jpg}', async (c) => {
+  const [, deck, file] = /^(astro(?:_marseille)?)-(.+)$/.exec(c.req.param('file'))!;
+  const r = await fetch(`${new URL(LOOK.astro!.api).origin}/cards/${deck}/${file}`, { redirect: 'manual', signal: AbortSignal.timeout(8000), cf: { cacheEverything: true, cacheTtl: 86400 } } as RequestInit).catch(() => null);
+  if (!r?.ok || r.headers.get('content-type')?.split(';')[0] !== 'image/jpeg') return c.body(null, 404);
+  return new Response(r.body, { headers: { 'content-type': 'image/jpeg', 'x-content-type-options': 'nosniff', 'cache-control': 'private, max-age=86400' } });
 });
 
 // ---------------------------------------------------------------- Mind: what it knows, and what the linked Niko offers
