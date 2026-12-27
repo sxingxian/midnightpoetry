@@ -34,7 +34,7 @@ import type { TaskStart } from '../agentKeeper';
 import { noAnswerMessage, pictureOf } from '../brains';
 import { agentTools } from '../agentTools';
 import { cleanWhere, forecastCard, forecastText, geocode, rainHours, setOpenMeteoKey, stripWeatherTags, weatherTags } from '../weather';
-import { audioProblem, defaultHearLabel, hear, hearServerKey, HEAR_PROVIDERS_LIST, hearKeyInfo, hearKeyProblem, hearKeys, loadHearKeys, MAX_AUDIO_BYTES, saveHearKeys, type HearKey } from '../hears';
+import { audioProblem, defaultHearLabel, hear, hearServerKey, HEAR_PROVIDERS_LIST, hearKeyInfo, hearKeyProblem, hearKeys, loadHearKeys, MAX_AUDIO_BYTES, saveHearKeys, type HearKey, hearKeyFrom } from '../hears';
 import { NOT_ON_ACCOUNT, offFor } from '../access';
 import { armStudy, findsOn, followOn, touchActive } from '../study';
 import { addInterest, noticeTopic } from '../studyInterests';
@@ -43,11 +43,11 @@ import { noteUnsure } from '../studyUnsure';
 import { forgetLearnedInNiko } from '../knLearnOff';
 import { cleanStopsNear, nearBlock, stopsNear } from '../transitNear';
 import { diffGlance, limitsFor } from '../glance';
-import { Declined, defaultImageLabel, serverKey, IMAGE_PROVIDERS_LIST, imageKeyInfo, imageKeyProblem, imageKeys, loadImageKeys, MAX_PROMPT, paint, saveImageKeys, type ImageKey } from '../images';
-import { defaultVoiceLabel, Gone, listVoices, loadVoiceKeys, voiceKeys, noteVoice, saveVoiceKeys, speakWithKey, voiceKeyInfo, voiceKeyProblem, type VoiceKey } from '../voices';
+import { Declined, defaultImageLabel, serverKey, IMAGE_PROVIDERS_LIST, imageKeyInfo, imageKeyProblem, imageKeys, loadImageKeys, MAX_PROMPT, paint, saveImageKeys, type ImageKey, imageKeyFrom } from '../images';
+import { defaultVoiceLabel, Gone, listVoices, loadVoiceKeys, voiceKeys, noteVoice, saveVoiceKeys, speakWithKey, voiceKeyInfo, voiceKeyProblem, type VoiceKey, voiceKeyFrom } from '../voices';
 import { calendarIdLink, calendarsOf, calendarsSecret, cleanCalName, icalCheckOne, newCalId, normalizeLink, shownCalendars, type Cal } from '../calendarlink';
 import { accountLimitsFor } from '../limits';
-import { countryOf, cleanPoint, findRoute, loadMapKeys, mapKeyInfo, mapKeys, mapKeyProblem, MAP_PROVIDERS_LIST, NotFound, saveMapKeys, testMapKey, type MapKey } from '../maps';
+import { countryOf, cleanPoint, findRoute, loadMapKeys, mapKeyInfo, mapKeys, mapKeyProblem, MAP_PROVIDERS_LIST, NotFound, saveMapKeys, testMapKey, type MapKey, mapKeyFrom } from '../maps';
 import { IMAP_PROVIDERS, imapCheck, isImapProvider } from '../mailbox';
 import { lockInfo, lockOf } from '../lock';
 import { arranged } from '../provided';
@@ -1636,11 +1636,6 @@ app.get('/voice/keys', async (c) => {
   return c.json({ keys: keys.map(voiceKeyInfo) });
 });
 
-/** A voice key from the screen: its settings, checked and trimmed. */
-export function voiceKeyFrom(b: any): Omit<VoiceKey, 'id' | 'apiKey' | 'label'> & { label: string; apiKey: string } {
-  const provider = (['openai', 'elevenlabs', 'google', 'azure', 'deepgram', 'cartesia', 'fishaudio'] as const).find((p) => p === b?.provider) ?? 'openai';
-  return { provider, label: clip(b?.label, 40), voice: clip(b?.voice, 120), model: clip(b?.model, 100), baseUrl: provider === 'openai' ? clip(b?.baseUrl, 500) : '', region: provider === 'azure' ? clip(b?.region, 30).toLowerCase() : '', apiKey: clip(b?.apiKey, 4000) };
-}
 /** The saved key a request may use: only with the same service, and (for OpenAI-compatible ones) the same address. */
 function savedFor(prior: VoiceKey | undefined, k: { provider: string; baseUrl: string }): string {
   if (!prior || prior.provider !== k.provider) return '';
@@ -1706,10 +1701,6 @@ app.get('/voice/hear-keys', async (c) => {
   const keys = await hearKeys(c.env, c.get('db'), c.get('user'));
   return c.json({ keys: keys.map(hearKeyInfo) });
 });
-export function hearKeyFrom(b: any): Omit<HearKey, 'id'> {
-  const provider = HEAR_PROVIDERS_LIST.find((p) => p === b?.provider) ?? 'openai';
-  return { provider, label: clip(b?.label, 40), model: clip(b?.model, 80), baseUrl: provider === 'openai' ? clip(b?.baseUrl, 500) : '', region: provider === 'azure' ? clip(b?.region, 30).toLowerCase() : '', apiKey: clip(b?.apiKey, 4000) };
-}
 /** A saved key is used only with the same service and (for OpenAI-compatible ones) the same address. */
 function savedHearKey(prior: HearKey | undefined, k: { provider: string; baseUrl: string }): string {
   if (!prior || prior.provider !== k.provider) return '';
@@ -1810,10 +1801,6 @@ app.get('/image/keys', async (c) => {
   const keys = await imageKeys(c.env, c.get('db'), c.get('user'));
   return c.json({ keys: keys.map(imageKeyInfo) });
 });
-export function imageKeyFrom(b: any): Omit<ImageKey, 'id'> {
-  const provider = IMAGE_PROVIDERS_LIST.find((p) => p === b?.provider) ?? 'openai';
-  return { provider, label: clip(b?.label, 40), model: clip(b?.model, 120), baseUrl: provider === 'openai' ? clip(b?.baseUrl, 500) : '', apiKey: clip(b?.apiKey, 4000) };
-}
 /** A saved key is used only with the same service and (for OpenAI-compatible ones) the same address. */
 function savedImageKey(prior: ImageKey | undefined, k: { provider: string; baseUrl: string }): string {
   if (!prior || prior.provider !== k.provider) return '';
@@ -1860,10 +1847,6 @@ app.get('/map/keys', async (c) => {
   const keys = await mapKeys(c.env, c.get('db'), c.get('user'));
   return c.json({ keys: keys.map(mapKeyInfo) });
 });
-export function mapKeyFrom(b: any): Omit<MapKey, 'id'> {
-  const provider = MAP_PROVIDERS_LIST.find((p) => p === b?.provider) ?? 'google';
-  return { provider, label: clip(b?.label, 40), baseUrl: provider === 'self-hosted' ? clip(b?.baseUrl, 500) : '', email: provider === 'onemap' ? clip(b?.email, 200) : '', apiKey: clip(b?.apiKey, 4000), secret: clip(b?.secret, 4000), password: provider === 'onemap' ? clip(b?.password, 400) : '' };
-}
 /** A saved key (and secret, and password) is used only with the same service and, for a route server, the same address. */
 function withSavedMapKey(prior: MapKey | undefined, k: Omit<MapKey, 'id'>): Omit<MapKey, 'id'> {
   if (!prior || prior.provider !== k.provider) return k;

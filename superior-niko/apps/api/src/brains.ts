@@ -224,6 +224,8 @@ export const defaultLabel = (k: { baseUrl: string; model: string }) => {
   return p === 'openai' ? (known[host] ?? (host || PROVIDER_NAMES.openai)) : PROVIDER_NAMES[p];
 };
 
+/** A field of a key as typed or shared: trimmed, and no longer than it may be. */
+export const keyText = (v: unknown, n: number) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
 export async function loadKeys(env: Env, db: Db, userId: string): Promise<AiKey[]> {
   const s = (await credentials(env, db, userId, 'custom-ai').catch(() => null)) as any;
   if (!s) return [];

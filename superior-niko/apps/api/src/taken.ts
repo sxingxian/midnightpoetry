@@ -5,16 +5,15 @@ import { and, eq, inArray, sql } from 'drizzle-orm';
 import { connections, homeNikos, linkedNikos, takenSettings, users, type Db } from '@niko/db';
 import { aiAllowed, better, brainKind, brainOption, brainOrder, cleanDataPrefs, hearOption, hearOrder, imageOption, imageOrder, KOKORO_VOICES, mapOption, mapOrder, NOT_CHAT, PROVIDERS, strength, TAKEN, TAKEN_LIST, TAKEN_NAME, thinkOrder, voiceOption, voiceOrder, WORKERS_VOICES, type EnginePrefs, type Taken } from '@niko/shared';
 import { offFor } from './access';
-import { loadKeys, saveKeys } from './brains';
+import { keyText, loadKeys, saveKeys } from './brains';
 import { saveWeather } from './datasources';
 import type { Env } from './env';
-import { hearKeyProblem, loadHearKeys, saveHearKeys } from './hears';
-import { imageKeyProblem, loadImageKeys, saveImageKeys } from './images';
+import { hearKeyFrom, hearKeyProblem, loadHearKeys, saveHearKeys } from './hears';
+import { imageKeyFrom, imageKeyProblem, loadImageKeys, saveImageKeys } from './images';
 import { seal, sha256, unseal } from './lib/crypto';
-import { loadMapKeys, mapKeyProblem, saveMapKeys } from './maps';
+import { loadMapKeys, mapKeyFrom, mapKeyProblem, saveMapKeys } from './maps';
 import { publicHttpsUrl } from './providers';
-import { hearKeyFrom, imageKeyFrom, mapKeyFrom, voiceKeyFrom } from './routes/app';
-import { loadVoiceKeys, saveVoiceKeys, voiceKeyProblem } from './voices';
+import { loadVoiceKeys, saveVoiceKeys, voiceKeyFrom, voiceKeyProblem } from './voices';
 
 export interface LentGroup { set: Record<string, unknown>; keys?: Record<string, unknown>[]; server?: Record<string, string> }
 export type Lent = Partial<Record<Taken, LentGroup>>;
@@ -32,7 +31,7 @@ const ORDER: Partial<Record<Taken, (e: any) => string[]>> = { brain: brainOrder,
 const FIELDS: Partial<Record<Taken, string[]>> = { brain: ['brains', 'brain', 'model'], think: ['think', 'deeper'], voice: ['voices', 'workersVoice', 'kokoroVoice'], hear: ['hears'], image: ['images'], map: ['maps', 'mapCountries'] };
 /** Where each kind of key is kept, how it is named in an order, the person's own server of that kind, and what the account may use. */
 const STORES: { groups: Taken[]; prefix: string; server?: [string, string]; option: (entry: string, k?: any) => string; /** The same checks as when a key is typed in here. */ clean: (k: any) => object | null; load: (env: Env, db: Db, id: string) => Promise<any[]>; save: (env: Env, db: Db, id: string, keys: any[]) => Promise<void> }[] = [
-  { groups: ['brain', 'think'], prefix: 'key:', server: ['self-hosted-ai', 'self-hosted-ai'], option: (x, k) => brainOption(x, k?.baseUrl), clean: (k) => { const x = { label: text(k.label, 40), baseUrl: text(k.baseUrl, 500), model: text(k.model, 200), apiKey: text(k.apiKey, 4000) }; return publicHttpsUrl(x.baseUrl) && x.model && !NOT_CHAT.test(x.model) ? x : null; }, load: loadKeys, save: saveKeys },
+  { groups: ['brain', 'think'], prefix: 'key:', server: ['self-hosted-ai', 'self-hosted-ai'], option: (x, k) => brainOption(x, k?.baseUrl), clean: (k) => { const x = { label: keyText(k.label, 40), baseUrl: keyText(k.baseUrl, 500), model: keyText(k.model, 200), apiKey: keyText(k.apiKey, 4000) }; return publicHttpsUrl(x.baseUrl) && x.model && !NOT_CHAT.test(x.model) ? x : null; }, load: loadKeys, save: saveKeys },
   { groups: ['voice'], prefix: 'vkey:', server: ['self-hosted', 'self-hosted-voice'], option: voiceOption, clean: (k) => { const x = voiceKeyFrom(k); return voiceKeyProblem(x) ? null : x; }, load: loadVoiceKeys, save: saveVoiceKeys },
   { groups: ['hear'], prefix: 'skey:', server: ['self-hosted', 'self-hosted-hear'], option: hearOption, clean: (k) => { const x = hearKeyFrom(k); return hearKeyProblem(x) ? null : x; }, load: loadHearKeys, save: saveHearKeys },
   { groups: ['image'], prefix: 'ikey:', server: ['self-hosted', 'self-hosted-image'], option: imageOption, clean: (k) => { const x = imageKeyFrom(k); return imageKeyProblem(x) ? null : x; }, load: loadImageKeys, save: saveImageKeys },
@@ -40,7 +39,6 @@ const STORES: { groups: Taken[]; prefix: string; server?: [string, string]; opti
 ];
 const storeOf = (g: Taken) => STORES.find((s) => s.groups.includes(g));
 const RULES = ['draft', 'chatReply', 'files'] as const;
-const text = (v: unknown, n: number) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const NAME = { niko: 'Niko', home: 'home' };
 
@@ -119,7 +117,7 @@ export async function settle(env: Env, db: Db, userId: string): Promise<void> {
       const provider = store.server[1], from = servers.get(provider), at = and(eq(connections.userId, userId), eq(connections.provider, provider));
       if (from !== 'here' && (server || from)) {
         await db.delete(connections).where(at);
-        if (server) await db.insert(connections).values({ id: crypto.randomUUID(), userId, provider, secretEnc: await seal(env.ENCRYPTION_KEY, Object.fromEntries((PROVIDERS.find((p) => p.id === provider)?.fields ?? []).map((f) => [f.key, text(server!.secret[f.key], 2000)]))), meta: { from: server.from, label: `From ${NAME[server.from]}`, ...(server.secret.model ? { model: server.secret.model } : {}) } });
+        if (server) await db.insert(connections).values({ id: crypto.randomUUID(), userId, provider, secretEnc: await seal(env.ENCRYPTION_KEY, Object.fromEntries((PROVIDERS.find((p) => p.id === provider)?.fields ?? []).map((f) => [f.key, keyText(server!.secret[f.key], 2000)]))), meta: { from: server.from, label: `From ${NAME[server.from]}`, ...(server.secret.model ? { model: server.secret.model } : {}) } });
       }
     }
   }
