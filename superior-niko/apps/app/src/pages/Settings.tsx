@@ -331,6 +331,7 @@ export function Connections() {
           <form onSubmit={submit}>
             <h2 style={{ fontWeight: 500, fontSize: 24 }}>Connect {form.name}</h2>
             <p className="sub">{form.how}. Stored encrypted; you can remove it at any time.</p>
+            {SUPERIOR && form.id === 'telegram-bot' && <p className="sub">Make a new bot for Superior Niko with @BotFather. A bot can only listen to one app, so one you use elsewhere would stop working there.</p>}
             {form.id === 'telegram-bot' && <p className="sub">Tip: so the bot can read whole group chats, turn off its group privacy first: @BotFather → /setprivacy → your bot → Disable.</p>}
             {form.steps && (
               <ol className="steps">

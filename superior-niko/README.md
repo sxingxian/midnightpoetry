@@ -33,6 +33,10 @@ from 07:00 to 22:00 (`apps/api/src/alertWatch.ts`), and stops when no device wan
 minutes for calendars added by link, which are read at most every 10 minutes. iPhones and iPads need Niko on the Home Screen. The signing key
 is made by itself the first time; there is nothing to set up. Each look wakes the database, so use a paid Neon plan before many people do this.
 
+**Updates on Telegram.** The same alerts and morning summary can go to the person's own Telegram chat, through the bot they connect under Messaging
+(`apps/api/src/telegram.ts`). They link the chat with a one-time code in the bot's Start button. It must be a bot of its own: Telegram sends what
+people write to a bot to one app only, so connecting one that another app uses would cut that app off. Linking turns the morning summary on.
+
 **Zia.** An adult makes a code in Zia (Your account, Superior Niko) and types it on Zia's page here. Niko can then say who is home or how far out someone is, in words Zia works out itself, and only when asked; Zia records each question as a look. Pausing the person's own location is a separate choice and takes a tap on a card (`apps/api/src/zia.ts`).
 
 **irori.** The code goes the other way (see Link with Niko at home). The hub holds one line open to `/api/home/line`, outwards; `apps/api/src/homeLine.ts` keeps it, one object per person, and stores nothing. `apps/api/src/irori.ts` turns the hub's answers into sentences and its plans into cards. What may be seen or changed is chosen in irori, at home, and checked there each time. With the hub away, Niko says so and guesses nothing.

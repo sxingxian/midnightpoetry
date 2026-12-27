@@ -3,10 +3,13 @@ import { and, eq, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { auditLog, connections, messages } from '@niko/db';
 import { loadAppKeys } from '../providers';
-import type { AppEnv } from '../env';
+import { isSuperior, type AppEnv } from '../env';
 import { hmacSha256Hex, safeEqual, unseal } from '../lib/crypto';
 import { handleStripeEvent, secretsFor } from '../billing';
 import { verifyStripeEvent } from '../stripe';
+import { audit } from '../lib/session';
+import { takeStart } from '../telegram';
+import { armAlerts } from './alerts';
 
 export const hooks = new Hono<AppEnv>();
 
@@ -17,6 +20,10 @@ hooks.post('/telegram/:connId', async (c) => {
   const given = c.req.header('x-telegram-bot-api-secret-token') ?? '';
   if (!conn || conn.provider !== 'telegram-bot' || !secret?.hookSecret || !safeEqual(given, secret.hookSecret)) return c.json({ ok: false }, 403);
   const update = await c.req.json<any>().catch(() => null);
+  // Superior Niko: the person linking their own chat for updates, with a one-time code.
+  const start = isSuperior(c.env) ? await takeStart(c.env, db, conn, update?.message) : 'not';
+  if (start === 'linked') { await audit(c, 'superior.telegram_on', {}, conn.userId); await armAlerts(c.env, conn.userId); }
+  if (start !== 'not') return c.json({ ok: true });
   // The bot was added to (or removed from) a group or channel: record it so the chat appears in the inbox straight away.
   const member = update?.my_chat_member;
   if (member?.chat?.id && member.chat.type !== 'private') {
