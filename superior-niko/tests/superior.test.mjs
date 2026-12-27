@@ -939,6 +939,11 @@ await ok('its own mind: a plain question about a linked app is understood and an
   await sup.q('delete from auth_attempts'); await sup.q('delete from chat_turns'); await mei.call('PATCH', '/me', { permissions: { appsToAi: false } });
   for (const [slug, a] of LOOKS) assert.ok(HEAR[slug] && a.asks.every((x) => HEAR[slug][x.key]), `${slug}: every question on its list can be understood`);
   for (const [slug, a] of LOOKS) { const p = pickAsks(a.example, Object.keys(LOOK)); assert.ok(p.sure && p.asks.some((x) => x.slug === slug), a.example); }
+  // Every private question, as people ask it, goes to the one app it is about; everyday talk goes to none.
+  for (const [q, want] of Object.entries({ 'What’s in my tarot journal?': 'astro:journal:', 'When was I born?': 'astro:born:', 'Show me the expenses for Japan': 'zotikos:expenses:Japan', 'Who paid for the hotel?': 'zotikos:expenses:hotel', 'What did I spend this month?': 'zotikos:daily:', 'How is the vote for the Friday meetup going?': 'zorion:votes:Friday', 'How long is my trip to the ramen meetup?': 'zorion:trip:ramen', 'Which channels do I have?': 'morpho:channels:', 'What did we order at Tim Ho Wan?': 'zeno:items:Tim Ho Wan', 'What did I highlight in Dune?': 'digibook:notes:Dune' })) {
+    const p = pickAsks(q, Object.keys(LOOK)); assert.ok(p.sure, q); assert.deepEqual(p.asks.map((x) => `${x.slug}:${x.ask}:${x.name}`), [want], q);
+  }
+  for (const q of ['Order a pizza', 'Add an expense', 'Can you delete my journal?', 'Remember my notes', 'What’s the weather this month?', 'How long does it take to get to Osaka?', 'Did anyone vote in the election?']) assert.ok(!pickAsks(q, Object.keys(LOOK)).sure, q);
   const say = (body) => ({ say: `It said ${body.ask}${body.name ? ` ${body.name}` : ''}.`, rows: body.ask === 'waiting' ? [['Split it', 'Post']] : [] }), chat = async (message) => { prompts = []; lookCalls = []; lookSays = say; return (await mei.post('/chat', { message, tz: -480 })); };
   answer = () => { throw new Error('every AI is down'); };
   let r = await chat('How many photos do I have of Jun?'); assert.equal(r.status, 200); assert.equal(prompts.length, 0); assert.deepEqual(lookCalls.map((c) => c.body), [{ ask: 'people', name: 'Jun', tz: -480 }]); assert.equal(r.data.reply, 'Zephyr: It said people Jun.'.replace('Zephyr: ', ''));

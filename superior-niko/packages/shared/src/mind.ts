@@ -22,31 +22,42 @@ export const HEAR: Record<string, Record<string, [RegExp, string]>> = {
   astro: {
     today: [/\b(card|cards|tarot)\b.*\btoday\b|\btoday'?s cards?\b|\bmy (daily |tarot )?card\b|\bdraw\b.*\bcard\b/, 'cards? tarot today daily draw today\'s pull mean means'],
     recent: [/\b(last|latest|recent|past)\b.*\b(readings?|cards?)\b|\bmy readings?\b|\bcards?\b.*\b(recently|lately)\b/, 'last latest recent past recently lately readings? cards? tarot few draw drew drawn'],
+    journal: [/\bjournal\b|\b(notes?|noted|ask|asked|write|wrote)\b.*\b(cards?|tarot|readings?)\b/, 'journal notes? noted ask asked write wrote cards? tarot readings? last latest recent private say says entry entries'],
+    born: [/\b(when|where) was i born\b|\bbirth (details|chart|time|date|place)\b|\blife (path|palace)\b|\b(expression|life path) number\b/, 'born birth details chart time date place life path palace expression number personal year'],
   },
   zotikos: {
     trips: [/\b(trips?|holidays?)\b/, 'trips? holidays? next coming upcoming planned plan going'],
     spent: [/^(?=.*\b(i|my|we|our|us|trips?|holidays?)\b).*\b(spend|spent|spending|cost|costs)\b/, 'spend spent spending cost costs trips? holidays? altogether total far'],
     owed: [/\b(owe|owes|owed|settle|settled)\b/, 'owe owes owed settle settled trips? holidays? money anyone whom left'],
+    expenses: [/\bexpenses?\b|\breceipts?\b|\bwho paid for\b/, 'expenses? receipts? paid pay latest last list single trips? holidays? says? saying'],
+    daily: [/\bdaily (spending|budget|expenses?)\b|^(?=.*\b(i|my)\b).*\b(spend|spent|spending|budget)\b.*\b(this month|daily)\b/, 'daily spend spent spending budget expenses? month far left everyday'],
   },
   zeno: {
     open: [/\bbills?\b/, 'bills? open split unpaid owe owes left waiting'],
     unpaid: [/\b(owes? me|unpaid|paid me|pay me)\b|\b(hasn'?t|haven'?t|didn'?t|not)\b.*\b(paid|pay)\b/, 'owe owes unpaid paid pay back not hasn\'?t haven\'?t didn\'?t bills? money anyone'],
+    items: [/\bordered\b|\bdid\b.*\border\b|\bitems?\b.*\bbill\b|\bbill\b.*\bitems?\b|\bwhat was on\b.*\bbill\b/, 'order ordered items? bills? last latest everyone'],
   },
   zorion: {
     coming: [/\bmeet ?ups?\b/, 'meet-?ups? meet ups? next coming upcoming planned when'],
     who: [/\bwho\b.*\b(coming|going|replied|joining|come)\b/, 'coming going come replied joining meetups? hasn\'?t not'],
+    votes: [/\bvot(e|es|ed|ing)\b.*\bmeet ?ups?\b|\bmeet ?ups?\b.*\bvot(e|es|ed|ing)\b/, 'votes? voted voting meetups? meet ups? date place winning going people everyone'],
+    trip: [/\b(how (long|far)|trip|travel)\b.*\bmeet ?ups?\b|\bmeet ?ups?\b.*\b(how (long|far)|trip|travel)\b/, 'long far trip travel take takes meetups? meet ups? go everyone everybody people come time'],
   },
   morpho: {
     scheduled: [/\b(polls?|posts?)\b.*\b(schedul\w*|next|go|goes|going|out)\b(?!.*\bresults?\b)|\b(schedul\w*|next)\b.*\b(polls?|posts?)\b/, 'polls? posts? schedul\\w* next go goes going out'],
     results: [/\bpolls?\b.*\b(go|went|going|doing|results?|votes?|voted|win|won|winning)\b|\b(results?|votes?)\b.*\bpolls?\b/, 'polls? go went going doing results? votes? voted win won winning last latest'],
+    channels: [/\bchannels?\b|\bposts?\b.*\bfailed?\b|\bfailed\b.*\bposts?\b/, 'channels? connected posts? fail failed go out send sent last latest'],
   },
   digibook: {
     reading: [/\bhow far\b.*\b(am i|along|book)\b|\b(what|which)\b.*\b(book|books|reading)\b|\bam i reading\b/, 'far along books? reading read through page'],
+    notes: [/\bhighlight(s|ed)?\b|\bnotes?\b.*\bbooks?\b|\bbook notes?\b/, 'highlights? highlighted notes? noted books? last latest'],
   },
 };
 const COMMON = 'a an the my our your me i we you it its is are was were do does did have has had got get for of in on at to from with about by what what\'s whats which who who\'s whos when when\'s where how how\'s much many any all there there\'s this that these those right now please app yet still currently and am i\'m can could tell show give see check look know let hey hi niko ok okay so just';
 /** Asking for a view, a plan or some writing: that takes an AI, even when an app holds the facts. */
 const THINK = /\b(why|should|best|better|compare|explain|advice|advise|suggest|recommend|plan|write|draft|help|idea|ideas|because|if|unless|except|instead|than|worth)\b/;
+/** Asking for something to be done, not looked up. */
+const DO = /^(?:(?:can|could|will) you |i (?:want|need|would like|'d like) to |let me |let's |help me )*(?:add|make|create|start|scan|cancel|delete|remove|change|update|edit|send|share|post|book|order|buy|pay|set|move|remind|remember|note|write|record|log|open|end|stop)\b/;
 const NEEDS_ME = /^(?:what(?:'?s| is| else is)? (?:waiting(?: for me)?|needs me|needs my (?:attention|ok))(?: (?:now|today|in my apps))?|(?:is )?(?:anything|something) (?:waiting|that needs me|needs me)(?: for me)?(?: today)?|what (?:should|do) i (?:need to )?do (?:first|next|now|today)|what needs doing)$/;
 const wordsOf = (list: string) => new RegExp(`^(?:${list.trim().split(/\s+/).join('|')})$`);
 const STOP = wordsOf(COMMON);
@@ -81,7 +92,7 @@ export function pickAsks(raw: string, slugs: string[]): Picked {
   const text = raw.slice(0, 400), q = bare(text);
   const mine = slugs.filter((s) => Object.hasOwn(LOOK, s));
   if (NEEDS_ME.test(q)) { const asks = mine.filter((s) => LOOK[s]!.soon).sort((a, b) => LOOK[a]!.soon!.rank - LOOK[b]!.soon!.rank).slice(0, most).map((slug) => ({ slug, ask: LOOK[slug]!.soon!.ask, name: '' })); return { asks, sure: asks.length > 0, needs: true }; }
-  const whole = one(text, mine), thinks = THINK.test(q);
+  const whole = one(text, mine), thinks = THINK.test(q) || DO.test(q);
   if (whole.length && whole.every((x) => x.ok)) return { asks: plain(whole), sure: !thinks };
   // Two questions in one breath: each part must be understood by itself.
   const parts = text.split(/,|;|\?|\band\b|\balso\b|\bthen\b/i).map((p) => p.trim()).filter((p) => p.length > 2), got = parts.length > 1 && parts.length <= most ? parts.map((p) => one(p, mine)) : [];
