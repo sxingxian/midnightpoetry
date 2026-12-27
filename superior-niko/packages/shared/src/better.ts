@@ -23,10 +23,10 @@ export function strength(g: Taken, first: string | undefined, model = ''): numbe
   return FIRST[first] ?? 1;
 }
 export interface Candidate { from: 'niko' | 'home'; strength: number; /** When it was last changed. */ at: number }
-/** The one to use of those that work, and why. `start`: how good Superior Niko's own start is; it stays when neither Niko has the thing on. */
+/** The one to use of those that work, and why, when there was a choice. `start`: how good Superior Niko's own start is; it stays when neither Niko has the thing on. */
 export function better<T extends Candidate>(all: T[], start: number): { best: T; why: string } | null {
   const [a, b] = [...all].sort((x, y) => y.strength - x.strength || y.at - x.at);
   if (!a || (!a.strength && start)) return null;
   const other = b && (b.from === 'home' ? 'the one at home' : 'the one in Niko');
-  return { best: a, why: !b ? (a.from === 'home' ? 'Follows Niko at home' : 'Follows Niko') : a.strength > b.strength ? `Better than ${other}` : `As good as ${other}, and changed later` };
+  return { best: a, why: !b ? '' : a.strength > b.strength ? `Better than ${other}` : `As good as ${other}, and changed later` };
 }

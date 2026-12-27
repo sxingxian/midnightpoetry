@@ -53,6 +53,10 @@ is made by itself the first time; there is nothing to set up. Each look wakes th
 
 **Link with Niko at home.** The other way round: the person gets a code here, on irori's page or the Mind page, and types it into irori. Their home's hub then sends their own sentences to `/api/home` (`routes/home.ts`), and answers about the home as far as they allow there; nothing here ever calls into a home. They are stored encrypted and offered one by one. No shared secret is needed. New links are off until Admin → Apps → Niko at home is switched on, which waits for irori's first release.
 
+**Following the settings of the linked Nikos.** Niko (over the link, `GET /api/link/settings`, asked for on linking and at most every three minutes while the app is in use) and Niko at home (sent by its hub, `PUT /api/home/settings`, when the person turned that on in irori) share which AI, voice, listening, picture and map services the person chose, with their keys, the weather place, and what Niko may do. `taken.ts` works out each setting on its own, by the rules in `packages/shared/src/better.ts`: one the person changed here is theirs until they press “Follow again” on the Mind page; else the stronger of the two that works from here, or the one changed last; else Superior Niko's own. For what Niko may do, the stricter wins. What is used is written where the person's own settings and keys are, so nothing else has to know. A link made before this shares notes only until a new code is used.
+
+**Smart without AI.** Questions about linked apps are understood by rules first (`packages/shared/src/mind.ts`: every word has to be known, else the AI is asked), and answered in the apps' own words when no AI may read them or none answers. A question added to `look.ts` needs its words in `HEAR` too; a test checks.
+
 ```
 apps/api         Cloudflare Worker (Hono): API, address routing, static files
 apps/app         The app (React). Superior Niko's own screens are in src/superior

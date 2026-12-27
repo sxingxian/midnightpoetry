@@ -742,7 +742,7 @@ await ok('settings: Niko at home is followed where it is better, and the stricte
   assert.deepEqual([(await engineOf()).permissions.draft, (await engineOf()).permissions.chatReply], [false, false]); assert.match((await itemOf('rules')).why, /stricter/);
   await sealHome({ brain: { set: { brains: ['key:h1'] }, keys: [KEY('h1', 'claude-haiku-5', 'sk-home-1')] } }); b = await itemOf('brain'); assert.equal(b.from, 'niko'); assert.equal(b.why, 'Better than the one at home');
   assert.ok(!(await mei.get('/engine/keys')).data.keys.some((k) => /from home/.test(k.label)), 'a key no longer used is gone');
-  await mei.del('/superior/home'); assert.equal((await itemOf('brain')).why, 'Follows Niko');
+  await mei.del('/superior/home'); b = await itemOf('brain'); assert.deepEqual([b.from, b.why], ['niko', '']);
 });
 await ok('settings: ending the link takes the keys away and puts back what was here', async () => {
   assert.equal((await mei.del('/superior/link')).status, 200); const e = await engineOf();

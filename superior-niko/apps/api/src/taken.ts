@@ -2,7 +2,7 @@
 // kept sealed; what is used is written where the person's own settings and keys already are, so everything else works as it
 // always did. A setting the person changes here is theirs: it is left alone until they ask to follow their Nikos again.
 import { and, eq, inArray, sql } from 'drizzle-orm';
-import { connections, linkedNikos, takenSettings, users, type Db } from '@niko/db';
+import { connections, homeNikos, linkedNikos, takenSettings, users, type Db } from '@niko/db';
 import { aiAllowed, better, brainKind, brainOption, brainOrder, cleanDataPrefs, hearOption, hearOrder, imageOption, imageOrder, KOKORO_VOICES, mapOption, mapOrder, NOT_CHAT, PROVIDERS, strength, TAKEN, TAKEN_LIST, TAKEN_NAME, thinkOrder, voiceOption, voiceOrder, WORKERS_VOICES, type EnginePrefs, type Taken } from '@niko/shared';
 import { offFor } from './access';
 import { loadKeys, saveKeys } from './brains';
@@ -135,7 +135,7 @@ export async function settle(env: Env, db: Db, userId: string): Promise<void> {
     const p = u.permissions as Record<string, unknown>, all = lent.filter((x) => x.groups.rules), next: Record<string, boolean> = {};
     for (const k of RULES) next[k] = all.length ? all.every((x) => x.groups.rules!.set[k] !== false) : before.permissions?.[k] !== false;
     const strict = all.find((x) => RULES.some((k) => x.groups.rules!.set[k] === false));
-    if (all.length) used.rules = { from: (strict ?? all[0]!).from, why: strict ? 'The stricter one, to be safe' : all.length > 1 ? 'Both of your Nikos say the same' : `Follows ${all[0]!.from === 'home' ? 'Niko at home' : 'Niko'}` };
+    if (all.length) used.rules = { from: (strict ?? all[0]!).from, why: strict ? 'The stricter one, to be safe' : '' };
     if (RULES.some((k) => (p[k] !== false) !== next[k])) await db.update(users).set({ permissions: sql`${users.permissions} || ${JSON.stringify(next)}::jsonb` }).where(eq(users.id, userId));
   }
   if (drop.length || Object.keys(patch).length) await db.update(users).set({ engine: sql`(${users.engine} - ${`{${drop.join(',')}}`}::text[]) || ${JSON.stringify(patch)}::jsonb` }).where(eq(users.id, userId));
@@ -177,8 +177,8 @@ const PLAIN: Record<string, string> = { 'workers-ai': 'Built in', workers: 'Buil
 const NONE: Partial<Record<Taken, string>> = { think: 'The same as for everyday questions', hear: 'Your device', voice: 'Your device', image: 'Off', map: 'OpenStreetMap' };
 /** For the page: each setting, what it is now, and whose it is. */
 export async function takenPage(env: Env, db: Db, userId: string) {
-  const [row, [u], [link]] = await Promise.all([rowOf(db, userId), db.select().from(users).where(eq(users.id, userId)).limit(1), db.select({ at: linkedNikos.linkedAt }).from(linkedNikos).where(eq(linkedNikos.userId, userId)).limit(1)]);
-  if (!row || !u || (!row.niko && !row.home)) return { on: false, notesOnly: !!link, items: [], news: [] };
+  const [row, [u], [link], [home]] = await Promise.all([rowOf(db, userId), db.select().from(users).where(eq(users.id, userId)).limit(1), db.select({ at: linkedNikos.linkedAt }).from(linkedNikos).where(eq(linkedNikos.userId, userId)).limit(1), db.select({ t: homeNikos.tokenHash }).from(homeNikos).where(eq(homeNikos.userId, userId)).limit(1)]), homeOff = !!home?.t && !row?.home;
+  if (!row || !u || (!row.niko && !row.home)) return { on: false, notesOnly: !!link, homeOff, items: [], news: [] };
   const used = row.used as Partial<Record<Taken, Used>>, own = row.own as Taken[], names = new Map<string, string>();
   for (const s of STORES) for (const k of await s.load(env, db, userId) as AnyKey[]) names.set(s.prefix + k.id, `${k.label.replace(/ \(from [^)]*\)$/, '')}${k.model && !k.label.includes(k.model) ? `, ${k.model}` : ''}`);
   const value = (g: Taken) => {
@@ -186,6 +186,6 @@ export async function takenPage(env: Env, db: Db, userId: string) {
     if (g === 'rules') { const p = u.permissions as Record<string, unknown>, no = [p.draft === false && 'draft replies', p.chatReply === false && 'reply in chats', p.files === false && 'send files'].filter(Boolean); return no.length ? `Doesn’t ${no.join(', or ')}` : 'Drafts, replies in chats, and files'; }
     const first = ORDER[g]!(u.engine)[0]; return first ? names.get(first) ?? PLAIN[first] ?? 'Included with your plan' : NONE[g] ?? 'Not set';
   };
-  return { on: true, notesOnly: !!link && !row.niko, news: row.news, items: TAKEN.map((g) => ({ key: g, name: TAKEN_NAME[g], value: value(g), from: used[g]?.from ?? (own.includes(g) ? 'here' : 'start'), why: used[g]?.why ?? '' })) };
+  return { on: true, notesOnly: !!link && !row.niko, homeOff, news: row.news, items: TAKEN.map((g) => ({ key: g, name: TAKEN_NAME[g], value: value(g), from: used[g]?.from ?? (own.includes(g) ? 'here' : 'start'), why: used[g]?.why ?? '' })) };
 }
 export const newsSeen = (db: Db, userId: string) => db.update(takenSettings).set({ news: [] }).where(eq(takenSettings.userId, userId));
