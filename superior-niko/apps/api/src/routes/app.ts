@@ -291,6 +291,8 @@ app.get('/connections', async (c) => {
       configured: p.kind !== 'oauth' || (!!p.app && apps.has(p.app)),
       label: (linked.get(p.id) as any)?.label ?? null,
       values: (linked.get(p.id) as any)?.values ?? null,
+      // Only whether a key is saved, never the key.
+      hasKey: p.id === 'self-hosted-ai' ? !!(linked.get(p.id) as any)?.hasKey : undefined,
       readsGroups: p.id === 'telegram-bot' ? (linked.get(p.id) as any)?.readsGroups ?? null : undefined,
     })),
     apps: APPS.map((a) => ({
@@ -394,6 +396,7 @@ app.post('/connections/:provider', async (c) => {
   } catch (e) { return c.json({ error: (e as Error).message }, 400); }
   const meta: Record<string, unknown> = { values: shownValues(def, secret) };
   if (isImapProvider(def.id)) meta.label = secret.email || secret.username;
+  if (def.id === 'self-hosted-ai') meta.hasKey = !!secret.apiKey;
   const id = crypto.randomUUID();
   if (def.id === 'telegram-bot') {
     secret.hookSecret = randomToken(24);
@@ -409,9 +412,30 @@ app.post('/connections/:provider', async (c) => {
   const db = c.get('db');
   await db.delete(connections).where(and(eq(connections.userId, u.id), eq(connections.provider, def.id)));
   await db.insert(connections).values({ id, userId: u.id, provider: def.id, secretEnc: await seal(c.env.ENCRYPTION_KEY, secret), meta });
+  if (def.id === 'self-hosted-ai') await endServerRest(db, u);
   await audit(c, 'connection.linked', { provider: def.id }, u.id);
   // The signing secret is shown once so the user can paste it into their automation tool.
   return c.json({ ok: true, inboundUrl: meta.inboundUrl ?? null, signingSecret: secret.signingSecret ?? null });
+});
+
+/** A changed model server is tried again at once, as a changed AI key is. */
+async function endServerRest(db: Db, u: { id: string; engine: unknown }) {
+  const engine = u.engine as EnginePrefs;
+  if (!engine.rest?.['self-hosted-ai']) return;
+  const rest = { ...engine.rest }; delete rest['self-hosted-ai'];
+  await db.update(users).set({ engine: { ...engine, rest } as any }).where(eq(users.id, u.id));
+}
+
+// Removes the model server's key and keeps its address and model (a blank key on saving means "keep it").
+app.delete('/connections/self-hosted-ai/key', async (c) => {
+  const u = c.get('user'), db = c.get('db');
+  const row = (await db.select().from(connections).where(and(eq(connections.userId, u.id), eq(connections.provider, 'self-hosted-ai'))).limit(1))[0];
+  if (!row) return c.json({ ok: true });
+  const secret = await unseal<Record<string, string>>(c.env.ENCRYPTION_KEY, row.secretEnc);
+  await db.update(connections).set({ secretEnc: await seal(c.env.ENCRYPTION_KEY, { ...secret, apiKey: '' }), meta: { ...(row.meta as Record<string, unknown>), hasKey: false }, updatedAt: new Date() }).where(eq(connections.id, row.id));
+  await endServerRest(db, u);
+  await audit(c, 'connection.key-removed', { provider: 'self-hosted-ai' }, u.id);
+  return c.json({ ok: true });
 });
 
 // Telegram: re-point the bot at Niko (picks up new update types) and re-check its group privacy setting.

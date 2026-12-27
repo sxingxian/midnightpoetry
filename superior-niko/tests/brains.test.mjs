@@ -103,6 +103,12 @@ await ok('a successful test clears that brain’s rest', async () => {
   await testEntry(workersOk, fakeDb, user({ brains: ['key:aaaa'], rest: { 'key:aaaa': { until: Date.now() + 60_000, why: 'limit' } } }), 'key:aaaa', 'fast');
   assert.deepEqual(store.engineWrites.at(-1).rest, {});
 });
+await ok('a server that redirects is refused, so its key goes nowhere else', async () => {
+  const saved = globalThis.fetch; let how;
+  globalThis.fetch = async (_u, init) => { how = init.redirect; return new Response(null, { status: 307, headers: { location: 'https://elsewhere.example/v1' } }); };
+  try { await assert.rejects(testEntry({}, fakeDb, user({}), 'key:aaaa'), /redirect/); } finally { globalThis.fetch = saved; }
+  assert.equal(how, 'manual');
+});
 await ok('a model the provider rejects is a setting to fix, and its own message is kept for the owner', async () => {
   const saved = globalThis.fetch;
   globalThis.fetch = async () => new Response(JSON.stringify({ error: { message: 'The model `meta-llama/llama-prompt-guard-2-22m` does not support chat completions', type: 'invalid_request_error' } }), { status: 400 });

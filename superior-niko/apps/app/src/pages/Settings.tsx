@@ -29,7 +29,7 @@ function useMedia(q: string) {
   return on;
 }
 
-type Prov = ProviderDef & { linked: boolean; configured: boolean; label: string | null; values?: Record<string, string> | null; readsGroups?: boolean | null };
+type Prov = ProviderDef & { linked: boolean; configured: boolean; label: string | null; values?: Record<string, string> | null; hasKey?: boolean; readsGroups?: boolean | null };
 type MyApp = AppDef & { configured: boolean; hint: string | null; uses: string[]; eventsUrl: string | null };
 type Note = { ok: boolean; text: string } | null;
 
@@ -92,14 +92,16 @@ export function NoteLine({ note }: { note: Note }) {
 function useLinks() {
   const [linked, setLinked] = useState<Record<string, boolean>>({});
   const [values, setValues] = useState<Record<string, Record<string, string>>>({});
+  const [serverKey, setServerKey] = useState(false);
   const [ready, setReady] = useState(false);
   const load = useCallback(() => api<{ providers: Prov[] }>('/connections?all=1').then((r) => {
     setLinked(Object.fromEntries(r.providers.map((p) => [p.id, p.linked])));
     setValues(Object.fromEntries(r.providers.filter((p) => p.linked && p.values).map((p) => [p.id, p.values!])));
+    setServerKey(r.providers.some((p) => p.id === 'self-hosted-ai' && p.hasKey));
     setReady(true);
   }).catch(() => undefined), []);
   useEffect(() => { void load(); }, [load]);
-  return { linked, values, ready, reload: load };
+  return { linked, values, serverKey, ready, reload: load };
 }
 
 // ---------------------------------------------------------------- connections
@@ -660,7 +662,7 @@ function imageRestLine(r: BrainRest | undefined): string {
 export function Engine() {
   const { me, refreshMe } = useNiko();
   const { usage, reload: reloadUsage } = useUsage();
-  const { linked, values, ready, reload } = useLinks();
+  const { linked, values, serverKey, ready, reload } = useLinks();
   const [e, setE] = useState<EnginePrefs | null>(null);
   const [order, setOrder] = useState<BrainEntry[]>([]);
   // The Thinking brains, in order, and when Niko uses them.
@@ -668,7 +670,7 @@ export function Engine() {
   const [deeper, setDeeper] = useState<'auto' | 'ask' | 'never'>('auto');
   const [keys, setKeys] = useState<KeyDraft[]>([]);
   const [open, setOpen] = useState<string | null>(null);
-  const [self, setSelf] = useState({ baseUrl: '', model: '' });
+  const [self, setSelf] = useState({ baseUrl: '', model: '', apiKey: '' });
   const [note, setNote] = useState<Note>(null);
   const [busy, setBusy] = useState('');
   const [dirty, setDirty] = useState<Record<string, boolean>>({});
@@ -695,7 +697,7 @@ export function Engine() {
   useEffect(() => {
     if (!ready) return;
     const s = values['self-hosted-ai'];
-    if (s && !dirty.self) setSelf({ baseUrl: s.baseUrl ?? '', model: s.model ?? '' });
+    if (s && !dirty.self) setSelf({ baseUrl: s.baseUrl ?? '', model: s.model ?? '', apiKey: '' });
     const si = values['self-hosted-image'];
     if (si && !dirty.iself) setISelf({ baseUrl: si.baseUrl ?? '', model: si.model ?? '', apiKey: '' });
   }, [ready, values]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -748,6 +750,17 @@ export function Engine() {
     } catch (x: any) { setNote({ ok: false, text: x.message }); }
   };
 
+  const removeServerKey = async () => {
+    if (confirm !== 'self') { setConfirm('self'); return; }
+    setConfirm(''); setNote(null);
+    try { await api('/connections/self-hosted-ai/key', { method: 'DELETE' }); await Promise.all([refreshMe(), reload()]); setNote({ ok: true, text: 'Key removed.' }); }
+    catch (x: any) { setNote({ ok: false, text: x.message }); }
+  };
+  // A saved key is only sent to the address it was saved with (the server drops it when the address changes).
+  const originOf = (v: string) => { try { return new URL(v.trim()).origin; } catch { return ''; } };
+  const keyMoved = serverKey && originOf(self.baseUrl) !== originOf(values['self-hosted-ai']?.baseUrl ?? '');
+  const keyKept = serverKey && !keyMoved;
+
   const save = async () => {
     setNote(null); setBusy('save');
     try {
@@ -766,7 +779,7 @@ export function Engine() {
       // Saved keys are kept in the page at once, so a problem further on never saves them twice.
       setKeys(kept); setOrder(next);
       setDirty((d) => Object.fromEntries(Object.entries(d).filter(([k]) => !savedIds.has(k))));
-      if (dirty.self && self.baseUrl.trim()) await api('/connections/self-hosted-ai', { body: { baseUrl: self.baseUrl, model: self.model } });
+      if (dirty.self && self.baseUrl.trim()) await api('/connections/self-hosted-ai', { body: self });
       if (next.includes('self-hosted-ai') && okBrain('self-hosted-ai') && !linked['self-hosted-ai'] && !self.baseUrl.trim()) throw new Error('Add your model server’s address, or switch it off.');
       // Image keys, the same way.
       let iNext = [...iOrder];
@@ -785,6 +798,7 @@ export function Engine() {
       const ml = mapLists.current;
       await api('/me', { method: 'PATCH', body: { engine: { brains: next, think: tOrder.filter((b) => !b.startsWith('key:') || !isNew(b.slice(4))), deeper, model: e.model, images: iNext, ...(ml?.dirty ? { maps: ml.maps, mapCountries: ml.mapCountries } : {}) } } });
       ml?.saved();
+      setSelf((v) => ({ ...v, apiKey: '' }));
       setISelf((v) => ({ ...v, apiKey: '' }));
       setDirty({});
       setOpen((o) => (o && isNew(o.slice(4)) ? null : o));
@@ -822,8 +836,16 @@ export function Engine() {
         <div className="eng-fields">
           <label className="fld"><span className="k">Server address</span><input className="in" type="url" placeholder="https://" value={self.baseUrl} onChange={(x) => editSelf({ baseUrl: x.target.value })} /></label>
           <label className="fld"><span className="k">Model name · optional</span><input className="in" type="text" value={self.model} onChange={(x) => editSelf({ model: x.target.value })} /></label>
-          {testBtn(b, !!linked['self-hosted-ai'])}
         </div>
+        <div className="eng-fields">
+          <label className="fld"><span className="k">API key · optional</span><input className="in" type="password" autoComplete="off" aria-describedby="self-key-hint" placeholder={keyKept ? 'Saved · type to replace' : 'Paste key'} value={self.apiKey} onChange={(x) => editSelf({ apiKey: x.target.value })} /></label>
+          {testBtn(b, !!linked['self-hosted-ai'])}
+          {serverKey && <button type="button" className={'bt' + (confirm === 'self' ? ' danger' : '')} onClick={removeServerKey} onBlur={() => confirm === 'self' && setConfirm('')} disabled={!!busy}>{confirm === 'self' ? 'Tap again to remove' : 'Remove key'}</button>}
+        </div>
+        <p id="self-key-hint" className={'hint' + (self.apiKey.trim() || keyKept ? '' : ' vrow-warn')} aria-live="polite">{self.apiKey.trim() ? 'Stored encrypted and sent only to this address. Your server has to check it.'
+          : keyKept ? 'Your key is saved. Leave this blank to keep it.'
+          : keyMoved ? 'You changed the address, so your saved key won’t be sent to it. Paste the key for this one.'
+          : 'Without a key, anyone who finds this address may be able to use your server.'}</p>
         <p className="hint">Any server with an OpenAI-compatible chat API, such as Ollama or LM Studio. It needs a public https address; Cloudflare Tunnel is a free way to give one to a NAS.</p>
       </div>
     );
