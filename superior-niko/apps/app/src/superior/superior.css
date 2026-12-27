@@ -12,7 +12,7 @@ button,input,textarea{font:inherit;color:inherit}button{cursor:pointer;transitio
 @media(hover:hover){.sn-b:hover{background:rgba(206,222,255,.14)}.sn-b.sn-p:hover{background:#fff}}
 .sn-m,.sn-you{color:var(--mut)}.sn-s{font-size:14px}
 .sn-gl,.sn-wires{position:fixed;inset:0;width:100%;height:100%}.sn-gl{z-index:-2}.sn-wires{z-index:-1;fill:none;pointer-events:none}
-&.sn-flat{background:radial-gradient(circle at 50% 38%,#2a4a86,#0a0d1c 34%,#030305 70%) fixed}
+&.sn-flat{background:radial-gradient(circle at 50% 38%,#2a4a86,#0a0d1c 34%,#030305 70%) fixed;.sn-wires{display:none}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 header{position:relative;z-index:3;display:flex;align-items:center;gap:4px;padding:14px max(16px,3vw)}
 header b{font-weight:500;letter-spacing:.42em;font-size:15px}

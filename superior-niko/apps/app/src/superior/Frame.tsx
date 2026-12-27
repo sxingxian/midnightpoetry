@@ -133,7 +133,7 @@ export function Frame() {
 
   // ---------------------------------------------------------------- the orbit
   useEffect(() => {
-    const o = createOrbit({ canvas: canvas.current!, wires: wires.current!, slot: () => root.current?.querySelector('.sn-well, .sn-slot'), scrollTop: () => root.current?.scrollTop ?? 0, onLost: () => setFlat(true) });
+    const o = createOrbit({ canvas: canvas.current!, wires: wires.current!, slot: () => root.current?.querySelector('.sn-well, .sn-slot'), scrollTop: () => root.current?.scrollTop ?? 0, onLost: () => setFlat(true), onBack: () => setFlat(false) });
     setOrbit(o);
     return () => o.stop();
   }, []);

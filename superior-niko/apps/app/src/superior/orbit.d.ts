@@ -13,4 +13,4 @@ export interface Orbit {
   tint(rgb: [number, number, number] | null): void;
   stop(): void;
 }
-export declare function createOrbit(o: { canvas: HTMLCanvasElement; wires: SVGSVGElement; slot: () => Element | null | undefined; onLost?: () => void; scrollTop?: () => number; sats?: boolean }): Orbit;
+export declare function createOrbit(o: { canvas: HTMLCanvasElement; wires: SVGSVGElement; slot: () => Element | null | undefined; onLost?: () => void; /** Drawn again after being lost. */ onBack?: () => void; scrollTop?: () => number; sats?: boolean }): Orbit;

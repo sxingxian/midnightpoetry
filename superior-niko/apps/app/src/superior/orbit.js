@@ -59,13 +59,13 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 const mix = (a, b, k) => a + (b - a) * k;
 
-export function createOrbit({ canvas, wires, slot, onLost, scrollTop = () => 0, sats: showSats = true }) {
+export function createOrbit({ canvas, wires, slot, onLost, onBack, scrollTop = () => 0, sats: showSats = true }) {
   const g = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
   let P = null, W = 0, H = 0, dpr = 1, t = 0, flow = 0, last = performance.now(), peek = null, level = 0, mode = 'idle', slow = 0, cap = Math.min(devicePixelRatio || 1, 2);
   const w = { idle: 1, listening: 0, thinking: 0, speaking: 0 }, pos = { x: innerWidth / 2, y: innerHeight * .45, sc: 60, tilt: .5, pit: .43, r: R }, tint = { c: [.6, .8, 1], a: 0, to: [.6, .8, 1], ta: 0 }, ptr = { x: 0, y: 0, tx: 0, ty: 0 };
   const sats = [{ id: 'linked-niko', name: 'Niko', hex: '#86d9f2', side: -1 }, { id: 'home-niko', name: 'Niko at home', hex: '#ffcf70', side: 1 }].map((x) => ({ ...x, rgb: rgb(x.hex), on: 0, live: showSats ? 1 : 0, linked: false }));
   let nodes = [], shape = '', lit = [], links = [], first = true, raf = 0;
-  if (g) {
+  const build = () => {
     const prog = (v, f) => { const p = g.createProgram(); for (const [k, s] of [[g.VERTEX_SHADER, v], [g.FRAGMENT_SHADER, f]]) { const o = g.createShader(k); g.shaderSource(o, s); g.compileShader(o); if (!g.getShaderParameter(o, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(o)); g.attachShader(p, o); } g.linkProgram(p); const u = {}; return { p, u: (n) => u[n] ??= g.getUniformLocation(p, n), a: (n) => g.getAttribLocation(p, n) }; };
     try {
       P = { bg: prog(QUAD_V, BG_F), core: prog(QUAD_V, CORE_F), line: prog(LINE_V, LINE_F), dust: prog(DUST_V, DUST_F), q: g.createBuffer(), l: g.createBuffer(), d: g.createBuffer() };
@@ -73,10 +73,13 @@ export function createOrbit({ canvas, wires, slot, onLost, scrollTop = () => 0, 
       const N = 620, a = new Float32Array(N * 4); for (let i = 0; i < N; i++) { const th = Math.random() * TAU, rr = 1.6 + Math.random() ** .7 * 9; a.set([Math.cos(th) * rr * 1.3, Math.sin(th) * rr * .8, (Math.random() - .5) * 11, Math.random() ** 2], i * 4); }
       g.bindBuffer(g.ARRAY_BUFFER, P.d); g.bufferData(g.ARRAY_BUFFER, a, g.STATIC_DRAW); P.n = N;
     } catch (e) { console.warn(e); P = null; }
-  }
-  if (!P) { canvas.hidden = true; onLost?.(); }
-  const lost = () => { P = null; canvas.hidden = true; onLost?.(); };
-  canvas.addEventListener('webglcontextlost', lost);
+  };
+  const gone = () => { P = null; canvas.hidden = true; onLost?.(); };
+  // Phones take the drawing's memory back while the app is in the background. preventDefault asks for it again; then everything is made anew.
+  const lost = (e) => { e.preventDefault(); gone(); }, back = () => { build(); if (P) { canvas.hidden = false; onBack?.(); } };
+  if (g) build();
+  if (!P) gone();
+  canvas.addEventListener('webglcontextlost', lost); canvas.addEventListener('webglcontextrestored', back);
   const move = (e) => { if (e.pointerType === 'mouse') { ptr.tx = e.clientX / innerWidth * 2 - 1; ptr.ty = e.clientY / innerHeight * 2 - 1; } };
   addEventListener('pointermove', move);
 
@@ -174,6 +177,6 @@ export function createOrbit({ canvas, wires, slot, onLost, scrollTop = () => 0, 
     set(list) { const old = Object.fromEntries(nodes.map((x) => [x.id, x.on])); nodes = list.map((a) => ({ ...a, on: old[a.id] ?? 0, rgb: rgb(a.hex) })); shape = ''; },
     light(ids) { lit = ids; }, links(l) { links = l; }, mode(m) { mode = m; }, peek(id) { peek = id; }, linked(id, on) { const q = sats.find((x) => x.id === id); if (q) q.linked = on; },
     tint(c) { tint.ta = c ? 1 : 0; if (c) tint.to = c; },
-    stop() { cancelAnimationFrame(raf); removeEventListener('pointermove', move); canvas.removeEventListener('webglcontextlost', lost); },
+    stop() { cancelAnimationFrame(raf); removeEventListener('pointermove', move); canvas.removeEventListener('webglcontextlost', lost); canvas.removeEventListener('webglcontextrestored', back); },
   };
 }
