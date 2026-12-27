@@ -16,7 +16,7 @@ import { appsFor, homeLinkOn, text } from '../studio';
 import { readPass } from '../mcpTools';
 import { linkZyra, stopChanges, unlinkZyra, zyraLink, zyraOf, ZyraProblem } from '../zyra';
 import { resumeZyra, runZyra, zyraPass } from '../zyraChange';
-import { AppProblem, linkLook, lookLinks, looksInto, unlinkLook } from '../look';
+import { AppProblem, drawCard, linkLook, lookLinks, looksInto, unlinkLook } from '../look';
 import { linkZia, runZia, unlinkZia, ziaChanges, ziaLink, ziaOf } from '../zia';
 import { iroriOf, runIrori } from '../irori';
 import { askHome, endLine } from '../homeLine';
@@ -78,6 +78,19 @@ superior.put('/apps/:slug/key', async (c) => {
   await stopChanges(c.get('db'), u.id);
   await audit(c, 'superior.changes_off', { slug: 'zyra' }, u.id);
   return c.json({ ok: true });
+});
+// Today's card in Astro, from the face-down card the person tapped. Only their tap gets here: no answer of the AI's can.
+superior.post('/apps/astro/draw', async (c) => {
+  const u = c.get('user'), db = c.get('db'), { spot } = await c.req.json<{ spot?: unknown }>().catch(() => ({} as { spot?: unknown }));
+  if (typeof spot !== 'number' || !(spot >= 0 && spot < 1)) return c.json({ error: 'Pick a card.' }, 400);
+  if (await tooMany(c, 'superior-change:' + u.id, 60, 15)) return c.json({ error: 'That’s a lot at once. Try again in a little while.' }, 429);
+  const link = looksInto(await mine(c), 'astro') ? (await lookLinks(db, u.id)).find((l) => l.slug === 'astro') : undefined;
+  if (!link) return c.json({ error: 'Link Astro first, on its page in Apps.' }, 409);
+  try {
+    const { say, rows, more } = await drawCard(c.env, link, spot);
+    await audit(c, 'superior.card_drawn', { slug: 'astro' }, u.id);
+    return c.json({ say, rows, more });
+  } catch (e) { if (!(e instanceof AppProblem)) throw e; if (e.ended) await unlinkLook(c.env, db, link, false); return c.json({ error: e.message }, 409); }
 });
 // A prepared change in another app: `next` goes on with a choice from a list or makes the card to move a shift back; `run` does
 // what a card says. Both only with the server's own pass for these values, for this person, in time; `run` once.
@@ -269,7 +282,7 @@ superior.get('/home', async (c) => {
 
 // ---------------------------------------------------------------- Activity: this person's own entries, in plain words
 const SAID: Record<string, string> = {
-  'superior.open': 'Opened', 'superior.app_on': 'Switched on', 'superior.app_off': 'Switched off', 'superior.app_linked': 'Let Niko read', 'superior.app_unlinked': 'Stopped Niko reading', 'superior.changes_on': 'Let Niko prepare changes in', 'superior.changes_off': 'Stopped Niko changing', 'superior.shift_moved': 'You moved a shift in', 'superior.shift_added': 'You added a shift in', 'superior.changed': 'You made a change in', 'superior.read': 'Looked something up in', 'superior.watch': 'Checked what’s coming up in', 'superior.alerts_on': 'Turned on alerts on a device', 'superior.alerts_off': 'Turned off alerts on a device', 'superior.kept': 'Kept a note from Niko', 'superior.declined': 'Turned down a note from Niko',
+  'superior.open': 'Opened', 'superior.app_on': 'Switched on', 'superior.app_off': 'Switched off', 'superior.app_linked': 'Let Niko read', 'superior.app_unlinked': 'Stopped Niko reading', 'superior.changes_on': 'Let Niko prepare changes in', 'superior.changes_off': 'Stopped Niko changing', 'superior.shift_moved': 'You moved a shift in', 'superior.shift_added': 'You added a shift in', 'superior.changed': 'You made a change in', 'superior.card_drawn': 'You drew today’s card in', 'superior.read': 'Looked something up in', 'superior.watch': 'Checked what’s coming up in', 'superior.alerts_on': 'Turned on alerts on a device', 'superior.alerts_off': 'Turned off alerts on a device', 'superior.kept': 'Kept a note from Niko', 'superior.declined': 'Turned down a note from Niko',
   'superior.linked': 'Linked Niko', 'superior.unlinked': 'Ended the link with Niko', 'superior.home_linked': 'Linked Niko at home', 'superior.home_unlinked': 'Ended the link with Niko at home', 'signup.joined': 'Joined Superior Niko', 'invite.accepted': 'Joined from an invite',
 };
 superior.get('/activity', async (c) => {

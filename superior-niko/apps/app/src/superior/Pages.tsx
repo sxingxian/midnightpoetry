@@ -81,8 +81,8 @@ function Look({ app: a }: { app: App }) {
       </>}
       {err && <p className="err" role="alert">{err}</p>}
       <h3 className="sn-gap">What Niko may see</h3>
-      <Rows items={k.asks.map((x): [string, string, string] => [x.label, x.note, 'Look'])} />
-      <Never items={[...k.never, 'Changing, sending or paying anything']} />
+      <Rows items={[...k.asks.map((x): [string, string, string] => [x.label, x.note, 'Look']), ...(k.next?.draw ? [['Draw today’s card', 'It goes in your journal', 'When you tap one'] as [string, string, string]] : [])]} />
+      <Never items={[...k.never, k.next?.draw ? 'Changing or deleting anything, or paying' : 'Changing, sending or paying anything']} />
       <AiNote name={k.name} />
       {linked && <div className="sn-row"><button className="sn-b" disabled={busy} onClick={() => void act('DELETE', `${k.name} is unlinked. What it told me is gone from our conversation.`)}>End the link</button></div>}
     </section>

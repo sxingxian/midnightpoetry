@@ -16,6 +16,7 @@ import { BrowserPanel } from '../browser/BrowserPanel';
 import { keepAlerts } from './Alerts';
 import { NextStep, stepsFor, useFacts, type Waiting } from './Ahead';
 import { ChangeCard, type Found } from './Change';
+import { More } from './More';
 import { createOrbit, type Orbit } from './orbit.js';
 import './superior.css';
 
@@ -98,6 +99,9 @@ export function Frame() {
   const [told, setTold] = useState('');
   const [focus, setFocus] = useState(false);
   const [show, setShow] = useState(false);
+  // On a phone only the suggestions that fit are shown; the rest open with More.
+  const [all, setAll] = useState(false);
+  useEffect(() => setAll(false), [pathname, n.reply]);
   // The pages' menu on small screens. Going somewhere, Esc or a tap anywhere else closes it.
   const [menu, setMenu] = useState(false), menuBtn = useRef<HTMLButtonElement>(null);
   useEffect(() => setMenu(false), [pathname]);
@@ -249,15 +253,15 @@ export function Frame() {
     if (first !== 'aloud' || !showNext || !see.ready || !sayKey || n.mode !== 'idle' || h < 7 || h >= 22 || document.visibilityState !== 'visible' || saidFirst().includes(sayKey)) return;
     if (n.speakUp(`${ahead.hi} ${ahead.step?.text ?? ''}`.trim(), (ahead.own || !!ahead.step?.own) && !n.me?.permissions?.appsToAi)) try { sessionStorage.setItem(SAID, JSON.stringify([...saidFirst().slice(-50), sayKey])); } catch { /* private mode */ }
   }, [first, showNext, sayKey, n.mode, see.now]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A card stays up when the answer to it was only "yes": it still waits for the tap.
+  const mineNow = !!found && found.for === said, pending = !!found && found.change?.kind === 'card' && !mineNow && !!n.reply && justYes(asked);
   // An answer can end with what to do next: its own, or else the step waiting on Home.
-  const onward = !n.reply || thinking ? null : got?.next && got.text === n.reply ? { label: got.next.label, go: () => act(got.next!.do) } : first !== 'ask' && see.facts && ahead.step ? { label: `Next: ${ahead.step.text.replace(/\.$/, '')}`, go: () => { setLater(new Set([...later, ahead.step!.key])); ahead.step!.go(); } } : null;
+  const onward = !n.reply || thinking || (mineNow && found.more) ? null : got?.next && got.text === n.reply ? { label: got.next.label, go: () => act(got.next!.do) } : first !== 'ask' && see.facts && ahead.step ? { label: `Next: ${ahead.step.text.replace(/\.$/, '')}`, go: () => { setLater(new Set([...later, ahead.step!.key])); ahead.step!.go(); } } : null;
 
   const off = n.me?.aiOff ?? [];
   const sights = (['camera', 'screen', 'photo'] as const).filter((k) => aiAllowed(off, `ag:sight:${k}`) && (k === 'photo' || (k === 'camera' ? canUseCamera() : canShareScreen())));
   const more = (app ? apps.filter((x) => x.on && x.slug !== app.slug && x.group === app.group) : apps.filter((x) => x.on)).slice(0, 2).map((x) => `Open ${x.name}`);
-  const chips = home ? [...(apps.some((x) => x.on && x.stories) ? ['Read me a bedtime story'] : []), 'Brief me', 'What have you learned?', 'What can you open?', ...more, 'What can you do?'] : app ? [...more, 'Home'] : ['Brief me', 'What can you do?', 'Home'];
-  // A card stays up when the answer to it was only "yes": it still waits for the tap.
-  const mineNow = !!found && found.for === said, pending = !!found && found.change?.kind === 'card' && !mineNow && !!n.reply && justYes(asked);
+  const chips = home ? ['Brief me', ...(apps.some((x) => x.on && x.stories) ? ['Bedtime story'] : []), 'What can you do?', 'What have you learned?', 'What can you open?', ...more] : app ? [...more, 'Home'] : ['Brief me', 'What can you do?', 'Home'];
   const shared: Shared = { apps, linked: !!data?.linked, ready: !!data, mind, mindError, reload, loadMind, open, tell: (t) => { n.dismissReply(); setAsked(''); setTold(t); } };
   const tone = app ? { '--h': hue(app.hex).toFixed(0), '--s': `${Math.max(30, Math.min(95, sat(app.hex))).toFixed(0)}%` } as CSSProperties : undefined;
   return (
@@ -265,7 +269,7 @@ export function Frame() {
       <canvas ref={canvas} className="sn-gl" aria-hidden="true" /><svg ref={wires} className="sn-wires" aria-hidden="true" />
       <header>
         <b><span className="sn-sup">SUPERIOR </span>NIKO</b>
-        <span className="sn-note">{days > 0 && <Link to="/account">Free trial, {days} {days === 1 ? 'day' : 'days'} left</Link>}</span>
+        <span className="sn-note">{days > 0 && <Link to="/account"><span className="sn-long">Free trial, </span>{days} {days === 1 ? 'day' : 'days'} left</Link>}</span>
         {!locked && <>
           <button ref={menuBtn} className="sn-menu" aria-label="Menu" aria-expanded={menu} aria-controls="sn-pages" onClick={() => setMenu(!menu)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16" /><path d="M4 12h16" /><path d="M4 18h16" /></svg></button>
           <nav id="sn-pages" aria-label="Pages">{PAGES.map(([to, label], i) => <NavLink key={to} to={to} end={to !== '/apps'} className="sn-b" style={{ '--i': i } as CSSProperties} onClick={(e) => { e.preventDefault(); setMenu(false); goTo(to); }}>{to === '/mind' && offers ? `Mind (${offers})` : label}</NavLink>)}<Link to="/account" className="sn-b sn-set" style={{ '--i': PAGES.length } as CSSProperties} aria-label="Settings"><Icon name="user" size={19} /><span className="sn-setl">Settings</span></Link></nav>
@@ -287,6 +291,7 @@ export function Frame() {
                 {n.reply && n.steps.length > 0 && !thinking && <p className="sn-you sn-s">{[...new Set(n.steps)].join(', ')}</p>}
                 {said && <Said text={said} />}
                 {mineNow && found.rows.length > 0 && <div className="sn-card"><Rows items={found.rows} /></div>}
+                {mineNow && found.more && <More key={found.for} m={found.more} app={apps.find((x) => x.on && x.slug === found.more!.slug)} onDrawn={(d) => { setFound({ for: d.say, rows: d.rows, more: d.more }); n.answer(asked, d.say, !n.me?.permissions?.appsToAi); }} />}
                 {(mineNow || pending) && (found.change || found.back) && <ChangeCard key={found.for + (found.back ?? '')} f={found} show={showChange} />}
                 {n.reply && n.voiceProblem && <p className="sn-you sn-s">Your first voice couldn’t speak, so I used the next one. <Link to="/voice">Voice settings</Link></p>}
                 {(mineNow || pending) && found.change ? null : n.reply ? <ResumeRow /> : !thinking && note && <div className="sn-card sn-note">{note}</div>}
@@ -302,11 +307,11 @@ export function Frame() {
       <GlanceStack wide={innerWidth > 900} />
       {!locked && <div className="sn-bar"><div>
         {show && <ShowMenu kinds={sights} leaving={false} onPick={(k, f) => { setShow(false); void n.showNiko(k, f); }} onClose={() => setShow(false)} />}
-        <div className="sn-chips">
+        <div className={'sn-try' + (all ? ' sn-all' : '')}><div className="sn-chips">
           {n.quiet && <button className="sn-b" onClick={() => n.setQuiet(false)}>Read answers aloud</button>}
           {chips.map((t) => <button key={t} className="sn-b" onClick={() => void n.ask(t)}>{t}</button>)}
           {home && (n.sight || sights.length > 0) && <button className="sn-b" onClick={() => (n.sight ? n.stopShowing() : setShow(!show))} aria-expanded={n.sight ? undefined : show}>{n.sight ? 'Stop showing Niko' : 'Show Niko something'}</button>}
-        </div>
+        </div><button className="sn-b sn-moreb" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Less' : 'More'}</button></div>
         {hint && <p className={'sn-hint' + (hint.kind ? ` sn-${hint.kind}` : '')} role="status">{hint.text}</p>}
         <div className="sn-askw" ref={askw}><i className="sn-glow" aria-hidden="true"><i /></i>
           <form className="sn-ask" onSubmit={submit}>
