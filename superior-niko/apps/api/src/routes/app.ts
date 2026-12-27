@@ -1,7 +1,7 @@
 import { and, desc, eq, gt, inArray, ne, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { chatTurns, connections, glanceState, mailBoxes, mailItems, messages, oauthStates, pendingSends, providerApps, sessions, users, type Db } from '@niko/db';
-import { justYes, lastingIds, type AheadFacts, type AheadState, SPEAK_FIRST, type SpeakFirst, passwordProblem, thinkOrder, wantsDeep, cleanGlancePrefs, GLANCE_PARTS, glanceEvery, type GlancePart, aiAllowed, brainOption, hearOption, imageOption, voiceOption, aiProviderOf, brainKind, brainOrder, BRAIN_ENTRY, HEAR_ENTRY, hearOrder, IMAGE_ENTRY, imageOrder, MAX_IMAGE_KEYS, type ImageShape, type ImageSource, isWeatherQuestion, isTransportQuestion, MAP_ENTRY, MAP_MODES, type MapAskMode, mapOption, mapPreset, mapsOn, mapChain, mapCountryLists, MAX_MAP_COUNTRIES, MAX_MAP_KEYS, type MapMode, type MapSource, MAX_HEAR_KEYS, PAGE_SIZES, type HearSource, MAX_AI_KEYS, MAX_VOICE_KEYS, VOICE_ENTRY, type BrainEntry, type BrainRest, type VoiceSource, type WeatherCard, plainText, stripTags, cleanKnowledgePrefs, knowledgeAccess, stripTableTags, tableTags, isRemotePlace, knLearnPlaceOf, knPlaceOf, knRemoteOf, knSearchOf, cleanDeviceKnowledge, cleanTableResults, cleanTarget, learnTags, learnAllowed, forgetTags, asksToForget, notesToForget, splitFacts, stripLearnTags, choicesTag, stripChoicesTag, situationOf, judgeTag, stripJudgeTag, type KnHow, type KnLearnAsk, dataBlock, dataTags, stripDataTags, DATA_RULE, LIVE_RULE, liveOrder, placesBlock, studyAccess, toldInterest, findsAsk, topicTag, stripTopicTag, localParts, zoneOk, studyJobOn } from '@niko/shared';
+import { justYes, lastingIds, type AppAsk, type AheadFacts, type AheadState, SPEAK_FIRST, type SpeakFirst, passwordProblem, thinkOrder, wantsDeep, cleanGlancePrefs, GLANCE_PARTS, glanceEvery, type GlancePart, aiAllowed, brainOption, hearOption, imageOption, voiceOption, aiProviderOf, brainKind, brainOrder, BRAIN_ENTRY, HEAR_ENTRY, hearOrder, IMAGE_ENTRY, imageOrder, MAX_IMAGE_KEYS, type ImageShape, type ImageSource, isWeatherQuestion, isTransportQuestion, MAP_ENTRY, MAP_MODES, type MapAskMode, mapOption, mapPreset, mapsOn, mapChain, mapCountryLists, MAX_MAP_COUNTRIES, MAX_MAP_KEYS, type MapMode, type MapSource, MAX_HEAR_KEYS, PAGE_SIZES, type HearSource, MAX_AI_KEYS, MAX_VOICE_KEYS, VOICE_ENTRY, type BrainEntry, type BrainRest, type VoiceSource, type WeatherCard, plainText, stripTags, cleanKnowledgePrefs, knowledgeAccess, stripTableTags, tableTags, isRemotePlace, knLearnPlaceOf, knPlaceOf, knRemoteOf, knSearchOf, cleanDeviceKnowledge, cleanTableResults, cleanTarget, learnTags, learnAllowed, forgetTags, asksToForget, notesToForget, splitFacts, stripLearnTags, choicesTag, stripChoicesTag, situationOf, judgeTag, stripJudgeTag, type KnHow, type KnLearnAsk, dataBlock, dataTags, stripDataTags, DATA_RULE, LIVE_RULE, liveOrder, placesBlock, studyAccess, toldInterest, findsAsk, topicTag, stripTopicTag, localParts, zoneOk, studyJobOn } from '@niko/shared';
 import { accessState, APPS, BRIEF_PARTS, checkAppKey, KOKORO_VOICES, MAX_RELAY_BYTES, voiceOrder, WORKERS_VOICES, PROVIDERS, SEND_COUNTDOWN_SECONDS, type Appearance, type Brief, type HeldReply, type HeldAction, type WorkbenchPlan, type BriefPart, type BriefProblem, type EnginePrefs, type Permissions, type GlanceItem, cleanMailPrefs } from '@niko/shared';
 import { isSuperior, oauthRedirects, type AppEnv, type Env } from '../env';
 import { hmacSha256Hex, randomToken, seal, unseal } from '../lib/crypto';
@@ -24,7 +24,7 @@ import { alertsMoved, armAlerts } from './alerts';
 import { AHEAD_DAYS, aheadDays, asksZyra, lookZyra, sayZyra, stripZyra, unlinkZyra, ZYRA_KEPT, zyraBlock, zyraDays, zyraLink, zyraOf, ZyraProblem, zyraRule, type ZyraLook } from '../zyra';
 import { changeRule, prepareZyra, shiftAsk, ZYRA_CARD, type Prepared } from '../zyraChange';
 import { askZia, unlinkZia, ZIA_RULE, ziaAsk, ziaLink, ziaOf } from '../zia';
-import { AppProblem, askLook, LOOK_TAG, lookAsk, lookLinks, lookRule, looksInto, unlinkLook, type AppAnswer } from '../look';
+import { AppProblem, askLook, LOOK_TAG, lookAsks, lookLinks, lookRule, looksInto, mayAi, unlinkLook, waitsIn, type AppAnswer } from '../look';
 import { askIrori, HOME_NEVER, IRORI_RULE, iroriAsk, iroriOf, opensHome } from '../irori';
 import { homeOf } from './home';
 import { wbSettings, workbenchTool, WORKBENCH_RULE } from '../workbench';
@@ -766,7 +766,12 @@ app.get('/ahead', async (c) => {
   if (!isSuperior(c.env)) return c.json({ error: 'Not found.' }, 404);
   const u = c.get('user'), db = c.get('db'), tz = clampNum(Number(c.req.query('tz')), -840, 840, 0);
   if (await tooMany(c, 'ahead:' + u.id, 60, 15)) return c.json({ error: 'That’s a lot at once. Try again in a little while.' }, 429);
-  const facts = await aheadFacts(c.env, db, u, tz, c);
+  const [facts, waits] = await Promise.all([aheadFacts(c.env, db, u, tz, c), Promise.all([appsFor(c.env, db, u, c.get('site').host, (p) => c.executionCtx.waitUntil(p)), lookLinks(db, u.id)]).then(async ([apps, links]) => {
+    const mine = links.filter((l) => looksInto(apps, l.slug)), out = await waitsIn(c.env, db, mine, tz);
+    if (out.length && !(await tooMany(c, 'ahead-apps:' + u.id, 1, 1440))) for (const x of out) await audit(c, 'superior.watch', { slug: x.slug }, u.id);
+    return out;
+  })]);
+  facts.apps = waits;
   // An alert that said something moved: Home, opened from it, says the same.
   if ((u.permissions as Partial<Permissions>).alerts) {
     const said = await alertsMoved(c.env, u.id), ids = lastingIds(facts.events);
@@ -1243,7 +1248,7 @@ async function chat(c: import('hono').Context<AppEnv>, b: ChatBody, onStep: (lab
   if (zia) msgs[0]!.content += `\n${ZIA_RULE}`;
   if (irori) msgs[0]!.content += `\n${IRORI_RULE}`;
   if (looks.length) msgs[0]!.content += `\n${lookRule(looks.map((l) => l.slug))}`;
-  let household: AppAnswer | null = null;
+  let household: AppAnswer | null = null, askAi: AppAsk | undefined;
   const fixed = !oneOff && !picture && (SENDS_HELP.test(text) ? NO_HELP : iroriOf(apps) && opensHome(text) ? HOME_NEVER : '');
   if (fixed) { await db.insert(chatTurns).values([{ userId: u.id, role: 'user', content: text }, { userId: u.id, role: 'assistant', content: fixed }]); return c.json({ reply: fixed, engine: 'workers-ai', switched: false, brief }); }
   let look: ZyraLook | null = null, prepared: Prepared | null = null, own = '';
@@ -1355,23 +1360,37 @@ async function chat(c: import('hono').Context<AppEnv>, b: ChatBody, onStep: (lab
     }
     const named = reply.match(LOOK_TAG)?.[0].replace(/^[\s[]+/, '').split(':')[0]!.trim().toLowerCase();
     if (named) {
-      const q = lookAsk(reply), z = q ? null : ziaAsk(reply), i = q || z ? null : iroriAsk(reply), slug = q?.slug ?? (z ? 'zia' : i ? 'irori' : named), app = apps.find((a) => a.slug === slug), name = slug === 'irori' ? 'your home' : app?.name ?? 'that app';
-      const link = q && looks.find((l) => l.slug === q.slug);
+      // Up to four of the look-only apps at once, so one answer can join them up; Zia and irori one at a time.
+      const qs = lookAsks(reply), z = qs.length ? null : ziaAsk(reply), i = qs.length || z ? null : iroriAsk(reply), slug = qs[0]?.slug ?? (z ? 'zia' : i ? 'irori' : named);
+      const nameOf = (x: string) => (x === 'irori' ? 'your home' : apps.find((a) => a.slug === x)?.name ?? 'that app'), can = qs.flatMap((q) => { const link = looks.find((l) => l.slug === q.slug); return link ? [{ q, link }] : []; });
       reply = '';
-      if (slug === 'irori' ? !irori : slug === 'zia' ? !zia : !looks.some((l) => l.slug === slug)) reply = slug === 'irori' ? 'I can’t see your home until you link irori. Here’s its page. [[app:irori]]' : `I can’t see inside ${name} until you link it. Here’s its page. [[app:${slug}]]`;
-      else if (!q && !z && !i) reply = 'I didn’t get that. Say it another way?';
+      if (slug === 'irori' ? !irori : slug === 'zia' ? !zia : qs.length ? !can.length : !looks.some((l) => l.slug === slug)) reply = slug === 'irori' ? 'I can’t see your home until you link irori. Here’s its page. [[app:irori]]' : `I can’t see inside ${nameOf(slug)} until you link it. Here’s its page. [[app:${slug}]]`;
+      else if (!can.length && !z && !i) reply = 'I didn’t get that. Say it another way?';
       else if (await tooMany(c, 'superior-look:' + u.id, 60, 15)) own = 'That’s a lot at once. Try again in a little while.';
       else {
-        onStep(`Asking ${name}${appsToAi ? '' : ' (not sent to the AI)'}`);
-        try {
-          household = link ? await askLook(c.env, link, q!, clampNum(b.tz, -840, 840, 0)) : z ? await askZia(c.env, zia!, z, clampNum(b.tz, -840, 840, 0)) : await askIrori(c.env, u.id, i!);
-          await audit(c, 'superior.read', { slug }, u.id);
-          if (appsToAi && household.block) {
-            const again = [{ ...msgs[0]!, content: `${msgs[0]!.content}\n${household.block}` }, ...msgs.slice(1)];
-            ({ reply, used, first } = await think(c.env, db, u, again, off, { deep: thought }));
-            reply = stripApps(reply) || household.say;
-          } else own = household.say;
-        } catch (e) { if (!(e instanceof AppProblem)) throw e; if (e.ended) { if (link) await unlinkLook(c.env, db, link, false); else if (z) await unlinkZia(c.env, db, zia!, false); } own = e.message; }
+        const tz = clampNum(b.tz, -840, 840, 0), all = (u.permissions as Partial<Permissions>).appsToAi;
+        const asks = can.length ? can.map(({ q, link }) => ({ slug: q.slug, may: mayAi(q, link, all), get: () => askLook(c.env, link, q, tz), gone: () => unlinkLook(c.env, db, link, false) }))
+          : [{ slug, may: { ok: appsToAi, ...(all === undefined ? { ask: { slug, private: false } } : {}) } as ReturnType<typeof mayAi>, get: () => (z ? askZia(c.env, zia!, z, tz) : askIrori(c.env, u.id, i!)), gone: async () => { if (z) await unlinkZia(c.env, db, zia!, false); } }];
+        const several = new Set(asks.map((x) => x.slug)).size > 1, kept = asks.filter((x) => !x.may.ok);
+        onStep(`Asking ${[...new Set(asks.map((x) => nameOf(x.slug)))].join(' and ')}${!kept.length ? '' : kept.length === asks.length ? ' (not sent to the AI)' : ` (${[...new Set(kept.map((x) => nameOf(x.slug)))].join(' and ')} not sent to the AI)`}`);
+        const got = await Promise.all(asks.map(async (x) => {
+          try { const r = await x.get(); await audit(c, 'superior.read', { slug: x.slug }, u.id); return { ...x, r }; }
+          catch (e) { if (!(e instanceof AppProblem)) throw e; if (e.ended) await x.gone(); return { ...x, r: null, problem: e.message }; }
+        }));
+        const here = got.flatMap((x) => (x.r ? [{ ...x, r: x.r }] : []));
+        if (here.length) household = {
+          say: '', rows: here.flatMap((x) => x.r.rows.map(([a, v]): [string, string] => [a, several ? `${v} (${nameOf(x.slug)})` : v])),
+          ...Object.fromEntries((['more', 'change'] as const).flatMap((k) => { const v = here.find((x) => x.r[k])?.r[k]; return v ? [[k, v]] : []; })),
+        };
+        askAi = here.find((x) => x.may.ask && !x.r.change)?.may.ask;
+        // What the AI may read, it answers from. The rest is said by Niko itself, in the app's own words.
+        const read = here.filter((x) => x.may.ok && x.r.block), rest = got.filter((x) => !read.some((y) => y.slug === x.slug && y.get === x.get));
+        own = rest.map((x) => ('problem' in x ? x.problem : x.r.say)).join(' ');
+        if (read.length) {
+          const again = [{ ...msgs[0]!, content: `${msgs[0]!.content}\n${read.map((x) => x.r.block).join('\n')}${rest.length ? '\nNiko itself shows the user the rest under your answer. You may not read it: don’t guess at it or mention it.' : ''}` }, ...msgs.slice(1)];
+          ({ reply, used, first } = await think(c.env, db, u, again, off, { deep: thought }));
+          reply = stripApps(reply) || read.map((x) => x.r.say).join(' ');
+        }
       }
     }
     // Notes the AI asked to save are kept only when their words come from the person's own messages.
@@ -1442,7 +1461,7 @@ async function chat(c: import('hono').Context<AppEnv>, b: ChatBody, onStep: (lab
   const knowledge = kn && !oneOff && kn.sources.length ? { lead: kn.lead, only: kn.only, taught: kn.taught, ...(kn.ask ? { ask: kn.ask } : {}), ...(knCheck.length ? { check: knCheck } : {}), sources: kn.sources.slice(0, 4).map(({ n, file, heading, collection }) => ({ n, file, heading, collection })) } : null;
   const openApp = appIn(reply, apps);
   return c.json({ reply, ...openApp, engine: used, switched: used !== first, ...(oneOff ? {} : { brief }), ...(card ? { weather: card } : {}), ...(knowledge ? { knowledge } : {}),
-    ...(learnedNow.length ? { learned: learnedNow } : {}), ...(toLearn.length && notesHere ? { learn: toLearn } : {}), ...(learnedNow.length && isRemotePlace(learnPlace) ? { learnedCopy: true } : {}), ...(choices.length && !oneOff ? { choices } : {}), ...(judge ? { judge: true } : {}), ...(situated ? { situation: { people: sit.people } } : {}), ...(nearStops.length && !oneOff ? { near: nearStops } : {}), ...(dataUsed.length && !oneOff ? { data: dataUsed } : {}), ...(held.length ? { held } : {}), ...(actions.length ? { actions } : {}), ...(wbPlan ? { workbench: wbPlan } : {}), ...(thought ? { deep: true } : {}), ...(forgot.length ? { forgot } : {}), ...(taskStarted ? { task: true } : {}), ...(look ? { found: { rows: [...look.shifts, ...look.events.map(([a, b]) => [a, `Event, ${b}`])], own: !!own } } : prepared ? { found: { rows: [], own: !appsToAi, ...(prepared.change ? { change: prepared.change } : {}) } } : household ? { found: { rows: household.rows, own: !appsToAi, ...(household.more ? { more: household.more } : {}), ...(household.change ? { change: household.change } : {}) } } : {}), ...(offerDeeper ? { deeper: true } : {}) });
+    ...(learnedNow.length ? { learned: learnedNow } : {}), ...(toLearn.length && notesHere ? { learn: toLearn } : {}), ...(learnedNow.length && isRemotePlace(learnPlace) ? { learnedCopy: true } : {}), ...(choices.length && !oneOff ? { choices } : {}), ...(judge ? { judge: true } : {}), ...(situated ? { situation: { people: sit.people } } : {}), ...(nearStops.length && !oneOff ? { near: nearStops } : {}), ...(dataUsed.length && !oneOff ? { data: dataUsed } : {}), ...(held.length ? { held } : {}), ...(actions.length ? { actions } : {}), ...(wbPlan ? { workbench: wbPlan } : {}), ...(thought ? { deep: true } : {}), ...(forgot.length ? { forgot } : {}), ...(taskStarted ? { task: true } : {}), ...(look ? { found: { rows: [...look.shifts, ...look.events.map(([a, b]) => [a, `Event, ${b}`])], own: !!own } } : prepared ? { found: { rows: [], own: !appsToAi, ...(prepared.change ? { change: prepared.change } : {}) } } : household ? { found: { rows: household.rows, own: !!own || !appsToAi, ...(askAi ? { ask: askAi } : {}), ...(household.more ? { more: household.more } : {}), ...(household.change ? { change: household.change } : {}) } } : {}), ...(offerDeeper ? { deeper: true } : {}) });
 }
 
 // ---------------------------------------------------------------- sending, with the countdown rule enforced here

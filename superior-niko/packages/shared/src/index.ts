@@ -599,6 +599,8 @@ export type AppChange =
   | { kind: 'pick'; options: { title: string; about: string; token: string }[] };
 /** Under an app's answer: what to offer next (a key of LOOK's `next` for that app), or today's card in Astro. */
 export interface AppMore { slug: string; next?: string; card?: { deck: string; id: string; reversed: boolean } }
+/** To ask under an app's answer the AI didn't get: may it read this app's private things (`private`), or what the apps send back at all? */
+export interface AppAsk { slug: string; private: boolean }
 /** A yes on its own. Changes in other apps never take one, spoken or typed. */
 export const justYes = (t: string) => /^\W*(yes|yeah|yep|yup|ok|okay|sure|approve|confirm|do it|go ahead|move it|add it|please do)(,? please)?\W*$/i.test(t);
 export interface HeldAction { server: string; tool: string; description: string; args: Record<string, unknown>; token: string }

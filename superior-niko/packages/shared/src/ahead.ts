@@ -12,6 +12,8 @@ export interface AheadFacts {
   rain: { place: string; hours: { at: number; rain: number }[] } | null;
   /** Everything before this moment is known; days after it are left to a full look-up. */
   until: number;
+  /** What waits in the linked apps, in each app's own words. */
+  apps?: { slug: string; text: string }[];
   /** Events an alert has said moved in the last few hours, with the time they were at. */
   moved?: { id: string; from: number }[];
 }

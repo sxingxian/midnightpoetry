@@ -1,12 +1,15 @@
 /**
  * Apps Superior Niko may look into, all in the same way: the person makes a code in the app and types it on that app's
  * page here; the app then answers the few questions below, in its own words, and nothing else (apps/api/src/look.ts).
+ * The rule: whatever the person can see in the app, Niko can too, including what others shared with them there. Only keys,
+ * passwords and passcodes stay out. What is private is marked `private`: Niko shows it to the person itself, and its AI
+ * reads it only once they have said yes for that app.
  * Niko looks; the one thing it can add is today's card in Astro, from the card the person taps (`draw`). A new app needs
  * an entry here and the same three calls: POST exchange {code} -> {token}; POST ask {ask, name, tz} -> {say, rows, next?};
  * DELETE -> the link ends. `next` is a key of the app's own `next` list below, sent when the answer is "nothing yet".
  */
-export interface LookAsk { key: string; label: string; note: string; /** When Niko should ask it. */ when: string; /** What the name in it is, if it takes one. */ name?: string }
-export interface LookApp { name: string; api: string; /** The app's page where the code is made. It shows its Superior Niko section only when opened from here. */ open: string; /** Anything to know before opening it. */ tip?: string; example: string; asks: LookAsk[]; never: string[]; /** What to offer when there is nothing yet: a screen of the app (screens.ts; else its front page), or Astro's `draw`. */ next?: Record<string, string> }
+export interface LookAsk { key: string; label: string; note: string; /** When Niko should ask it. */ when: string; /** What the name in it is, if it takes one. */ name?: string; /** Private: the AI reads it only if the person said so for this app. */ private?: true }
+export interface LookApp { name: string; api: string; /** The app's page where the code is made. It shows its Superior Niko section only when opened from here. */ open: string; /** Anything to know before opening it. */ tip?: string; example: string; asks: LookAsk[]; never: string[]; /** What to offer when there is nothing yet: a screen of the app (screens.ts; else its front page), or Astro's `draw`. */ next?: Record<string, string>; /** The question Niko asks by itself while Home is open (its rows are what waits), and how the person would ask it. */ soon?: { ask: string; say: string } }
 
 export const LOOK: Record<string, LookApp> = {
   astro: {
@@ -61,5 +64,31 @@ export const LOOK: Record<string, LookApp> = {
     ],
     never: ['The text of your books', 'Your highlights and notes', 'Where your files are kept'],
     next: { library: 'Choose a book' },
+  },
+  zorix: {
+    name: 'Zorix', api: 'https://zorixapp.midnightpoetry.studio/api/niko', open: '/settings', tip: 'Only the owner of Zorix can.', example: 'What is waiting for me in Zorix?',
+    asks: [
+      { key: 'waiting', label: 'What is waiting for you', note: 'Posts, campaigns, books, questions and replies', when: 'what is waiting for them, needs their OK or needs an answer in Zorix' },
+      { key: 'today', label: 'What your agents did today', note: 'Each agent and its latest work', when: 'what their agents, bots or team did or finished today' },
+      { key: 'posts', label: 'Which posts go out', note: 'The channel and the time', when: 'which marketing posts are scheduled or go out next from Zorix' },
+      { key: 'desk', label: 'My desk', note: 'Your goals, check-ins and your mentor', when: 'their goals, their mentor, or anything on My desk', private: true },
+    ],
+    never: ['Your keys and sign-ins'],
+    next: { channels: 'Plan a post', desk: 'Open My desk' },
+    soon: { ask: 'waiting', say: 'What is waiting for me in Zorix?' },
+  },
+  zephyr: {
+    name: 'Zephyr', api: 'https://zephyrapp.midnightpoetry.studio/api/v1/niko', open: '/settings/security', tip: 'Zephyr may ask you to sign in again first.', example: 'When does my Bali link end?',
+    asks: [
+      { key: 'albums', label: 'Your albums', note: 'Yours and the ones shared with you', when: 'which photo albums they have, or how many photos are in one', name: 'the album' },
+      { key: 'shared', label: 'What you have shared', note: 'Each link, when it ends and how often it was opened', when: 'which photos or albums they shared, or when a share link ends', name: 'the shared album' },
+      { key: 'ending', label: 'Links about to end', note: 'In the next three days', when: 'which share links end soon' },
+      { key: 'picks', label: 'What guests picked', note: 'Their names, how many photos, and their notes', when: 'which photos guests picked, or what a guest wrote', name: 'the shared album', private: true },
+      { key: 'people', label: 'People in your photos', note: 'The names you gave them, and how many photos', when: 'who is in their photos, or how many photos they have of someone', name: 'the person', private: true },
+      { key: 'library', label: 'How full it is', note: 'Photos and storage', when: 'how many photos they have, or how much photo storage is left' },
+    ],
+    never: ['Passcodes and the links themselves', 'The pictures: those open in Zephyr'],
+    next: { albums: 'Make an album', shared: 'Share some photos', people: 'Name someone', library: 'Add photos' },
+    soon: { ask: 'ending', say: 'Which of my share links end soon?' },
   },
 };

@@ -2,10 +2,10 @@
 import { useState } from 'react';
 import { api } from '@niko/ui';
 import { Rows } from './Frame';
-import type { AppChange, AppMore, AppWhen } from '@niko/shared';
+import type { AppAsk, AppChange, AppMore, AppWhen } from '@niko/shared';
 
 /** What Niko shows under an answer: rows from an app, a prepared change, or the way back from one just made. */
-export interface Found { for: string; rows: [string, string][]; change?: AppChange; back?: string | null; more?: AppMore }
+export interface Found { for: string; rows: [string, string][]; change?: AppChange; back?: string | null; more?: AppMore; ask?: AppAsk }
 type Show = (say: string, more?: Pick<Found, 'change' | 'back'>) => void;
 
 const When = ({ w, name, to }: { w: AppWhen; name: string; to?: boolean }) => <div className={to ? 'sn-to' : ''}><small>{name}</small><b>{w.day}</b><span>{w.date}</span><strong>{w.time}</strong></div>;

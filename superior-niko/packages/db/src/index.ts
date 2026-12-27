@@ -149,6 +149,8 @@ export const linkedApps = pgTable('linked_apps', {
   zone: text('zone').notNull(),
   /** Whether Niko may also prepare changes there (the key then has more rights, never to delete). */
   changes: boolean('changes').notNull().default(false),
+  /** Whether the AI may read what the app calls private (LOOK). Null: not asked yet. */
+  privateAi: boolean('private_ai'),
   expiresAt: ts('expires_at'),
   linkedAt: ts('linked_at').notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.userId, t.slug] })]);

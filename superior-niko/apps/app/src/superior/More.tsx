@@ -1,7 +1,7 @@
 // Under an app's answer: what to do next when there is nothing there yet, and today's card from Astro.
 import { useState, type CSSProperties, type ReactNode } from 'react';
 import { api } from '@niko/ui';
-import { LOOK, type AppMore } from '@niko/shared';
+import { LOOK, type AppAsk, type AppMore } from '@niko/shared';
 import type { App } from './Frame';
 
 export interface Drawn { say: string; rows: [string, string][]; more?: AppMore }
@@ -33,6 +33,30 @@ const Star = () => <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3c1.
 function Face({ card }: { card: NonNullable<AppMore['card']> }) {
   const [is, setIs] = useState<'' | 'sn-turn' | 'bad'>('');
   return is === 'bad' ? null : <div className={'sn-flip ' + is}><img src={`/api/superior/card/${card.deck}-${card.id}${card.reversed ? '-r' : ''}.jpg`} width={480} height={744} alt="" onLoad={() => setIs('sn-turn')} onError={() => setIs('bad')} /><span className="sn-back" aria-hidden="true"><Star /></span></div>;
+}
+
+/** Asked once, the first time an app sends back something the AI wasn't given. Yes answers the same question again, with the AI. */
+export function MayAi({ ask, again }: { ask: AppAsk; again: () => Promise<void> }) {
+  const [is, setIs] = useState<'' | 'busy' | 'no'>('');
+  const [err, setErr] = useState('');
+  const name = LOOK[ask.slug]?.name ?? 'your apps';
+  const say = async (yes: boolean) => {
+    setIs('busy'); setErr('');
+    try {
+      if (yes || !ask.private) await api('/me', { method: 'PATCH', body: { permissions: { appsToAi: yes } } });
+      if (ask.private) await api(`/superior/apps/${ask.slug}/key`, { method: 'PUT', body: { privateAi: yes } });
+      if (yes) await again(); else setIs('no');
+    } catch (e) { setErr((e as Error).message); setIs(''); }
+  };
+  if (is === 'no') return <p className="sn-m sn-s" role="status">All right. I’ll keep showing you, and my AI won’t read it. You can change this on {ask.private ? `${name}’s page` : 'the Connections page'}.</p>;
+  return (
+    <section className="sn-card" aria-label="May my AI read this?">
+      <b className="sn-chh">May my AI read this?</b>
+      <p className="sn-m sn-s">{ask.private ? `It’s private, so it hasn’t. If you say yes, I can explain private things from ${name} and join them up with your other apps.` : 'It hasn’t yet. If you say yes, I can explain what your apps send back and join them up. I’ll still ask before anything private.'}</p>
+      {err && <p className="err" role="alert">{err}</p>}
+      <div className="sn-row"><button className="sn-b sn-p" disabled={is === 'busy'} onClick={() => void say(true)}>{is === 'busy' ? 'One moment…' : 'Yes'}</button><button className="sn-b" disabled={is === 'busy'} onClick={() => void say(false)}>No, just show me</button></div>
+    </section>
+  );
 }
 
 /** `said`: the answer, set beside the card. `back`: the way back to the page underneath, on a phone. */
