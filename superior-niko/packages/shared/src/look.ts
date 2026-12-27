@@ -4,7 +4,7 @@
  * The rule: whatever the person can see in the app, Niko can too, including what others shared with them there. Only keys,
  * passwords and passcodes stay out. What is private is marked `private`: Niko shows it to the person itself, and its AI
  * reads it only once they have said yes for that app.
- * Niko looks; the one thing it can add is today's card in Astro, from the card the person taps (`draw`). A new app needs
+ * Niko looks; the one thing it can add is today's card in Astro, from the card the person taps (`draw`) or, if they switched that on, for their morning message. A new app needs
  * an entry here and the same three calls: POST exchange {code} -> {token}; POST ask {ask, name, tz} -> {say, rows, next?};
  * DELETE -> the link ends. `next` is a key of the app's own `next` list below, sent when the answer is "nothing yet".
  */

@@ -4,8 +4,8 @@ import { chance, items, moves, overlaps, wetFor, type AheadFacts, type Item } fr
 import { localParts, zonedTime, zoneOk } from './study';
 
 export type AlertKind = 'moved' | 'overlap' | 'rain' | 'morning';
-export interface AlertPrefs { moved: boolean; overlap: boolean; rain: boolean; morning: boolean; /** Names on the lock screen, or times only. */ names: boolean; /** The morning summary's time, "07:30". */ at: string; zone: string }
-export const ALERT_DEFAULTS: AlertPrefs = { moved: true, overlap: true, rain: true, morning: false, names: false, at: '07:30', zone: 'UTC' };
+export interface AlertPrefs { moved: boolean; overlap: boolean; rain: boolean; morning: boolean; /** Niko draws today's card in Astro and sends it with the morning message on Telegram. */ card: boolean; /** Names on the lock screen, or times only. */ names: boolean; /** The morning message's time, "07:30". */ at: string; zone: string }
+export const ALERT_DEFAULTS: AlertPrefs = { moved: true, overlap: true, rain: true, morning: false, card: false, names: false, at: '07:30', zone: 'UTC' };
 export interface Alert { kind: AlertKind; key: string; title: string; body: string }
 /** Checks run about every 15 minutes between these hours; alerts a day, the summary aside. */
 export const ALERT_LIMITS = { every: 15 * 60_000, from: 7 * 60, to: 22 * 60, day: 3, devices: 10 };
@@ -13,7 +13,7 @@ export const ALERT_LIMITS = { every: 15 * 60_000, from: 7 * 60, to: 22 * 60, day
 const MIN = 60_000;
 export function cleanAlertPrefs(v: unknown): AlertPrefs {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>, out = { ...ALERT_DEFAULTS };
-  for (const k of ['moved', 'overlap', 'rain', 'morning', 'names'] as const) if (typeof o[k] === 'boolean') out[k] = o[k];
+  for (const k of ['moved', 'overlap', 'rain', 'morning', 'card', 'names'] as const) if (typeof o[k] === 'boolean') out[k] = o[k];
   if (typeof o.at === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(o.at)) out.at = o.at;
   if (zoneOk(o.zone)) out.zone = o.zone;
   return out;
@@ -27,10 +27,12 @@ export const alertUntil = (now: number, zone: string) => dayStart(now, zone, 2);
 export const alertHours = (now: number, zone: string) => { const m = localParts(now, zone).mins; return m >= ALERT_LIMITS.from && m < ALERT_LIMITS.to; };
 /** The summary is due from its time until two hours later, once a day. */
 export const morningDue = (p: AlertPrefs, now: number, done: string | undefined) => { const m = localParts(now, p.zone).mins - minutes(p.at); return p.morning && m >= 0 && m < 120 && done !== alertDay(now, p.zone); };
+/** The card is due in the same two hours, also when the summary is off. */
+export const cardDue = (p: AlertPrefs, now: number, done: string | undefined) => morningDue({ ...p, morning: p.card }, now, done);
 /** When to look next: in about 15 minutes, or at the next start of the day or summary, whichever comes first. */
 export function nextCheck(p: AlertPrefs, now: number): number {
   const at = (plus: number, m: number) => { const d = localParts(dayStart(now, p.zone, plus) + 12 * 60 * MIN, p.zone); return zonedTime(d.y, d.mo, d.d, m, p.zone); };
-  const times = [0, 1].flatMap((d) => [at(d, ALERT_LIMITS.from), ...(p.morning ? [at(d, minutes(p.at))] : [])]).filter((t) => t > now);
+  const times = [0, 1].flatMap((d) => [at(d, ALERT_LIMITS.from), ...(p.morning || p.card ? [at(d, minutes(p.at))] : [])]).filter((t) => t > now);
   return Math.min(...times, ...(alertHours(now + ALERT_LIMITS.every, p.zone) ? [now + ALERT_LIMITS.every] : []));
 }
 

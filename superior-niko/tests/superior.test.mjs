@@ -20,6 +20,7 @@ import { readScenes } from '../apps/api/src/storyPictures.ts';
 import { LOOK } from '@niko/shared';
 import { createDb } from '@niko/db';
 import { createECDH } from 'node:crypto';
+import { dailyCard } from '../apps/api/src/dailyCard.ts';
 import { AgentKeeper } from '../apps/api/src/agentKeeper.ts';
 import { watchStep } from '../apps/api/src/alertWatch.ts';
 import { seal, unseal } from '../apps/api/src/lib/crypto.ts';
@@ -59,7 +60,7 @@ SUP.AGENT_KEEPER = { idFromName: (id) => id, get: (id) => ({ fetch: (u, i) => ke
 SUP.HOME_LINE = { idFromName: (id) => id, get: () => ({ fetch: async () => Response.json({ no: 'offline' }) }) };
 const ENVS = { 'app.midnightpoetry.studio': SUP, 'niko.sxingxian.com': NIK };
 
-let tgHook, tgSent = [], tgStatus = 200;
+let tgHook, tgSent = [], tgStatus = 200, tgNoPhoto = false;
 let mailReads = 0, pushed = [], pushStatus = 201, ics = '';
 const emails = [], stripe = [], hooks = [{ id: 'we_niko', url: 'https://niko.sxingxian.com/api/hooks/stripe', metadata: { niko: 'true' } }];
 const product = (slug, name, more = {}) => ({ slug, name, kind: `${name} things`, description: `About ${name}`, cta_url: null, site_url: `https://${slug}.example/`, accent_dark: '#ffaa00', filter_group: 'money', status_label: 'Live', logo_path: `/brand/${slug}.svg`, ...more });
@@ -76,7 +77,7 @@ globalThis.fetch = async (input, init = {}) => {
   if (u.pathname.startsWith('/cards/')) { cardAsked.push(u.href); return u.pathname.endsWith('/the-star.jpg') ? new Response('jpg', { headers: { 'content-type': 'image/jpeg' } }) : new Response('<!doctype html>', { headers: { 'content-type': 'text/html' } }); }
   const look = Object.keys(LOOK).find((k) => new URL(LOOK[k].api).origin === u.origin); if (look) return lookAnswers(u, init, look);
   if (u.hostname === 'sxingxian.com') return siteAnswers(u, init);
-  if (u.hostname === 'api.telegram.org') { const [, token, what] = /^\/bot([^/]+)\/(\w+)$/.exec(u.pathname), b = init.body ? JSON.parse(init.body) : {}; if (what === 'getMe') return Response.json({ ok: true, result: { username: 'mei_niko_bot' } }); if (what === 'setWebhook') { tgHook = b; return Response.json({ ok: true }); } assert.equal(token, '1:secret-token'); tgSent.push(b); return Response.json(tgStatus === 200 ? { ok: true } : { ok: false, description: 'Forbidden: bot was blocked by the user' }, { status: tgStatus }); }
+  if (u.hostname === 'api.telegram.org') { const [, token, what] = /^\/bot([^/]+)\/(\w+)$/.exec(u.pathname), b = init.body instanceof FormData ? { ...Object.fromEntries(init.body), what } : init.body ? JSON.parse(init.body) : {}; if (what === 'sendPhoto' && tgNoPhoto) return Response.json({ ok: false, description: 'Bad Request: wrong file' }, { status: 400 }); if (what === 'getMe') return Response.json({ ok: true, result: { username: 'mei_niko_bot' } }); if (what === 'setWebhook') { tgHook = b; return Response.json({ ok: true }); } assert.equal(token, '1:secret-token'); tgSent.push(b); return Response.json(tgStatus === 200 ? { ok: true } : { ok: false, description: 'Forbidden: bot was blocked by the user' }, { status: tgStatus }); }
   if (u.hostname === 'web.push.apple.com') { pushed.push({ path: u.pathname, h: init.headers, body: Buffer.from(init.body), redirect: init.redirect }); return new Response(null, { status: pushStatus }); }
   if (/(gmail|oauth2|www)\.googleapis\.com$/.test(u.hostname)) { mailReads++; return new Response('{}', { status: 500 }); }
   if (u.hostname === 'cal.example.com') return new Response(ics, { headers: { 'content-type': 'text/calendar' } });
@@ -847,6 +848,33 @@ await ok('today’s card: drawn only from the person’s tap, in Astro’s seale
   assert.deepEqual(lookCalls.map((x) => x.body), [{}, { position: 39 }], 'the deck is sealed before the place is told');
   assert.ok((await mei.get('/superior/activity')).data.items.some((x) => x.text === 'You drew today’s card in Astro'));
   lookCalls = []; lookDeck = { size: 78, first: true }; assert.equal((await draw(mei, .2)).status, 409); assert.equal(lookCalls.length, 1); lookDeck = {};
+});
+await ok('the daily card: only when switched on, drawn once a day at a random place, with its picture, and sent with the summary', async () => {
+  const id = await uidOf('mei@example.com'), star = { say: 'Your card today is The Star.', rows: [], card: { deck: 'astro', id: 'the-star', reversed: false } }; await sup.q('delete from auth_attempts');
+  await sup.q("insert into connections (user_id, provider, secret_enc, meta) values ($1, 'telegram-bot', $2, '{\"label\":\"@mei_niko_bot\"}')", [id, await seal(SUP.ENCRYPTION_KEY, { token: '1:secret-token', hookSecret: 'h', chat: '42' })]);
+  await mei.put('/superior/alerts', { card: false, morning: true, names: false, at: '08:00', zone: 'Asia/Singapore' }); assert.equal((await mei.get('/superior/alerts')).data.astro, true);
+  let f = dayFacts([['a', 'x', SGT(23, '14:00')]]), drawn = false; const read = async () => f, step = (w, now) => watchStep(SUP, w, now, read, dailyCard), draws = () => lookCalls.filter((x) => x.path === '/draw').map((x) => x.body), start = () => { lookCalls = []; tgSent = []; };
+  lookStatus = 200; lookDeck = { size: 78, first: false }; lookSays = (b) => (b.ask && !drawn ? { say: 'Nothing yet.', rows: [], next: 'draw' } : star);
+  start(); await step({ userId: id, next: 0 }, SGT(23, '08:00')); assert.equal(lookCalls.length, 0, 'off: Astro isn’t even asked'); assert.equal(tgSent.length, 1);
+  await mei.put('/superior/alerts', { card: true }); start(); // Astro answers the second half of a draw with the card itself
+  const real = globalThis.fetch; globalThis.fetch = async (u, i) => (String(u).endsWith('/niko/draw') && JSON.parse(i.body).position !== undefined ? (lookCalls.push({ path: '/draw', body: JSON.parse(i.body) }), Response.json(star)) : real(u, i));
+  try {
+    let w = await step({ userId: id, next: 0 }, SGT(23, '07:45')); assert.equal(lookCalls.length, 0); w = await step(w, SGT(23, '08:00')); drawn = true;
+    assert.equal(draws().length, 2); assert.deepEqual(draws()[0], {}); assert.ok(draws()[1].position >= 0 && draws()[1].position < 78);
+    assert.equal(tgSent.length, 1); const m = tgSent[0], bold = JSON.parse(m.caption_entities).map((e) => m.caption.slice(e.offset, e.offset + e.length));
+    assert.equal(m.what, 'sendPhoto'); assert.equal(m.caption, 'From Astro\nYour card today is The Star.\n\nOne thing today\nAt 14:00.'); assert.deepEqual(bold, ['From Astro', 'One thing today']); assert.equal(await m.photo.text(), 'jpg');
+    w = await step(w, SGT(23, '08:15')); assert.equal(tgSent.length, 1, 'once'); assert.ok((await mei.get('/superior/activity')).data.items.some((x) => x.text === 'Niko drew today’s card for you in Astro'));
+    // Drawn already; the calendar can't be read; Telegram won't take the picture.
+    start(); f = { ...dayFacts([]), calendar: 'failed' }; tgNoPhoto = true; await step({ userId: id, next: 0 }, SGT(23, '08:00')); tgNoPhoto = false; assert.equal(draws().length, 0, 'never a second card'); assert.deepEqual(tgSent.map((x) => x.text), ['From Astro\nYour card today is The Star.']);
+    // Astro away: the summary says so, and the card follows by itself.
+    start(); f = dayFacts([]); lookStatus = 500; w = await step({ userId: id, next: 0 }, SGT(23, '08:00')); assert.match(tgSent[0].text, /Astro hasn’t answered yet[^]*Nothing at a set time today/); w = await step(w, SGT(23, '08:15')); assert.equal(tgSent.length, 1); lookStatus = 200; w = await step(w, SGT(23, '08:30')); w = await step(w, SGT(23, '08:45')); assert.deepEqual(tgSent.slice(1).map((x) => x.caption), ['From Astro\nYour card today is The Star.']);
+    // The first ever reading starts with a card only Astro can draw.
+    start(); drawn = false; lookDeck = { size: 78, first: true }; await step({ userId: id, next: 0 }, SGT(23, '08:00')); assert.match(tgSent[0].text, /Open Astro to draw both/); assert.equal(draws().length, 1); lookDeck = { size: 78, first: false };
+    // With the summary off it still comes at its time; without a chat nothing is drawn.
+    await mei.put('/superior/alerts', { morning: false }); start(); drawn = true; w = await step({ userId: id, next: 0 }, SGT(23, '07:50')); assert.equal(w.next, SGT(23, '08:00')); await step(w, SGT(23, '08:00')); assert.equal(tgSent.length, 1);
+    await mei.del('/connections/telegram-bot'); start(); drawn = false; assert.equal(await step({ userId: id, next: 0 }, SGT(23, '08:00')), null); assert.equal(lookCalls.length, 0);
+  } finally { globalThis.fetch = real; }
+  await mei.put('/superior/alerts', { card: false }); cardAsked = [];
 });
 await ok('a card’s picture comes through Niko’s own address, from Astro only, because the page shows nothing from elsewhere', async () => {
   const r = await mei.get('/superior/card/astro-the-star.jpg'); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'image/jpeg');
