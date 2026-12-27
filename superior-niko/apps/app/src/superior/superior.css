@@ -70,6 +70,8 @@ main.sn-home.sn-talk{display:block;padding-bottom:0}main.sn-home.sn-talk .sn-wel
 @keyframes sn-ask-drift{from{transform:translateX(-50%)}to{transform:none}}
 @keyframes sn-ask-grow{from{opacity:.34;transform:scale(.95,.72)}to{opacity:.86;transform:scale(1.04,1.18)}}
 @keyframes sn-tu{to{rotate:1turn}}
+@keyframes sn-deal{from{opacity:0;transform:translateY(40px)}}
+@keyframes sn-flip{from{transform:rotateY(-180deg) scale(.7)}}
 @keyframes sn-out{from{opacity:0;transform:translate(14px,-6px)}}
 @keyframes sn-holo{from{opacity:0;clip-path:inset(48% 0 48% 0 round 30px);transform:perspective(1400px) rotateY(7deg) scale(.97)}45%{opacity:1}to{clip-path:inset(0 0 0 0 round 30px);transform:none}}
 
@@ -93,14 +95,38 @@ main.sn-home.sn-talk{display:block;padding-bottom:0}main.sn-home.sn-talk .sn-wel
   .sn-view .sn-big { font-size: clamp(38px, 4.6vw, 64px); line-height: 1.05; margin: 0 0 18px; text-wrap: balance; }
   .sn-acc > div:first-child { flex: 1 1 210px; } .sn-acc .sn-row { margin: 0; } .sn-lv button { min-width: 52px; }
   .sn-code { font-size: 26px; font-weight: 500; letter-spacing: .14em; } .sn-link { display: flex; gap: 8px; } .sn-link input { width: 170px; height: 44px; border-radius: 99px; border: 1px solid var(--line); background: rgba(0,0,0,.34); padding: 0 18px; } .sn-b:disabled { opacity: .45; cursor: default; }
-  .sn-reads { margin: 0 0 26px; } .sn-how { list-style: decimal; padding-left: 1.3em; margin: 8px 0 14px; display: grid; gap: 4px; } .sn-nev { list-style: disc; } .sn-reads a { color: inherit; } .sn-reads .sn-link { margin-bottom: 12px; } .sn-reads .sn-link input { flex: 1; min-width: 0; max-width: 340px; } .sn-reads .sn-row { margin: 12px 0; align-items: center; } .sn-reads .sn-lv { width: fit-content; max-width: 100%; margin: 10px 0 12px; } .sn-reads .sn-lv button { padding: 8px 15px; }
+  .sn-reads { margin: 0 0 26px; } .sn-how { list-style: decimal; padding-left: 1.3em; margin: 8px 0 14px; display: grid; gap: 4px; } .sn-nev { list-style: disc; } .sn-reads a { color: inherit; } .sn-reads .sn-link { margin: 12px 0; } .sn-reads .sn-link input { flex: 1; min-width: 0; max-width: 340px; } .sn-reads .sn-row { margin: 12px 0; align-items: center; } .sn-reads .sn-lv { width: fit-content; max-width: 100%; margin: 10px 0 12px; } .sn-reads .sn-lv button { padding: 8px 15px; }
   .sn-chh { font-weight: 500; font-size: 18px; } .sn-chg { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: 8px; align-items: center; margin: 14px 0; }
   .sn-chg > div { display: grid; gap: 1px; padding: 13px 14px; border-radius: 16px; background: var(--fill, rgba(206,222,255,.055)); } .sn-chg > div:only-child { grid-column: 1 / -1; } .sn-chg > .sn-to { background: hsl(var(--h) var(--s) 72% / .2); box-shadow: inset 0 0 0 1px hsl(var(--h) var(--s) 78% / .55); }
   .sn-chg small, .sn-chg span { font-size: 14px; color: var(--mut); } .sn-chg b { font-weight: 500; } .sn-chg strong { font-weight: 500; font-size: 18px; margin-top: 6px; white-space: nowrap; letter-spacing: -.01em; } .sn-chg i { font-style: normal; font-size: 20px; color: var(--mut); }
   .sn-notes { display: grid; gap: 6px; list-style: none; padding: 0; margin: 0 0 12px; } .sn-notes li { position: relative; padding-left: 20px; line-height: 1.4; } .sn-notes li::before { content: ""; position: absolute; left: 2px; top: .5em; width: 8px; height: 8px; border-radius: 9px; background: #ffcf70; }
   .sn-chg ~ .sn-row + p { margin-top: 10px; }
+  /* Today's card from Astro: a fan to pick from, then the one that was picked, turning over. */
+  .sn-draw, .sn-drawn { animation: sn-up .5s var(--out); } .sn-draw > .sn-s { margin-top: 6px; }
+  .sn-fan { --w: 68px; position: relative; max-width: 440px; height: 146px; margin: 14px 8px 0; }
+  .sn-back { display: grid; place-items: center; padding: 0; border-radius: 9px; border: 1px solid rgba(206,222,255,.5); background: radial-gradient(circle at 50% 50%, #3a3f86, transparent 62%), linear-gradient(160deg, #191c4a, #0b0c22); box-shadow: inset 0 0 0 4px #0b0c22, inset 0 0 0 5px rgba(206,222,255,.32), 0 10px 26px rgba(0,0,0,.55); svg { width: 52%; fill: #f2dfae; opacity: .92; } }
+  .sn-fan .sn-back { position: absolute; top: 4px; left: calc(var(--at) * (100% - var(--w))); width: var(--w); height: calc(var(--w) * 1.55); transform: translateY(calc(var(--drop) * 2.6px)) rotate(calc(var(--tilt) * 4deg)); transition: transform .4s var(--out), opacity .4s, box-shadow .3s; animation: sn-deal .55s var(--out) backwards; animation-delay: calc(var(--i) * 45ms); }
+  .sn-fan .sn-back:disabled { cursor: default; } @media (hover: hover) { .sn-fan:not(.sn-picked) .sn-back:hover { transform: translateY(calc(var(--drop) * 2.6px - 14px)) rotate(calc(var(--tilt) * 4deg)); } } .sn-fan .sn-back:focus-visible { z-index: 1; }
+  .sn-picked .sn-back:not(.sn-mine) { opacity: .16; } .sn-fan .sn-mine { z-index: 1; transform: translateY(-6px) scale(1.12); box-shadow: inset 0 0 0 4px #0b0c22, inset 0 0 0 5px rgba(206,222,255,.32), 0 0 44px rgba(183,166,255,.75); }
+  .sn-drawn { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 20px; perspective: 900px; }
+  .sn-flip { position: relative; width: min(186px, 48vw); transform-style: preserve-3d; animation: sn-flip .95s cubic-bezier(.3,.7,.2,1) backwards; img, .sn-back { backface-visibility: hidden; } img { display: block; width: 100%; height: auto; border-radius: 12px; box-shadow: 0 18px 50px rgba(0,0,0,.6), 0 0 50px rgba(183,166,255,.28); } .sn-back { position: absolute; inset: 0; border-radius: 12px; transform: rotateY(180deg); } }
+  @media (prefers-reduced-motion: reduce) { .sn-flip .sn-back { display: none; } }
+  .sn-moreb { display: none; }
   /* On a phone a waiting change gets the whole screen, so its button is in view with what it does. */
-  @media (max-width: 960px) { &:has(.sn-chg) :is(.sn-well, .sn-slot) { display: none; } &:has(.sn-chg) :is(.sn-gl, .sn-wires) { opacity: 0; } }
+  @media (max-width: 960px) { &:has(.sn-chg, .sn-draw, .sn-drawn) :is(.sn-well, .sn-slot) { display: none; } &:has(.sn-chg, .sn-draw, .sn-drawn) :is(.sn-gl, .sn-wires) { opacity: 0; } }
+  /* Room to breathe on a phone: wider edges, a smaller orbit once Niko answers, and only whole suggestions. */
+  @media (max-width: 640px) {
+    header { padding: 16px 16px 10px 22px; } .sn-long { display: none; } main { padding-left: 22px; padding-right: 22px; }
+    main.sn-home.sn-talk .sn-well { height: 176px; } .sn-slot { height: 160px; }
+    .sn-flip { width: min(150px, 42vw); }
+    @media (max-height: 660px) { main.sn-home.sn-talk .sn-well { height: 112px; } }
+    .sn-panel { gap: 20px; } .sn-panel #sn-said { font-size: 24px; line-height: 1.34; } .sn-you + .sn-you { margin-top: -14px; } .sn-card { padding: 20px; } .sn-view { padding: 22px 20px 26px; } .sn-row { gap: 10px; }
+    .sn-bar { padding: 40px 22px max(22px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgb(3,3,6) 38px); } .sn-glow { opacity: .8; inset: -30px -40px; }
+    .sn-ask { padding: 5px; } .sn-ask input { height: 46px; font-size: 17px; } .sn-orb { width: 44px; height: 44px; } .sn-ib { width: 46px; height: 46px; }
+    .sn-try { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 14px; }
+    .sn-chips { flex: 1; flex-wrap: wrap; gap: 8px; height: 40px; padding: 0; overflow: hidden; -webkit-mask: none; mask: none; } .sn-all .sn-chips { height: auto; max-height: 46dvh; overflow-y: auto; }
+    .sn-chips .sn-b, .sn-moreb { display: inline-flex; min-height: 40px; padding: 0 15px; font-size: 15px; font-weight: 400; color: #d5dcec; border-color: transparent; background: rgba(206,222,255,.09); } .sn-moreb { flex: none; background: none; color: var(--mut); padding: 0 6px; }
+  }
   .sn-picks button { display: grid; width: 100%; min-height: 44px; padding: 11px 0; border: 0; border-top: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .sn-picks button:first-child { border: 0; } .sn-picks b { font-weight: 500; } .sn-picks small { font-size: 14px; color: var(--mut); }
   /* Stories, and the reader: a plain dark screen, the words, and controls that fade away. */
   .sn-stories { > h3 { margin-bottom: 10px; } > .sn-row { margin: 0 0 12px; } > .sn-link { margin-bottom: 8px; } .sn-link input { flex: 1; min-width: 0; } .sn-gap { margin: 28px 0 10px; } }

@@ -597,6 +597,8 @@ export interface AppWhen { day: string; date: string; time: string }
 export type AppChange =
   | { kind: 'card'; title: string; about: string; now: AppWhen | null; after: AppWhen | null; /** Instead of the two times, for changes that aren't about when. */ facts?: [string, string][]; notes: string[]; button: string; token: string }
   | { kind: 'pick'; options: { title: string; about: string; token: string }[] };
+/** Under an app's answer: what to offer next (a key of LOOK's `next` for that app), or today's card in Astro. */
+export interface AppMore { slug: string; next?: string; card?: { deck: string; id: string; reversed: boolean } }
 /** A yes on its own. Changes in other apps never take one, spoken or typed. */
 export const justYes = (t: string) => /^\W*(yes|yeah|yep|yup|ok|okay|sure|approve|confirm|do it|go ahead|move it|add it|please do)(,? please)?\W*$/i.test(t);
 export interface HeldAction { server: string; tool: string; description: string; args: Record<string, unknown>; token: string }

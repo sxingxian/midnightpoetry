@@ -768,12 +768,13 @@ await ok('irori: a change is planned at home, shown, and run once by its ticket 
 
 // ---------------------------------------------------------------- the look-only apps, all in one way (look.ts)
 const LOOKS = Object.entries(LOOK), LOOK_CODE = 'M4HT9WKC', LOOK_TOKEN = 'k'.repeat(43);
-let lookCalls = [], lookStatus = 200, lookSays = {};
+let lookCalls = [], lookStatus = 200, lookSays = {}, lookDeck = {};
 function lookAnswers(u, init, slug) {
   const path = `${u.origin}${u.pathname}`.replace(LOOK[slug].api, ''), body = init.body ? JSON.parse(init.body) : null;
   lookCalls.push({ slug, method: init.method, path, body }); assert.equal(init.redirect, 'manual');
   if (path === '/exchange') return body.code === LOOK_CODE ? Response.json({ token: LOOK_TOKEN }, { status: 201 }) : Response.json({ error: 'secret words' }, { status: 400 });
   assert.equal(init.headers.authorization, `Bearer ${LOOK_TOKEN}`);
+  if (path === '/draw' && lookStatus === 200) return Response.json(body.position === undefined ? lookDeck : lookSays, { status: body.position === undefined ? 201 : 200 });
   return lookStatus !== 200 ? Response.json({ error: 'secret words' }, { status: lookStatus }) : Response.json(path === '/ask' ? lookSays : { ok: true });
 }
 const askLook = async (tag, q = 'question') => { answer = tag; prompts = []; lookCalls = []; return (await mei.post('/chat', { message: q, tz: -480 })).data; };
@@ -781,6 +782,7 @@ await ok('look-only apps: each is linked with its own code, kept encrypted, and 
   await admin.put('/admin/apps/zeno', { hidden: false });
   studio = [...studio.filter((p) => !LOOK[p.slug]), ...LOOKS.map(([slug, a]) => product(slug, a.name, { site_url: `https://${slug}.midnightpoetry.studio/` }))]; await stale(); await slugs(mei); await sup.q('delete from auth_attempts');
   for (const [slug, a] of LOOKS) {
+    assert.equal(new URL(`${a.open}#superior-niko`, `https://${slug}app.midnightpoetry.studio/`).origin, `https://${slug}app.midnightpoetry.studio`, 'its button never leaves the app');
     await sup.q('delete from auth_attempts'); await mei.post(`/superior/apps/${slug}`, { on: true }); assert.deepEqual((await appOf(slug)).reads, { linked: false, until: null, changes: false }, slug);
     let r = await askLook(`I know! [[${slug}:${a.asks[0].key}]]`); assert.match(r.reply, new RegExp(`can’t see inside ${a.name} until you link it`)); assert.equal(r.app, slug); assert.equal(lookCalls.length, 0); assert.ok(!prompt.includes(`[[${slug}:`));
     r = await mei.post(`/superior/apps/${slug}/key`, { key: 'AAAAAAAA' }); assert.equal(r.status, 400); assert.doesNotMatch(r.data.error, /secret/);
@@ -790,6 +792,23 @@ await ok('look-only apps: each is linked with its own code, kept encrypted, and 
     await sup.q("delete from auth_attempts"); r = await askLook(`[[${slug}:delete=everything]]`); assert.equal(lookCalls.length, 0, 'not on its list'); assert.match(r.reply, /didn’t get that/);
   }
   assert.ok(!JSON.stringify(await sup.q('select * from linked_apps')).includes('kkkkkkkk'));
+});
+await ok('nothing there yet: only a next step from the app’s own list is offered, and a card only as Astro’s own picture', async () => {
+  await sup.q('delete from auth_attempts'); const tag = '[[astro:today]]', more = async (x) => { lookSays = { say: 'Nothing yet.', rows: [], ...x }; return (await askLook(tag)).found.more; };
+  assert.deepEqual(await more({ next: 'draw' }), { slug: 'astro', next: 'draw' }); assert.deepEqual(lookCalls.map((x) => x.path), ['/ask'], 'asking never draws');
+  assert.deepEqual(await more({ card: { deck: 'astro', id: 'the-star', reversed: true, src: 'https://evil.example/x' } }), { slug: 'astro', card: { deck: 'astro', id: 'the-star', reversed: true } });
+  for (const bad of [{ next: 'new-trip' }, { next: 'constructor' }, { next: 'https://evil.example' }, { card: { deck: 'astro', id: '../../api/me' } }, { card: { deck: 'x', id: 'the-star' } }]) assert.equal(await more(bad), undefined, JSON.stringify(bad));
+  lookSays = { say: 'No trips.', rows: [], next: 'new-trip' }; assert.deepEqual((await askLook('[[zotikos:trips]]')).found.more, { slug: 'zotikos', next: 'new-trip' });
+});
+await ok('today’s card: drawn only from the person’s tap, in Astro’s sealed deck, for someone signed in and linked', async () => {
+  await sup.q('delete from auth_attempts'); const draw = (who, spot) => who.post('/superior/apps/astro/draw', { spot }); lookCalls = []; lookDeck = { size: 78, first: false };
+  for (const bad of [undefined, -1, 1, '0.5', null]) assert.equal((await draw(mei, bad)).status, 400);
+  assert.equal((await draw(admin, .5)).status, 409, 'not linked'); assert.equal(lookCalls.length, 0);
+  lookSays = { say: 'Your card today is The Star.', rows: [], card: { deck: 'astro', id: 'the-star', reversed: false } };
+  const r = await draw(mei, .5); assert.equal(r.status, 200); assert.deepEqual(r.data, { say: 'Your card today is The Star.', rows: [], more: { slug: 'astro', card: { deck: 'astro', id: 'the-star', reversed: false } } });
+  assert.deepEqual(lookCalls.map((x) => x.body), [{}, { position: 39 }], 'the deck is sealed before the place is told');
+  assert.ok((await mei.get('/superior/activity')).data.items.some((x) => x.text === 'You drew today’s card in Astro'));
+  lookCalls = []; lookDeck = { size: 78, first: true }; assert.equal((await draw(mei, .2)).status, 409); assert.equal(lookCalls.length, 1); lookDeck = {};
 });
 await ok('look-only apps: names can’t pass as tags, no AI reads the answer while that is off, and it is never kept', async () => {
   const [slug, a] = LOOKS[0], tag = `[[${slug}:${a.asks[0].key}]]`; await sup.q('delete from auth_attempts'); await sup.q('delete from chat_turns');
