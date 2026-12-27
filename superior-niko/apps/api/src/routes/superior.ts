@@ -1,7 +1,7 @@
 // Superior Niko's own screens: Apps, Mind, Access and Activity. Mounted under /api/superior, after sign-in and the plan check.
 import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
-import { auditLog, chatTurns, connections, homeNikos, linkedNikos, mcpDone, users } from '@niko/db';
+import { auditLog, chatTurns, connections, homeNikos, linkedApps, linkedNikos, mcpDone, users } from '@niko/db';
 import { LOOK, normalizeCode, searchWords } from '@niko/shared';
 import { isSuperior, type AppEnv } from '../env';
 import { KnError } from '../knowledge';
@@ -37,7 +37,7 @@ const linkOf = async (c: C) => (await c.get('db').select().from(linkedNikos).whe
 superior.get('/', async (c) => {
   const [apps, l, h, z, zia, looks, [own]] = await Promise.all([mine(c), linkOf(c), homeOf(c), zyraLink(c.get('db'), c.get('user').id), ziaLink(c.get('db'), c.get('user').id), lookLinks(c.get('db'), c.get('user').id), c.get('db').select({ n: count() }).from(connections).where(eq(connections.userId, c.get('user').id))]);
   const stories = storiesOf(apps), reads = (a: { slug: string }) => (a.slug === zyraOf(apps)?.slug ? { linked: !!z, until: z?.expiresAt ?? null, changes: !!z?.changes }
-    : a.slug === ziaOf(apps)?.slug ? { linked: !!zia, until: null, changes: !!zia?.changes } : a.slug === iroriOf(apps)?.slug ? { linked: !!h?.tokenHash, until: null, changes: false } : looksInto(apps, a.slug) ? { linked: looks.some((x) => x.slug === a.slug), until: null, changes: false } : null);
+    : a.slug === ziaOf(apps)?.slug ? { linked: !!zia, until: null, changes: !!zia?.changes } : a.slug === iroriOf(apps)?.slug ? { linked: !!h?.tokenHash, until: null, changes: false } : looksInto(apps, a.slug) ? { linked: looks.some((x) => x.slug === a.slug), until: null, changes: false, ...(LOOK[a.slug]!.asks.some((x) => x.private) ? { privateAi: looks.find((x) => x.slug === a.slug)?.privateAi ?? null } : {}) } : null);
   return c.json({ apps: apps.map(({ logo, since, ...a }) => ({ ...a, logo: !!logo, fresh: Date.now() - since < 7 * 86400_000, reads: reads(a), stories: a.slug === stories?.slug })), linked: !!l, home: !!h?.tokenHash, canLink: canLink(c), connected: !!own?.n });
 });
 superior.post('/apps/:slug', async (c) => {
@@ -68,7 +68,15 @@ superior.post('/apps/:slug/key', async (c) => {
 });
 // Zyra: only ever down, to reading; changing again takes a key again. Zia's token can do the same either way, so there it is a choice.
 superior.put('/apps/:slug/key', async (c) => {
-  const b = await c.req.json<{ changes?: unknown }>().catch(() => ({} as { changes?: unknown })), u = c.get('user');
+  const b = await c.req.json<{ changes?: unknown; privateAi?: unknown }>().catch(() => ({} as { changes?: unknown; privateAi?: unknown })), u = c.get('user');
+  // Whether the AI may read what a look-only app calls private. The person's own choice, for that app alone.
+  if (typeof b.privateAi === 'boolean') {
+    const slug = c.req.param('slug');
+    const done = Object.hasOwn(LOOK, slug) && await c.get('db').update(linkedApps).set({ privateAi: b.privateAi }).where(and(eq(linkedApps.userId, u.id), eq(linkedApps.slug, slug))).returning({ s: linkedApps.slug });
+    if (!done || !done.length) return c.json({ error: 'Link that app first.' }, 404);
+    await audit(c, b.privateAi ? 'superior.private_on' : 'superior.private_off', { slug }, u.id);
+    return c.json({ ok: true });
+  }
   if (c.req.param('slug') === 'zia' && typeof b.changes === 'boolean') {
     await ziaChanges(c.get('db'), u.id, b.changes);
     await audit(c, b.changes ? 'superior.changes_on' : 'superior.changes_off', { slug: 'zia' }, u.id);
@@ -290,7 +298,7 @@ superior.get('/home', async (c) => {
 
 // ---------------------------------------------------------------- Activity: this person's own entries, in plain words
 const SAID: Record<string, string> = {
-  'superior.open': 'Opened', 'superior.app_on': 'Switched on', 'superior.app_off': 'Switched off', 'superior.app_linked': 'Let Niko read', 'superior.app_unlinked': 'Stopped Niko reading', 'superior.changes_on': 'Let Niko prepare changes in', 'superior.changes_off': 'Stopped Niko changing', 'superior.shift_moved': 'You moved a shift in', 'superior.shift_added': 'You added a shift in', 'superior.changed': 'You made a change in', 'superior.card_drawn': 'You drew today’s card in', 'superior.read': 'Looked something up in', 'superior.watch': 'Checked what’s coming up in', 'superior.alerts_on': 'Turned on alerts on a device', 'superior.alerts_off': 'Turned off alerts on a device', 'superior.kept': 'Kept a note from Niko', 'superior.declined': 'Turned down a note from Niko',
+  'superior.open': 'Opened', 'superior.app_on': 'Switched on', 'superior.app_off': 'Switched off', 'superior.app_linked': 'Let Niko read', 'superior.app_unlinked': 'Stopped Niko reading', 'superior.private_on': 'Let the AI read private things from', 'superior.private_off': 'Kept from the AI: private things from', 'superior.changes_on': 'Let Niko prepare changes in', 'superior.changes_off': 'Stopped Niko changing', 'superior.shift_moved': 'You moved a shift in', 'superior.shift_added': 'You added a shift in', 'superior.changed': 'You made a change in', 'superior.card_drawn': 'You drew today’s card in', 'superior.read': 'Looked something up in', 'superior.watch': 'Checked what’s coming up in', 'superior.alerts_on': 'Turned on alerts on a device', 'superior.alerts_off': 'Turned off alerts on a device', 'superior.kept': 'Kept a note from Niko', 'superior.declined': 'Turned down a note from Niko',
   'superior.linked': 'Linked Niko', 'superior.unlinked': 'Ended the link with Niko', 'superior.home_linked': 'Linked Niko at home', 'superior.home_unlinked': 'Ended the link with Niko at home', 'signup.joined': 'Joined Superior Niko', 'invite.accepted': 'Joined from an invite',
 };
 superior.get('/activity', async (c) => {

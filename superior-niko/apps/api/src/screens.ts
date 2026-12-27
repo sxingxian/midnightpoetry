@@ -13,6 +13,7 @@ const APPS: Record<string, { at: string; screens: AppScreen[] }> = {
   digibook: { at: 'https://digibookapp.midnightpoetry.studio', screens: [s('add', 'Add books', '/upload'), s('settings', 'Settings', '/settings')] },
   astro: { at: 'https://astroapp.midnightpoetry.studio', screens: [s('today', 'Today', '/today'), s('ask', 'Ask', '/ask'), s('one-card', 'Draw one card', '/draw/one'), s('three-cards', 'Draw three cards', '/draw/three'), s('chart', 'Chart', '/chart'), s('numbers', 'Numbers', '/numbers'), s('journal', 'Journal', '/journal')] },
   zephyr: { at: 'https://zephyrapp.midnightpoetry.studio', screens: [s('albums', 'Albums', '/albums'), s('favourites', 'Favourites', '/favourites'), s('people', 'People', '/people'), s('shared', 'Shared galleries', '/shared'), s('clean-up', 'Clean up', '/cleanup')] },
+  zorix: { at: 'https://zorixapp.midnightpoetry.studio', screens: [s('channels', 'Channels and posts', '/channels'), s('line', 'Marketing line', '/line'), s('publishing', 'Publishing', '/publishing'), s('engineering', 'Engineering', '/engineering'), s('talk', 'Team talk', '/talk'), s('desk', 'My desk', '/desk'), s('chief', 'Chief of Staff', '/chief'), s('reports', 'Weekly report', '/reports')] },
   zora: { at: 'https://zoraapp.midnightpoetry.studio', screens: [] },
   zia: { at: 'https://ziaapp.midnightpoetry.studio', screens: [] },
   niko: { at: 'https://nikoapp.midnightpoetry.studio', screens: [] },

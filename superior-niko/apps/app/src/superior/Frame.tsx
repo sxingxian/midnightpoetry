@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import { api, Icon } from '@niko/ui';
-import { aiAllowed, guess, justYes, type AheadAnswer, type AheadGo, type KnLearnedItem } from '@niko/shared';
+import { aiAllowed, guess, justYes, LOOK, type AheadAnswer, type AheadGo, type KnLearnedItem } from '@niko/shared';
 import { useNiko } from '../niko';
 import { canShareScreen, canUseCamera } from '../sight';
 import { enterFullscreen } from '../fullscreen';
@@ -16,11 +16,11 @@ import { BrowserPanel } from '../browser/BrowserPanel';
 import { keepAlerts } from './Alerts';
 import { NextStep, stepsFor, useFacts, type Waiting } from './Ahead';
 import { ChangeCard, type Found } from './Change';
-import { More } from './More';
+import { MayAi, More } from './More';
 import { createOrbit, type Orbit } from './orbit.js';
 import './superior.css';
 
-export interface App { slug: string; name: string; kind: string; about: string; url: string; hex: string; group: string; label: string; logo: boolean; tile: string | null; headline: string; facts: { label: string; value: string }[]; screens: { key: string; label: string; path: string }[]; fresh: boolean; on: boolean; reads: { linked: boolean; until: string | null; changes: boolean } | null; stories: boolean }
+export interface App { slug: string; name: string; kind: string; about: string; url: string; hex: string; group: string; label: string; logo: boolean; tile: string | null; headline: string; facts: { label: string; value: string }[]; screens: { key: string; label: string; path: string }[]; fresh: boolean; on: boolean; reads: { linked: boolean; until: string | null; changes: boolean; /** Whether the AI may read what the app calls private; null: not asked yet. */ privateAi?: boolean | null } | null; stories: boolean }
 export type Offer = { id: string; kind: string; said: string; means: string; now: string | null; from: 'niko' | 'home' };
 export type Mind = { canLink: boolean; linked: boolean; mode: 'learn' | 'ask'; problem: string | null; home: { can: boolean; linked: boolean; sentAt: string | null }; notes: KnLearnedItem[]; offers: Offer[] };
 type Base = { apps: App[]; linked: boolean; home: boolean; canLink: boolean; connected: boolean };
@@ -132,7 +132,7 @@ export function Frame() {
   }, [reload]);
   useEffect(() => { if (data && !locked) void loadMind(); }, [data?.linked, data?.home, locked, loadMind]); // eslint-disable-line react-hooks/exhaustive-deps
   const first = n.me?.permissions?.speakFirst ?? 'screen';
-  const see = useFacts(!!data && !locked && (data.connected || apps.some((x) => x.on && x.slug === 'zyra' && x.reads?.linked)), first !== 'ask');
+  const see = useFacts(!!data && !locked && (data.connected || apps.some((x) => x.on && x.reads?.linked && (x.slug === 'zyra' || LOOK[x.slug]?.soon))), first !== 'ask');
 
   // ---------------------------------------------------------------- the orbit
   useEffect(() => {
@@ -239,6 +239,7 @@ export function Frame() {
   const waiting = ([
     days > 0 && days <= 3 && { key: 'trial', icon: <Icon name="user" size={18} />, title: days === 1 ? 'Your free trial ends today' : `Your free trial ends in ${days} days`, sub: 'Choose a plan to keep going', go: () => nav('/account') },
     ...(see.facts?.mail ?? []).slice(0, 2).map((m) => ({ key: `m${m.id}`, icon: <Icon name="mail" size={18} />, title: `${m.from} is waiting for a reply`, sub: m.subject, go: () => n.openItem('inbox', m.subject) })),
+    ...(see.facts?.apps ?? []).flatMap((x) => { const a = apps.find((y) => y.on && y.slug === x.slug), q = LOOK[x.slug]?.soon?.say; return a && q ? [{ key: `a${x.slug}:${x.text}`, icon: <Logo app={a} />, title: x.text.replace(/\.$/, ''), sub: `From ${a.name}`, go: () => void n.ask(q), own: true }] : []; }),
     fromNiko > 0 && { key: 'offers', icon: <Orb />, title: `Niko has ${things(fromNiko)} for me`, sub: 'You decide what I keep', go: () => goTo('/mind') },
     fromHome > 0 && { key: 'home', icon: <Orb home />, title: `Niko at home has ${things(fromHome)} for me`, sub: 'You decide what I keep', go: () => goTo('/mind') },
     ...apps.filter((x) => x.fresh && x.on).map((x) => ({ key: `n${x.slug}`, icon: <Logo app={x} />, title: `${x.name} is new from the studio`, sub: x.kind, go: () => open(x) })),
@@ -295,6 +296,7 @@ export function Frame() {
                 {thinking && <div className="sn-card"><ul className="sn-steps">{(n.steps.length ? n.steps : ['Thinking it over']).map((s, i, all) => <li key={i} className={i === all.length - 1 ? 'sn-now' : ''}><span>{s}</span></li>)}</ul></div>}
                 {n.reply && n.steps.length > 0 && !thinking && <p className="sn-you sn-s">{[...new Set(n.steps)].join(', ')}</p>}
                 {said && !card && <Said text={said} />}
+                {mineNow && found.ask && <MayAi key={'may' + found.for} ask={found.ask} again={async () => { await n.refreshMe(); void n.ask(asked); }} />}
                 {mineNow && found.rows.length > 0 && <div className="sn-card"><Rows items={found.rows} /></div>}
                 {mineNow && found.more && <More key={found.for} m={found.more} app={apps.find((x) => x.on && x.slug === found.more!.slug)} said={<Said text={said} />} back={back} onDrawn={(d) => { setFound({ for: d.say, rows: d.rows, more: d.more }); n.answer(asked, d.say, !n.me?.permissions?.appsToAi); }} />}
                 {(mineNow || pending) && (found.change || found.back) && <ChangeCard key={found.for + (found.back ?? '')} f={found} show={showChange} />}
