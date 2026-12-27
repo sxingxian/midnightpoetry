@@ -75,7 +75,8 @@ function Look({ app: a }: { app: App }) {
     <section className="sn-reads" aria-label={`What Niko may see in ${k.name}`}>
       <p className="sn-m" role="status"><b>{linked ? 'Linked.' : 'Not linked yet.'}</b> {linked ? `Only when you ask. Try “${k.example}”` : `Niko can open ${k.name}, but can’t see inside.`}</p>
       {!linked && <>
-        <ol className="sn-m sn-how"><li>In {k.name}, {k.where}.</li><li>Tap “Make a code” and type it here. It works once, for ten minutes.</li></ol>
+        <div className="sn-row"><a className="sn-b sn-p" href={new URL(`${k.open}#superior-niko`, a.url).href} target="_blank" rel="noopener noreferrer">Open {k.name} and make a code</a></div>
+        <p className="sn-m sn-s">Then type the code here. It works once, for ten minutes.{k.tip && ` ${k.tip}`}</p>
         <form className="sn-link" onSubmit={(e) => { e.preventDefault(); void act('POST', `${k.name} is linked. Try asking: ${k.example}`, { key: code }); }}><input aria-label={`Code from ${k.name}`} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={9} placeholder={`Code from ${k.name}`} /><button className="sn-b sn-p" disabled={busy || code.replace(/[^A-Z0-9]/g, '').length !== 8}>Link</button></form>
       </>}
       {err && <p className="err" role="alert">{err}</p>}

@@ -781,6 +781,7 @@ await ok('look-only apps: each is linked with its own code, kept encrypted, and 
   await admin.put('/admin/apps/zeno', { hidden: false });
   studio = [...studio.filter((p) => !LOOK[p.slug]), ...LOOKS.map(([slug, a]) => product(slug, a.name, { site_url: `https://${slug}.midnightpoetry.studio/` }))]; await stale(); await slugs(mei); await sup.q('delete from auth_attempts');
   for (const [slug, a] of LOOKS) {
+    assert.equal(new URL(`${a.open}#superior-niko`, `https://${slug}app.midnightpoetry.studio/`).origin, `https://${slug}app.midnightpoetry.studio`, 'its button never leaves the app');
     await sup.q('delete from auth_attempts'); await mei.post(`/superior/apps/${slug}`, { on: true }); assert.deepEqual((await appOf(slug)).reads, { linked: false, until: null, changes: false }, slug);
     let r = await askLook(`I know! [[${slug}:${a.asks[0].key}]]`); assert.match(r.reply, new RegExp(`can’t see inside ${a.name} until you link it`)); assert.equal(r.app, slug); assert.equal(lookCalls.length, 0); assert.ok(!prompt.includes(`[[${slug}:`));
     r = await mei.post(`/superior/apps/${slug}/key`, { key: 'AAAAAAAA' }); assert.equal(r.status, 400); assert.doesNotMatch(r.data.error, /secret/);
