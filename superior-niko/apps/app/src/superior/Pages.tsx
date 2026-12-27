@@ -188,6 +188,30 @@ export function AppPage() {
   );
 }
 
+type Taken = { on: boolean; notesOnly: boolean; news: string[]; items: { key: string; name: string; value: string; from: 'niko' | 'home' | 'here' | 'start'; why: string }[] };
+const FROM = { niko: 'From Niko', home: 'From home', here: 'Chosen here', start: 'Superior Niko’s own' };
+const CHANGE: Record<string, string> = { voice: '/voice', hear: '/voice', weather: '/connections/weather', rules: '/connections' };
+/** The settings that follow the linked Nikos: what each is now, whose it is, and back to following. */
+function Follows({ linked }: { linked: string }) {
+  const { reload, tell } = useShared();
+  const [t, setT] = useState<Taken | null>(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  useEffect(() => { api<Taken>('/superior/settings').then((x) => { setT(x); if (x.news.length) void reload(); }).catch((e) => setErr(message(e))); }, [linked]); // eslint-disable-line react-hooks/exhaustive-deps
+  const follow = async (key: string, name: string) => { setBusy(true); setErr(''); try { setT(await api<Taken>('/superior/settings', { method: 'PUT', body: { follow: key } })); tell(`${name} follows your Nikos again.`); } catch (e) { setErr(message(e)); } finally { setBusy(false); } };
+  if (!t && !err) return null;
+  return (<>
+    <h3 className="sn-gap">Settings from your Nikos</h3>
+    {err && <p className="err" role="alert">{err}</p>}
+    {t?.on && <p className="sn-m sn-s">I follow the better of your Nikos for each of these. Change one here and it stays yours.</p>}
+    {t?.notesOnly && <p className="sn-m sn-s">Your link with Niko shares notes only. To follow its settings too, make a new code in Niko (Settings, then Account), and enter it here after choosing Off above.</p>}
+    {t && !t.on && !t.notesOnly && <p className="sn-m sn-none">Link a Niko above, and I’ll follow its AI, voice and other settings.</p>}
+    {t?.items.map((x) => (
+      <div className="sn-acc" key={x.key}><div>{x.name}<div className="sn-m sn-s">{x.value}</div></div>
+        <div className="sn-from"><b>{FROM[x.from]}</b>{x.why && <small className="sn-m">{x.why}</small>}</div>
+        {x.from === 'here' ? <button className="sn-b" disabled={busy} onClick={() => void follow(x.key, x.name)} aria-label={`${x.name}: follow my Nikos again`}>Follow my Nikos again</button> : <Link className="sn-b" to={CHANGE[x.key] ?? '/engine'} aria-label={`Change ${x.name}`}>Change</Link>}
+      </div>))}
+  </>);
+}
+
 export function MindPage() {
   const { mind: m, mindError, loadMind, reload, tell } = useShared();
   const [err, setErr] = useState('');
@@ -226,6 +250,8 @@ export function MindPage() {
         {m && !m.home.linked && m.home.can && <button className="sn-b" disabled={busy} onClick={() => void makeHome()}>{homeCode ? 'New code' : 'Get a code'}</button>}
       </div>
       {homeCode && !homeOn && <p className="sn-hint2" role="status"><b className="sn-code">{homeCode.code.slice(0, 4)} {homeCode.code.slice(4)}</b><br /><span className="sn-m sn-s">In irori, open your own accounts in Settings, find “What Niko remembers”, and type this in. It works once, for {homeCode.minutes} minutes.</span></p>}
+
+      {m && (m.linked || m.home.linked) && <Follows linked={`${m.linked}${m.home.linked}`} />}
 
       <h3 className="sn-gap">New from your Nikos</h3>
       {m?.offers.length ? m.offers.map((o) => (

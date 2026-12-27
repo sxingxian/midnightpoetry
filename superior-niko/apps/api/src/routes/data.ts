@@ -5,7 +5,8 @@ import { and, eq } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { dataSourceKeys, dataSources, users } from '@niko/db';
 import { cleanActions, cleanDataPrefs, DATA_LIMITS, sampleValues, type DataAction } from '@niko/shared';
-import type { AppEnv } from '../env';
+import { isSuperior, type AppEnv } from '../env';
+import { choseHere } from '../taken';
 import { audit, tooMany } from '../lib/session';
 import { seal } from '../lib/crypto';
 import { datasetsOf, datasetsOk, importDataset, removeDatasets } from '../datasets';
@@ -170,6 +171,7 @@ data.put('/weather', async (c) => {
   }
   const order = pick(b.order) ?? now.list.map((x) => x.id);
   await saveWeather(db, u.id, { order: [...order, ...ids.filter((x) => !order.includes(x))], off: pick(b.off) ?? now.list.filter((x) => !x.on).map((x) => x.id), home, units: b.units === 'F' ? 'F' : b.units === 'C' ? 'C' : now.units, location: typeof b.location === 'boolean' ? b.location : now.location });
+  if (isSuperior(c.env) && (home !== now.home || (b.units !== undefined && b.units !== now.units))) await choseHere(db, u.id, ['weather']);
   return c.json(await weatherFor(c.env, db, u));
 });
 

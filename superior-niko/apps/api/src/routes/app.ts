@@ -1,3 +1,4 @@
+import { changedIn, choseHere, groupsOfServer, isTaken, rulesChanged, serverIsHere } from '../taken';
 import { and, desc, eq, gt, inArray, ne, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { chatTurns, connections, glanceState, mailBoxes, mailItems, messages, oauthStates, pendingSends, providerApps, sessions, users, type Db } from '@niko/db';
@@ -259,6 +260,8 @@ app.patch('/me', async (c) => {
     };
   }
   if (Object.keys(set).length) await c.get('db').update(users).set(set).where(eq(users.id, u.id));
+  // On Superior Niko: a setting changed here is the person's own, and no longer follows their other Nikos.
+  if (isSuperior(c.env)) await choseHere(c.get('db'), u.id, [...(set.engine ? changedIn(u.engine as Record<string, unknown>, set.engine as Record<string, unknown>) : []), ...(set.permissions && rulesChanged(u.permissions as Record<string, unknown>, set.permissions as Record<string, unknown>) ? ['rules' as const] : [])]);
   // Speaking first is on again: devices that had alerts are looked after again.
   if (b.permissions?.speakFirst && b.permissions.speakFirst !== 'ask' && (u.permissions as Partial<Permissions>).alerts) await armAlerts(c.env, u.id);
   // Apps' answers may no longer go to the AI: the conversation it re-reads may hold some, so it starts afresh.
@@ -356,6 +359,21 @@ app.delete('/apps/:app', async (c) => {
   return c.json({ ok: true });
 });
 
+// On Superior Niko, for what follows the linked Nikos: a server saved or removed here is the person's own from then on; a key
+// that came from one of them is changed there.
+app.on(['POST', 'DELETE'], ['/connections/:provider', '/connections/:provider/key'], async (c, next) => {
+  await next();
+  const p = c.req.param('provider'), groups = isSuperior(c.env) && c.res.ok ? groupsOfServer(p) : [];
+  if (groups.length) { await serverIsHere(c.get('db'), c.get('user').id, p); await choseHere(c.get('db'), c.get('user').id, groups); }
+});
+for (const path of ['/engine/keys', '/voice/keys', '/voice/hear-keys', '/image/keys', '/map/keys']) app.on(['POST', 'DELETE'], [path, `${path}/:id`], async (c, next) => {
+  if (isSuperior(c.env)) {
+    const id = c.req.param('id') ?? (await c.req.json<{ id?: unknown }>().catch(() => ({} as { id?: unknown })))?.id;
+    if (await isTaken(c.get('db'), c.get('user').id, id)) return c.json({ error: 'This key comes from one of your other Nikos. Change it there, or add your own here.' }, 409);
+  }
+  await next();
+  if (isSuperior(c.env) && c.res.ok && path === '/map/keys' && c.req.param('id') !== 'test') await choseHere(c.get('db'), c.get('user').id, ['map']); // a new map service goes into the list by itself
+});
 app.post('/connections/:provider', async (c) => {
   forgetChatBrief(c.get('user').id);
   const def = PROVIDERS.find((p) => p.id === c.req.param('provider'));

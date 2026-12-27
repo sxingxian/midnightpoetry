@@ -11,6 +11,7 @@ import { endLine, openLine } from '../homeLine';
 import { randomChars, randomToken, seal, sha256, unseal } from '../lib/crypto';
 import { audit, clientIp, tooMany } from '../lib/session';
 import { homeLinkOn } from '../studio';
+import { keepLent, lentFrom } from '../taken';
 
 type C = Context<AppEnv>;
 const CODE_MINUTES = 10, MAX = 100, LEN = 200, MAX_BODY = 200_000;
@@ -37,6 +38,7 @@ home.post('/exchange', async (c) => {
     .where(and(eq(homeNikos.codeHash, await codeHash(code)), gt(homeNikos.codeExpiresAt, new Date()))).returning({ userId: homeNikos.userId }) : [];
   if (!g) return c.json({ error: 'bad_code' }, 400);
   await endLine(c.env, g.userId); // the line of the home it was linked to before
+  await keepLent(c.env, c.get('db'), g.userId, 'home', null);
   await audit(c, 'superior.home_linked', {}, g.userId);
   return c.json({ token });
 });
@@ -57,6 +59,18 @@ home.put('/notes', async (c) => {
   await c.get('db').update(homeNikos).set({ notes: await seal(c.env.ENCRYPTION_KEY, notes), sentAt: new Date() }).where(eq(homeNikos.userId, id));
   return c.json({ ok: true });
 });
+/** The settings that person lets their home share, always the whole of them. What is used of them is worked out in ../taken.ts,
+ *  which checks every entry; nothing at all means they stopped sharing. */
+home.put('/settings', async (c) => {
+  const id = await holder(c);
+  if (!id) return c.json({ error: 'ended' }, 401);
+  if (await tooMany(c, 'home-settings:' + id, 120, 60)) return c.json({ error: 'too_many' }, 429);
+  const g = (await readBody(c))?.groups;
+  if (!g || typeof g !== 'object' || Array.isArray(g)) return c.json({ error: 'bad_request' }, 400);
+  const lent = lentFrom(g as Record<string, unknown>);
+  await keepLent(c.env, c.get('db'), id, 'home', Object.keys(lent).length ? lent : null);
+  return c.json({ ok: true });
+});
 home.get('/line', async (c) => {
   if (c.req.header('upgrade')?.toLowerCase() !== 'websocket') return c.json({ error: 'bad_request' }, 426);
   const id = await holder(c);
@@ -66,7 +80,7 @@ home.get('/line', async (c) => {
 });
 home.post('/end', async (c) => {
   const id = await holder(c);
-  if (id) { await c.get('db').delete(homeNikos).where(eq(homeNikos.userId, id)); await endLine(c.env, id); await audit(c, 'superior.home_unlinked', {}, id); }
+  if (id) { await c.get('db').delete(homeNikos).where(eq(homeNikos.userId, id)); await endLine(c.env, id); await keepLent(c.env, c.get('db'), id, 'home', null); await audit(c, 'superior.home_unlinked', {}, id); }
   return c.json({ ok: true });
 });
 

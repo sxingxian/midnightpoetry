@@ -139,6 +139,20 @@ export const linkedNikos = pgTable('linked_nikos', {
   answered: jsonb('answered').notNull().default([]).$type<string[]>(),
   mode: text('mode').notNull().default('learn'),
   linkedAt: ts('linked_at').notNull().defaultNow(),
+  settingsV: text('settings_v'),
+  settingsAt: ts('settings_at'),
+});
+/** On Superior Niko: the settings the linked Nikos share (sealed), what is used of them, and what was chosen here. */
+export const takenSettings = pgTable('taken_settings', {
+  userId: uuid('user_id').primaryKey(),
+  niko: text('niko'),
+  home: text('home'),
+  seen: jsonb('seen').notNull().default({}).$type<Record<string, number>>(),
+  own: jsonb('own').notNull().default([]).$type<string[]>(),
+  used: jsonb('used').notNull().default({}).$type<Record<string, unknown>>(),
+  ids: jsonb('ids').notNull().default([]).$type<string[]>(),
+  before: jsonb('before').notNull().default({}).$type<Record<string, unknown>>(),
+  news: jsonb('news').notNull().default([]).$type<string[]>(),
 });
 /** On Superior Niko: a studio app this person lets Niko read, with a read-only key they made there (sealed). */
 export const linkedApps = pgTable('linked_apps', {
@@ -376,7 +390,7 @@ export const mailServiceDaily = pgTable('mail_service_daily', {
 
 export const schema = {
   users, sessions, invites, passwordResets, passkeys, webauthnChallenges, appSettings,
-  connections, oauthStates, messages, pendingSends, chatTurns, auditLog, authAttempts, recoveryCodes, providerApps, signups, stripeEvents, trials, linkGrants, linkedNikos, linkedApps, homeNikos, pushDevices,
+  connections, oauthStates, messages, pendingSends, chatTurns, auditLog, authAttempts, recoveryCodes, providerApps, signups, stripeEvents, trials, linkGrants, linkedNikos, takenSettings, linkedApps, homeNikos, pushDevices,
 };
 
 export function createDb(databaseUrl: string) {

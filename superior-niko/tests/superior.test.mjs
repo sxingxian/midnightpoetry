@@ -22,7 +22,7 @@ import { createDb } from '@niko/db';
 import { createECDH } from 'node:crypto';
 import { AgentKeeper } from '../apps/api/src/agentKeeper.ts';
 import { watchStep } from '../apps/api/src/alertWatch.ts';
-import { seal, unseal } from '../apps/api/src/lib/crypto.ts';
+import { lentKey, seal, sha256, unseal } from '../apps/api/src/lib/crypto.ts';
 
 const sup = await startPg(), nik = await startPg();
 if (!sup || !nik) { console.log('SKIP Superior Niko test: PostgreSQL (initdb) is not installed here'); process.exit(0); }
@@ -79,6 +79,7 @@ globalThis.fetch = async (input, init = {}) => {
   if (/(gmail|oauth2|www)\.googleapis\.com$/.test(u.hostname)) { mailReads++; return new Response('{}', { status: 500 }); }
   if (u.hostname === 'cal.example.com') return new Response(ics, { headers: { 'content-type': 'text/calendar' } });
   if (u.hostname === 'midnightpoetry.studio') return new Response('<svg xmlns="http://www.w3.org/2000/svg"/>', { headers: { 'content-type': 'image/svg+xml' } });
+  if (u.hostname === 'niko.sxingxian.com' && u.pathname === '/api/link/settings') return nikoSettings(u, init);
   if (u.hostname === 'niko.sxingxian.com') { forget(); const r = await worker.fetch(new Request(u, init), NIK, ctx); forget(); return r; }
   if (u.hostname === 'api.stripe.com') {
     const path = u.pathname.replace('/v1', ''), body = new URLSearchParams(init.body ?? '');
@@ -89,6 +90,15 @@ globalThis.fetch = async (input, init = {}) => {
   }
   throw new Error(`no network in tests: ${u.hostname}`);
 };
+/** Niko's side of sharing settings (its own code lives in Niko's repository, where it is tested): sealed for this link alone. */
+let lent = null, settingsAsked = [];
+async function nikoSettings(u, init) {
+  assert.equal(init.headers['x-niko-link'], LINK_SECRET); const token = init.headers.authorization.slice(7);
+  if (!(await nik.q('select 1 from link_grants where token_hash = $1', [await sha256(token)])).length) return Response.json({ error: 'ended' }, { status: 401 });
+  if (!lent) return Response.json({ lends: false });
+  const v = (await sha256(JSON.stringify(lent))).slice(0, 20); settingsAsked.push(v);
+  return Response.json(u.searchParams.get('v') === v ? { lends: true, v } : { lends: true, v, sealed: await seal(await lentKey(LINK_SECRET, token), lent) });
+}
 const waits = [];
 const ctx = { waitUntil: (p) => waits.push(p), passThroughOnException() {} };
 class Browser {
@@ -650,6 +660,12 @@ await ok('ending the link in Niko stops the reading at once; ending it here does
   assert.equal((await mei.post('/superior/link', { code: await makeCode() })).status, 200); assert.equal((await mei.del('/superior/link')).status, 200);
   assert.equal((await niko.get('/me/link')).data.linked, false);
 });
+/** Links a home for mei and sends its settings. */
+async function homeLent(groups) {
+  const { token } = (await hub('POST', '/exchange', { code: (await mei.post('/superior/home')).data.code })).data;
+  const sealHome = async (g) => assert.equal((await hub('PUT', '/settings', { groups: g }, token)).status, 200); await sealHome(groups);
+  return { token, sealHome };
+}
 const hub = (method, path, body, token) => { const h = new Browser(); return h.call(method, '/home' + path, body, token ? { authorization: `Bearer ${token}`, origin: '' } : { origin: '' }); };
 await ok('Niko at home: a code links once, the hub sends only its person’s sentences, and each is kept only on a yes', async () => {
   // Off until the admin says so: no code, and none is taken.
@@ -672,6 +688,64 @@ await ok('Niko at home: a code links once, the hub sends only its person’s sen
   assert.equal((await hub('PUT', '/notes', { notes: [] }, token)).status, 200, 'a linked home carries on while new links are off'); await admin.put('/admin/home-link', { on: true }); m = (await mei.get('/superior/mind')).data; assert.equal(home().length, 0, 'removed at home, withdrawn here');
   assert.equal((await mei.del('/superior/home')).status, 200); assert.equal((await hub('PUT', '/notes', { notes: [] }, token)).status, 401); assert.equal((await sup.q('select 1 from home_nikos')).length, 0);
   const again = (await hub('POST', '/exchange', { code: (await mei.post('/superior/home')).data.code })).data.token; assert.equal((await hub('POST', '/end', {}, again)).status, 200); assert.equal((await mei.get('/superior')).data.home, false);
+});
+// ---------------------------------------------------------------- following the linked Nikos' settings
+const KEY = (id, model, apiKey, baseUrl = 'https://api.anthropic.com/v1') => ({ id, label: 'My Claude', baseUrl, model, apiKey, provider: 'anthropic' });
+const lends = (more = {}) => ({
+  brain: { set: { brains: ['key:abc', 'workers-ai'], model: 'fast' }, keys: [KEY('abc', 'claude-sonnet-5', 'sk-niko-1')] }, think: { set: { think: ['key:big'], deeper: 'ask' }, keys: [KEY('big', 'claude-opus-5', 'sk-niko-2')] },
+  voice: { set: { voices: ['workers'] } }, hear: { set: { hears: ['workers'] } }, image: { set: { images: [] } }, map: { set: { maps: ['osm'], mapCountries: {} } },
+  weather: { set: { home: 'Penang, Malaysia', units: 'C' } }, rules: { set: { draft: true, chatReply: false, files: true } }, ...more,
+});
+const engineOf = async (e = 'mei@example.com') => (await sup.q('select engine, permissions, data_prefs from users where email = $1', [e]))[0];
+const page = async (b = mei) => (await b.get('/superior/settings')).data, itemOf = async (k, b = mei) => (await page(b)).items.find((x) => x.key === k);
+const ago = () => sup.q(`update linked_nikos set settings_at = now() - interval '1 hour'`);
+await ok('settings: followed as soon as Niko is linked, keys and all, sealed and never shown', async () => {
+  lent = null; assert.equal((await mei.post('/superior/link', { code: await makeCode() })).status, 200); let p = await page(); assert.equal(p.on, false); assert.equal(p.notesOnly, true, 'an older link shares notes only');
+  const was = await engineOf(); lent = lends(); assert.equal((await mei.post('/superior/link', { code: await makeCode() })).status, 200);
+  assert.deepEqual((await mei.get('/superior')).data.news, ['all']); p = await page(); assert.deepEqual((await mei.get('/superior')).data.news, [], 'said once');
+  const e = await engineOf(); assert.match(e.engine.brains[0], /^key:nx[0-9a-f]{10}$/); assert.equal(e.engine.brains[1], 'workers-ai'); assert.equal(e.engine.brain, 'custom-ai'); assert.equal(e.engine.deeper, 'ask'); assert.equal(e.engine.think.length, 1);
+  assert.equal(e.permissions.chatReply, false); assert.equal(e.data_prefs.weather.home, 'Penang, Malaysia');
+  const of = (k) => p.items.find((x) => x.key === k); assert.equal(of('brain').value, 'My Claude, claude-sonnet-5'); assert.equal(of('brain').from, 'niko'); assert.equal(of('image').from, 'start', 'pictures off in Niko do not take them away here'); assert.match(of('rules').value, /reply in chats/);
+  const { keys } = (await mei.get('/engine/keys')).data; assert.equal(keys.length, 2); assert.match(keys[0].label, /\(from Niko\)$/);
+  for (const x of [p, keys, await sup.q('select * from taken_settings'), await sup.q('select * from connections'), await sup.q('select * from audit_log')]) assert.ok(!/sk-niko/.test(JSON.stringify(x)));
+  assert.equal((await itemOf('brain', admin)), undefined, 'nobody else’s'); assert.deepEqual(was.engine.brains ?? null, null);
+});
+await ok('settings: a change in Niko comes over; a key that came from it is changed there', async () => {
+  const id = (await mei.get('/engine/keys')).data.keys[0].id;
+  assert.equal((await mei.del(`/engine/keys/${id}`)).status, 409); assert.equal((await mei.post('/engine/keys', { id, baseUrl: 'https://evil.example/v1', model: 'x' })).status, 409);
+  settingsAsked = []; await mei.get('/superior'); assert.equal(settingsAsked.length, 0, 'not asked again within minutes');
+  lent = lends({ brain: { set: { brains: ['key:abc'], model: 'fast' }, keys: [KEY('abc', 'claude-opus-5', 'sk-niko-1')] } }); await ago(); await mei.get('/superior');
+  assert.equal((await itemOf('brain')).value, 'My Claude, claude-opus-5'); assert.equal((await engineOf()).engine.brains.length, 1);
+  await ago(); await mei.get('/superior'); assert.deepEqual((await mei.get('/superior')).data.news, [], 'nothing new, nothing said');
+});
+await ok('settings: one changed here stays, whatever Niko says, until asked to follow again', async () => {
+  const e = (await engineOf()).engine; assert.equal((await mei.call('PATCH', '/me', { engine: { ...e, brains: ['workers-ai'], think: e.think, maps: ['osm'] } })).status, 200);
+  assert.equal((await itemOf('brain')).from, 'here'); assert.equal((await itemOf('think')).from, 'niko', 'saved together, but not changed'); assert.equal((await itemOf('map')).from, 'niko');
+  lent = lends({ weather: { set: { home: 'Ipoh, Malaysia', units: 'C' } } }); await ago(); await mei.get('/superior');
+  assert.deepEqual((await engineOf()).engine.brains, ['workers-ai']); assert.equal((await itemOf('weather')).value, 'Ipoh, Malaysia');
+  await mei.call('PATCH', '/me', { permissions: { chatReply: true } }); assert.equal((await itemOf('rules')).from, 'here'); assert.equal((await engineOf()).permissions.chatReply, true);
+  assert.equal((await mei.put('/superior/settings', { follow: 'nothing' })).status, 400);
+  for (const k of ['brain', 'rules']) assert.equal((await mei.put('/superior/settings', { follow: k })).status, 200);
+  assert.match((await engineOf()).engine.brains[0], /^key:nx/); assert.equal((await engineOf()).permissions.chatReply, false);
+});
+await ok('settings: a server and addresses are checked, and nothing unknown gets in', async () => {
+  lent = lends({ brain: { set: { brains: ['key:in', 'key:gone', 'self-hosted-ai', 'nonsense'], model: 'huge' }, keys: [KEY('in', 'claude-x', 'k', 'http://10.0.0.1/v1')], server: { baseUrl: 'https://models.example.com/v1', model: 'llama-70b', apiKey: 'sk-niko-3' } }, think: { set: { think: ['self-hosted-ai'] }, server: { baseUrl: 'http://localhost:1' } } });
+  await ago(); await mei.get('/superior'); let e = (await engineOf()).engine; assert.deepEqual(e.brains, ['self-hosted-ai']); assert.equal(e.model, 'fast'); assert.equal((await itemOf('brain')).value, 'Your own server');
+  const rows = () => sup.q(`select meta from connections where provider = 'self-hosted-ai'`); assert.equal((await rows()).length, 1); assert.equal((await rows())[0].meta.from, 'niko');
+  assert.equal((await mei.del('/connections/self-hosted-ai')).status, 200); assert.equal((await itemOf('brain')).from, 'here'); await sup.q(`update taken_settings set own = '["voice"]'`); lent = lends(); await ago(); await mei.get('/superior'); assert.equal((await rows()).length, 0);
+});
+await ok('settings: Niko at home is followed where it is better, and the stricter rule wins', async () => {
+  const { sealHome } = await homeLent({ brain: { set: { brains: ['key:h1'] }, keys: [KEY('h1', 'claude-opus-5', 'sk-home-1')] }, rules: { set: { draft: false, chatReply: true, files: true } } });
+  let b = await itemOf('brain'); assert.equal(b.from, 'home'); assert.equal(b.why, 'Better than the one in Niko'); assert.equal(b.value, 'My Claude, claude-opus-5');
+  assert.deepEqual([(await engineOf()).permissions.draft, (await engineOf()).permissions.chatReply], [false, false]); assert.match((await itemOf('rules')).why, /stricter/);
+  await sealHome({ brain: { set: { brains: ['key:h1'] }, keys: [KEY('h1', 'claude-haiku-5', 'sk-home-1')] } }); b = await itemOf('brain'); assert.equal(b.from, 'niko'); assert.equal(b.why, 'Better than the one at home');
+  assert.ok(!(await mei.get('/engine/keys')).data.keys.some((k) => /from home/.test(k.label)), 'a key no longer used is gone');
+  await mei.del('/superior/home'); assert.equal((await itemOf('brain')).why, 'Follows Niko');
+});
+await ok('settings: ending the link takes the keys away and puts back what was here', async () => {
+  assert.equal((await mei.del('/superior/link')).status, 200); const e = await engineOf();
+  assert.equal(e.engine.brains, undefined); assert.equal(e.engine.think, undefined); assert.equal(e.permissions.chatReply, true); assert.equal(e.data_prefs.weather.home, ''); assert.equal((await mei.get('/engine/keys')).data.keys.length, 0);
+  const [t] = await sup.q('select * from taken_settings'); assert.equal(t.niko, null); assert.equal(t.home, null); assert.deepEqual(t.ids, []); lent = null;
 });
 await ok('activity shows this person’s own entries, and not a retired app’s name', async () => {
   await mei.post('/superior/opened/zeno'); await mei.post('/superior/opened/newapp');
