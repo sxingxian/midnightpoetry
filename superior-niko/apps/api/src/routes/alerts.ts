@@ -9,9 +9,10 @@ import type { AppEnv, Env } from '../env';
 import { seal, sha256 } from '../lib/crypto';
 import { audit, tooMany } from '../lib/session';
 import { cleanSub, pushKey } from '../push';
+import { endTelegram, startLink, telegramState, tellTelegram } from '../telegram';
 
 const ask = (env: Env, userId: string, path: string) => env.AGENT_KEEPER.get(env.AGENT_KEEPER.idFromName(userId)).fetch(`https://agent-keeper/watch/${path}`, { method: 'POST', body: JSON.stringify({ userId }) });
-/** Has this person's keeper look now. It stops by itself when no device wants alerts. */
+/** Has this person's keeper look now. It stops by itself when nothing wants alerts. */
 export const armAlerts = async (env: Env, userId: string): Promise<boolean> => { try { return (await ask(env, userId, 'arm')).ok; } catch (e) { console.warn(`alerts arm: ${String(e).slice(0, 120)}`); return false; } };
 export const alertsMoved = async (env: Env, userId: string): Promise<{ h: string; from: number }[]> => { try { return ((await (await ask(env, userId, 'moved')).json()) as { moved?: { h: string; from: number }[] }).moved ?? []; } catch { return []; } };
 
@@ -20,8 +21,8 @@ export const deviceName = (ua: string) => (/iPhone/.test(ua) ? 'iPhone' : /iPad/
 
 export const alerts = new Hono<AppEnv>();
 alerts.get('/', async (c) => {
-  const u = c.get('user'), db = c.get('db'), [list, key] = await Promise.all([devicesOf(db, u.id), pushKey(c.env, db)]);
-  return c.json({ key: key.pub, prefs: cleanAlertPrefs((u.permissions as Partial<Permissions>).alerts), devices: list.map((d) => ({ id: d.id, name: d.name, since: d.createdAt, here: d.sessionId === c.get('sessionId') })) });
+  const u = c.get('user'), db = c.get('db'), [list, key, telegram] = await Promise.all([devicesOf(db, u.id), pushKey(c.env, db), telegramState(c.env, db, u.id)]);
+  return c.json({ key: key.pub, telegram, prefs: cleanAlertPrefs((u.permissions as Partial<Permissions>).alerts), devices: list.map((d) => ({ id: d.id, name: d.name, since: d.createdAt, here: d.sessionId === c.get('sessionId') })) });
 });
 alerts.put('/', async (c) => {
   const u = c.get('user'), b = await c.req.json<Record<string, unknown>>().catch(() => ({})), alerts = cleanAlertPrefs({ ...(u.permissions as Partial<Permissions>).alerts, ...b });
@@ -47,6 +48,24 @@ alerts.post('/here', async (c) => {
 alerts.delete('/:id{[0-9a-f-]{36}}', async (c) => {
   const u = c.get('user'), gone = await c.get('db').delete(pushDevices).where(and(eq(pushDevices.id, c.req.param('id')), eq(pushDevices.userId, u.id))).returning({ id: pushDevices.id });
   if (gone.length) { await audit(c, 'superior.alerts_off', {}, u.id); await armAlerts(c.env, u.id); }
+  return c.json({ ok: true });
+});
+// The person's own chat with their bot. Unlike a device it isn't tied to a sign-in: it lasts until they end it here or in Telegram.
+alerts.post('/telegram', async (c) => {
+  const u = c.get('user'), { zone } = await c.req.json<{ zone?: unknown }>().catch(() => ({} as { zone?: unknown }));
+  if (await tooMany(c, 'alerts-on:' + u.id, 20, 60)) return c.json({ error: 'That’s a lot at once. Try again in a little while.' }, 429);
+  const url = await startLink(c.env, c.get('db'), u.id, zone);
+  return url ? c.json({ url }) : c.json({ error: 'Connect your Telegram bot first, under Messaging.' }, 409);
+});
+alerts.delete('/telegram', async (c) => {
+  const u = c.get('user');
+  if (await endTelegram(c.env, c.get('db'), u.id)) { await audit(c, 'superior.telegram_off', {}, u.id); await armAlerts(c.env, u.id); }
+  return c.json({ ok: true });
+});
+alerts.post('/telegram/test', async (c) => {
+  const u = c.get('user');
+  if (await tooMany(c, 'telegram-test:' + u.id, 6, 10)) return c.json({ error: 'That’s enough tests for now. Try again in ten minutes.' }, 429);
+  if (!(await tellTelegram(c.env, c.get('db'), u.id, { title: 'Updates work here', body: 'This is a test. Real ones look like this.' }))) return c.json({ error: 'The test didn’t get through. If you blocked the bot in Telegram, unblock it and link your chat again.' }, 502);
   return c.json({ ok: true });
 });
 alerts.post('/test', async (c) => {

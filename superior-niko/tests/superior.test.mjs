@@ -59,6 +59,7 @@ SUP.AGENT_KEEPER = { idFromName: (id) => id, get: (id) => ({ fetch: (u, i) => ke
 SUP.HOME_LINE = { idFromName: (id) => id, get: () => ({ fetch: async () => Response.json({ no: 'offline' }) }) };
 const ENVS = { 'app.midnightpoetry.studio': SUP, 'niko.sxingxian.com': NIK };
 
+let tgHook, tgSent = [], tgStatus = 200;
 let mailReads = 0, pushed = [], pushStatus = 201, ics = '';
 const emails = [], stripe = [], hooks = [{ id: 'we_niko', url: 'https://niko.sxingxian.com/api/hooks/stripe', metadata: { niko: 'true' } }];
 const product = (slug, name, more = {}) => ({ slug, name, kind: `${name} things`, description: `About ${name}`, cta_url: null, site_url: `https://${slug}.example/`, accent_dark: '#ffaa00', filter_group: 'money', status_label: 'Live', logo_path: `/brand/${slug}.svg`, ...more });
@@ -75,6 +76,7 @@ globalThis.fetch = async (input, init = {}) => {
   if (u.pathname.startsWith('/cards/')) { cardAsked.push(u.href); return u.pathname.endsWith('/the-star.jpg') ? new Response('jpg', { headers: { 'content-type': 'image/jpeg' } }) : new Response('<!doctype html>', { headers: { 'content-type': 'text/html' } }); }
   const look = Object.keys(LOOK).find((k) => new URL(LOOK[k].api).origin === u.origin); if (look) return lookAnswers(u, init, look);
   if (u.hostname === 'sxingxian.com') return siteAnswers(u, init);
+  if (u.hostname === 'api.telegram.org') { const [, token, what] = /^\/bot([^/]+)\/(\w+)$/.exec(u.pathname), b = init.body ? JSON.parse(init.body) : {}; if (what === 'getMe') return Response.json({ ok: true, result: { username: 'mei_niko_bot' } }); if (what === 'setWebhook') { tgHook = b; return Response.json({ ok: true }); } assert.equal(token, '1:secret-token'); tgSent.push(b); return Response.json(tgStatus === 200 ? { ok: true } : { ok: false, description: 'Forbidden: bot was blocked by the user' }, { status: tgStatus }); }
   if (u.hostname === 'web.push.apple.com') { pushed.push({ path: u.pathname, h: init.headers, body: Buffer.from(init.body), redirect: init.redirect }); return new Response(null, { status: pushStatus }); }
   if (/(gmail|oauth2|www)\.googleapis\.com$/.test(u.hostname)) { mailReads++; return new Response('{}', { status: 500 }); }
   if (u.hostname === 'cal.example.com') return new Response(ics, { headers: { 'content-type': 'text/calendar' } });
@@ -410,6 +412,38 @@ await ok('alerts: signing out ends them on that device at once', async () => {
   // The same browser, used by someone else: it is theirs from then on.
   await admin.post('/superior/alerts/here', { sub: subOf('mei-2'), zone: 'Asia/Singapore' }); assert.equal((await mei.get('/superior/alerts')).data.devices.length, 0); assert.equal((await admin.get('/superior/alerts')).data.devices.length, 1);
   const texts = (await mei.get('/superior/activity')).data.items.map((x) => x.text); assert.ok(texts.includes('Turned on alerts on a device'));
+});
+
+await ok('telegram: only the private chat that brings the one-time code is linked, and nothing else ever gets a message', async () => {
+  const id = await uidOf('mei@example.com'), T = '/superior/alerts/telegram', state = async () => (await mei.get('/superior/alerts')).data;
+  assert.deepEqual((await state()).telegram, { bot: null, linked: false }); assert.equal((await mei.post(T)).status, 409); assert.equal((await new Browser().post(T)).status, 401);
+  assert.equal((await mei.post('/connections/telegram-bot', { token: '1:secret-token' })).status, 200); assert.deepEqual((await state()).telegram, { bot: '@mei_niko_bot', linked: false });
+  const path = new URL(tgHook.url).pathname.replace('/api', ''), hook = (message, secret = tgHook.secret_token) => new Browser().call('POST', path, { message }, { origin: '', 'x-telegram-bot-api-secret-token': secret });
+  const msg = (text, more = {}) => ({ text, chat: { id: 42, type: 'private' }, from: { id: 42, first_name: 'Mei' }, ...more }), inbox = async () => (await sup.q('select body from messages where user_id = $1', [id])).map((m) => m.body);
+  const link = async () => new URL((await mei.post(T, { zone: 'Asia/Singapore' })).data.url), linked = async () => (await state()).telegram.linked;
+  const u = await link(), code = u.searchParams.get('start'); assert.equal(u.origin + u.pathname, 'https://t.me/mei_niko_bot'); assert.match(code, /^[\w-]{32}$/);
+  assert.equal((await hook(msg(`/start ${code}`), 'wrong')).status, 403); assert.equal(await linked(), false);
+  tgSent = [];
+  await hook(msg(`/start ${'x'.repeat(32)}`)); await hook(msg(`/start ${code}`, { chat: { id: -5, type: 'group' } })); await hook(msg(`/start ${code}`, { from: { id: 7 } })); await hook(msg(`/start ${code}`, { from: { id: 42, is_bot: true } }));
+  assert.equal(await linked(), false); assert.deepEqual(await inbox(), [], 'a code is never kept as a message');
+  await hook(msg('hello', { chat: { id: 9, type: 'private' }, from: { id: 9, first_name: 'Stranger' } })); assert.deepEqual(await inbox(), ['hello']); assert.equal(tgSent.length, 0); assert.equal((await mei.post(`${T}/test`)).status, 502);
+  keeperOf(id).data.delete('watch'); await hook(msg(`/start ${code}`)); assert.equal(await linked(), true); assert.equal(tgSent.length, 1); assert.equal(tgSent[0].chat_id, '42'); assert.ok(keeperOf(id).data.get('watch'), 'and the looks start');
+  const s = await state(); assert.equal(s.prefs.morning, true); assert.equal(s.prefs.zone, 'Asia/Singapore'); assert.equal(s.devices.length, 0); assert.ok(!JSON.stringify(s).includes('secret-token'));
+  await hook(msg(`/start ${code}`, { chat: { id: 66, type: 'private' }, from: { id: 66 } })); await mei.post(`${T}/test`); assert.equal(tgSent.at(-1).chat_id, '42', 'a code works once'); assert.equal(tgSent.at(-1).parse_mode, undefined);
+  const late = (await link()).searchParams.get('start'), real = Date.now; Date.now = () => real() + 11 * 60_000; try { await hook(msg(`/start ${late}`, { chat: { id: 66, type: 'private' }, from: { id: 66 } })); } finally { Date.now = real; }
+  await mei.post(`${T}/test`); assert.equal(tgSent.at(-1).chat_id, '42', 'nor after ten minutes; the chat linked before stays');
+  assert.ok(!JSON.stringify(await sup.q('select * from connections')).includes('secret-token')); assert.equal((await admin.get('/superior/alerts')).data.telegram.linked, false); await admin.del(T); assert.equal(await linked(), true, 'not by anyone else');
+  assert.ok((await mei.get('/superior/activity')).data.items.some((x) => x.text === 'Linked your Telegram chat for updates'));
+});
+await ok('telegram: it gets the alerts without any device, times only, tries again when it fails, and ends when blocked', async () => {
+  const id = await uidOf('mei@example.com'); await mei.put('/superior/alerts', { names: false, at: '08:00', zone: 'Asia/Singapore' });
+  let f = dayFacts([['a', 'Secret merger', SGT(23, '14:00')]]); const read = async () => f, step = (w, now) => watchStep(SUP, w, now, read); tgSent = []; pushed = [];
+  let w = await step({ userId: id, next: 0 }, SGT(23, '07:45')); assert.equal(w.next, SGT(23, '08:00')); w = await step(w, SGT(23, '08:00')); w = await step(w, SGT(23, '08:15'));
+  assert.deepEqual(tgSent.map((m) => m.text), ['One thing today\nAt 14:00.']); assert.equal(pushed.length, 0);
+  f = dayFacts([['a', 'Secret merger', SGT(23, '15:00')]]); tgStatus = 500; w = await step(w, SGT(23, '08:30')); tgStatus = 200; w = await step(w, SGT(23, '08:45')); w = await step(w, SGT(23, '09:00')); assert.equal(tgSent.length, 3, 'once more, then not again'); assert.doesNotMatch(JSON.stringify(tgSent), /merger/);
+  await mei.call('PATCH', '/me', { permissions: { speakFirst: 'ask' } }); assert.equal(await step(w, SGT(23, '09:15')), null); await mei.call('PATCH', '/me', { permissions: { speakFirst: 'screen' } });
+  tgStatus = 403; assert.equal((await mei.post('/superior/alerts/telegram/test')).status, 502); tgStatus = 200; assert.equal((await mei.get('/superior/alerts')).data.telegram.linked, false); assert.equal(await step(w, SGT(23, '09:30')), null);
+  await mei.del('/connections/telegram-bot'); assert.deepEqual((await mei.get('/superior/alerts')).data.telegram, { bot: null, linked: false });
 });
 
 // Changing shifts. Dates are counted from today, in Singapore, so the checks hold on any day.
