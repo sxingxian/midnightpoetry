@@ -158,7 +158,7 @@ async function customTurn(secret: { baseUrl?: string; apiKey?: string; model?: s
           ...(withTools ? { tools: tools!.map((t) => ({ name: t.name, description: t.description, input_schema: t.parameters })) } : {}) }),
       })
       : await fetch(`${root}/chat/completions`, {
-        method: 'POST', signal: AbortSignal.timeout(30_000),
+        method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(30_000),
         headers: { ...(secret.apiKey ? { authorization: `Bearer ${secret.apiKey}` } : {}), 'content-type': 'application/json' },
         body: JSON.stringify({ ...(secret.model ? { model: secret.model } : {}), max_tokens: maxTokens, messages: shaped ? openaiMsgs(msgs) : msgs, ...(withTools ? { tools: openaiTools(tools!) } : {}) }),
       });
@@ -166,6 +166,8 @@ async function customTurn(secret: { baseUrl?: string; apiKey?: string; model?: s
     const timeout = (e as Error)?.name === 'TimeoutError';
     throw new BrainFail(`unreachable: ${String((e as Error)?.message ?? e).slice(0, 120)}`, 'down', MIN, timeout ? 'It took longer than 30 seconds to answer.' : 'Its address could not be reached.');
   }
+  // A key is only sent to the address it was saved with, as for voices and pictures.
+  if (res.status >= 300 && res.status < 400) throw new BrainFail('redirect', 'refused', 30 * MIN, 'It tried to redirect the request. Use its final https address.');
   // A model or server that doesn't take tools answers the plain way instead (classic mode).
   if (withTools && (res.status === 400 || res.status === 422)) return customTurn(secret, plainMsgs(msgs), undefined, long);
   if (!res.ok) throw classify(res.status, (await res.text().catch(() => '')).slice(0, 2000), res.headers.get('retry-after'));

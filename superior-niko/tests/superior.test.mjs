@@ -22,7 +22,7 @@ import { createDb } from '@niko/db';
 import { createECDH } from 'node:crypto';
 import { AgentKeeper } from '../apps/api/src/agentKeeper.ts';
 import { watchStep } from '../apps/api/src/alertWatch.ts';
-import { seal } from '../apps/api/src/lib/crypto.ts';
+import { seal, unseal } from '../apps/api/src/lib/crypto.ts';
 
 const sup = await startPg(), nik = await startPg();
 if (!sup || !nik) { console.log('SKIP Superior Niko test: PostgreSQL (initdb) is not installed here'); process.exit(0); }
@@ -849,6 +849,30 @@ await ok('pages: the app at /, the admin at /admin, with the security headers; N
   assert.equal((await page(S + '/', SUP))[0], '/app/index.html'); assert.equal((await page(S + '/mind', SUP))[0], '/app/index.html'); assert.equal((await page(S + '/admin', SUP))[0], '/admin/index.html'); assert.equal((await page(S + '/admin/assets/x.js', SUP))[0], '/admin/assets/x.js');
   assert.match((await page(S + '/', SUP))[1], /frame-ancestors 'none'/);
   assert.equal((await page('https://niko.sxingxian.com/', NIK))[0], '/landing/index.html'); assert.equal((await page('https://nikoapp.midnightpoetry.studio/admin', NIK))[0], '/app/index.html');
+});
+
+await ok('your model server’s key: never shown back, kept when left blank, dropped with a new address, and removable on its own', async () => {
+  const at = '/connections/self-hosted-ai', row = async () => (await sup.q(`select c.secret_enc, c.meta, u.id, u.engine from connections c join users u on u.id = c.user_id where u.email = 'mei@example.com' and c.provider = 'self-hosted-ai'`))[0];
+  const key = async () => (await unseal(SUP.ENCRYPTION_KEY, (await row()).secret_enc)).apiKey;
+  const shown = async () => { const r = await mei.get('/connections?all=1'); assert.doesNotMatch(JSON.stringify(r.data), /srv-secret/); return r.data.providers.find((p) => p.id === 'self-hosted-ai'); };
+  const one = { baseUrl: 'https://ollama.example.com/v1', model: 'llama3.1:8b' };
+  assert.equal((await mei.post(at, { ...one, apiKey: 'srv-secret-1' })).status, 200);
+  assert.equal(await key(), 'srv-secret-1'); assert.equal((await shown()).hasKey, true);
+  const { id } = await row();
+  const resting = () => sup.q(`update users set engine = jsonb_set(coalesce(engine, '{}'::jsonb), '{rest}', '{"self-hosted-ai":{"until":9999999999999,"why":"refused"}}'::jsonb) where id = $1`, [id]);
+  await resting();
+  assert.equal((await mei.post(at, { ...one, model: 'other', apiKey: '' })).status, 200);
+  assert.equal(await key(), 'srv-secret-1'); assert.equal((await row()).engine.rest['self-hosted-ai'], undefined);
+  // Someone else's removal never touches it.
+  assert.equal((await admin.del(at + '/key')).status, 200); assert.equal(await key(), 'srv-secret-1');
+  await resting();
+  assert.equal((await mei.del(at + '/key')).status, 200);
+  assert.equal(await key(), ''); assert.equal((await row()).engine.rest['self-hosted-ai'], undefined);
+  const s = await shown(); assert.equal(s.hasKey, false); assert.deepEqual(s.values, { ...one, model: 'other' });
+  assert.equal((await mei.post(at, { ...one, apiKey: 'srv-secret-2' })).status, 200);
+  assert.equal((await mei.post(at, { ...one, baseUrl: 'https://ai.example.com/v1', apiKey: '' })).status, 200);
+  assert.equal(await key(), ''); assert.equal((await shown()).hasKey, false);
+  assert.equal((await new Browser().del(at + '/key')).status, 401);
 });
 
 await closePools(); await closeNeonShim(); await sup.stop(); await nik.stop();
