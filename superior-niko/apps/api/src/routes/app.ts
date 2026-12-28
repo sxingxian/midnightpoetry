@@ -2,7 +2,7 @@ import { changedIn, choseHere, groupsOfServer, isTaken, rulesChanged, serverIsHe
 import { and, desc, eq, gt, inArray, ne, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { chatTurns, connections, glanceState, mailBoxes, mailItems, messages, oauthStates, pendingSends, providerApps, sessions, users, type Db } from '@niko/db';
-import { forBots, justYes, lastingIds, LOOK, needsMe, pickHome, pickLinked, type Picked, type AppAsk, type AheadFacts, type AheadState, SPEAK_FIRST, type SpeakFirst, passwordProblem, thinkOrder, wantsDeep, cleanGlancePrefs, GLANCE_PARTS, glanceEvery, type GlancePart, aiAllowed, brainOption, hearOption, imageOption, voiceOption, aiProviderOf, brainKind, brainOrder, BRAIN_ENTRY, HEAR_ENTRY, hearOrder, IMAGE_ENTRY, imageOrder, MAX_IMAGE_KEYS, type ImageShape, type ImageSource, isWeatherQuestion, isTransportQuestion, MAP_ENTRY, MAP_MODES, type MapAskMode, mapOption, mapPreset, mapsOn, mapChain, mapCountryLists, MAX_MAP_COUNTRIES, MAX_MAP_KEYS, type MapMode, type MapSource, MAX_HEAR_KEYS, PAGE_SIZES, type HearSource, MAX_AI_KEYS, MAX_VOICE_KEYS, VOICE_ENTRY, type BrainEntry, type BrainRest, type VoiceSource, type WeatherCard, plainText, stripTags, cleanKnowledgePrefs, knowledgeAccess, stripTableTags, tableTags, isRemotePlace, knLearnPlaceOf, knPlaceOf, knRemoteOf, knSearchOf, cleanDeviceKnowledge, cleanTableResults, cleanTarget, learnTags, learnAllowed, forgetTags, asksToForget, notesToForget, splitFacts, stripLearnTags, choicesTag, stripChoicesTag, situationOf, judgeTag, stripJudgeTag, type KnHow, type KnLearnAsk, dataBlock, dataTags, stripDataTags, DATA_RULE, LIVE_RULE, liveOrder, placesBlock, studyAccess, toldInterest, findsAsk, topicTag, stripTopicTag, localParts, zoneOk, studyJobOn } from '@niko/shared';
+import { forBots, forGoal, goalIn, justYes, lastingIds, LOOK, needsMe, pickHome, pickLinked, type Picked, type AppAsk, type AheadFacts, type AheadState, SPEAK_FIRST, type SpeakFirst, passwordProblem, thinkOrder, wantsDeep, cleanGlancePrefs, GLANCE_PARTS, glanceEvery, type GlancePart, aiAllowed, brainOption, hearOption, imageOption, voiceOption, aiProviderOf, brainKind, brainOrder, BRAIN_ENTRY, HEAR_ENTRY, hearOrder, IMAGE_ENTRY, imageOrder, MAX_IMAGE_KEYS, type ImageShape, type ImageSource, isWeatherQuestion, isTransportQuestion, MAP_ENTRY, MAP_MODES, type MapAskMode, mapOption, mapPreset, mapsOn, mapChain, mapCountryLists, MAX_MAP_COUNTRIES, MAX_MAP_KEYS, type MapMode, type MapSource, MAX_HEAR_KEYS, PAGE_SIZES, type HearSource, MAX_AI_KEYS, MAX_VOICE_KEYS, VOICE_ENTRY, type BrainEntry, type BrainRest, type VoiceSource, type WeatherCard, plainText, stripTags, cleanKnowledgePrefs, knowledgeAccess, stripTableTags, tableTags, isRemotePlace, knLearnPlaceOf, knPlaceOf, knRemoteOf, knSearchOf, cleanDeviceKnowledge, cleanTableResults, cleanTarget, learnTags, learnAllowed, forgetTags, asksToForget, notesToForget, splitFacts, stripLearnTags, choicesTag, stripChoicesTag, situationOf, judgeTag, stripJudgeTag, type KnHow, type KnLearnAsk, dataBlock, dataTags, stripDataTags, DATA_RULE, LIVE_RULE, liveOrder, placesBlock, studyAccess, toldInterest, findsAsk, topicTag, stripTopicTag, localParts, zoneOk, studyJobOn } from '@niko/shared';
 import { accessState, APPS, BRIEF_PARTS, checkAppKey, KOKORO_VOICES, MAX_RELAY_BYTES, voiceOrder, WORKERS_VOICES, PROVIDERS, SEND_COUNTDOWN_SECONDS, type Appearance, type Brief, type HeldReply, type HeldAction, type WorkbenchPlan, type BriefPart, type BriefProblem, type EnginePrefs, type Permissions, type GlanceItem, cleanMailPrefs } from '@niko/shared';
 import { isSuperior, oauthRedirects, type AppEnv, type Env } from '../env';
 import { hmacSha256Hex, randomToken, seal, unseal } from '../lib/crypto';
@@ -26,6 +26,7 @@ import { AHEAD_DAYS, aheadDays, asksZyra, lookZyra, sayZyra, stripZyra, unlinkZy
 import { changeRule, prepareZyra, shiftAsk, ZYRA_CARD, type Prepared } from '../zyraChange';
 import { askZia, unlinkZia, ZIA_RULE, ziaAsk, ziaLink, ziaOf } from '../zia';
 import { cannotGive } from '../bots';
+import { GOAL_SAID, setGoal } from './goals';
 import { AppProblem, askLook, LOOK_TAG, lookAsks, lookLinks, lookRule, looksInto, mayAi, unlinkLook, together, waitsIn, type AppAnswer } from '../look';
 import { askIrori, HOME_NEVER, IRORI_RULE, iroriAsk, iroriOf, opensHome } from '../irori';
 import { homeOf } from './home';
@@ -1129,6 +1130,19 @@ const botsTool = (env: Env, userId: string, own: string, started: () => void): A
     return 'The bots have the task. It can take a while, and its progress shows on the user’s screen. Tell them in a few words that you’ve asked and will tell them when it’s done; don’t answer it yourself.';
   },
 });
+/** A goal in the person's own words, for a plan they then say yes to. */
+const goalTool = (env: Env, userId: string, own: string, started: () => void): AgentTool => ({
+  name: 'set_goal',
+  description: 'Plan a goal of several steps that Niko reaches with the user’s Zorix bots over hours or days (research, writing, analysis, planning). Only when the user asks you to take on or reach a goal. It only makes a plan: nothing starts before the user says yes on the Goals page. Not for questions about goals they already have.',
+  parameters: { type: 'object', properties: {} },
+  label: () => 'Making a plan',
+  run: async () => {
+    const problem = await setGoal(env, userId, own);
+    if (problem) throw new ToolProblem(problem);
+    started();
+    return 'The plan is being made and shows on the Goals page. Tell them that in a few words, and that nothing starts before their yes. Don’t write a plan yourself.';
+  },
+});
 app.post('/tasks/:id/answer', async (c) => {
   const r = await toKeeper(c.env, c.get('user').id, '/answer', { id: c.req.param('id'), text: String((await c.req.json<{ text?: unknown }>().catch(() => ({} as { text?: unknown }))).text ?? '') });
   return c.json(r.json, r.status as 200);
@@ -1319,12 +1333,15 @@ async function chat(c: import('hono').Context<AppEnv>, b: ChatBody, onStep: (lab
   if (fixed) { await db.insert(chatTurns).values([{ userId: u.id, role: 'user', content: text }, { userId: u.id, role: 'assistant', content: fixed }]); return c.json({ reply: fixed, engine: 'workers-ai', switched: false, brief }); }
   // Work for their Zorix bots. A clear ask starts here without an AI; anything else that names them is the AI's to understand.
   const forThem = isSuperior(c.env) && !oneOff && !picture && looksInto(apps, 'zorix') && aiAllowed(off, 'ag:agent') && aiAllowed(off, 'ag:tasks') ? forBots(text) : null;
-  const noBots = forThem ? cannotGive(u, looks.find((l) => l.slug === 'zorix')) : null;
-  if (forThem === 'clear') {
-    const say = noBots ?? await startBots(c.env, u.id, text, text), done = 'I’ve asked your bots. I’ll follow it and tell you when they’re done, or if they need something from you.', reply = say ?? done;
+  const aGoal = isSuperior(c.env) && !oneOff && !picture && looksInto(apps, 'zorix') && aiAllowed(off, 'ag:agent') && aiAllowed(off, 'ag:tasks') ? forGoal(text) : null;
+  const noBots = forThem || aGoal ? cannotGive(u, looks.find((l) => l.slug === 'zorix')) : null;
+  if (forThem === 'clear' || aGoal === 'clear') {
+    const say = noBots ?? (aGoal === 'clear' ? await setGoal(c.env, u.id, goalIn(text)) : await startBots(c.env, u.id, text, text)), done = aGoal === 'clear' ? GOAL_SAID : 'I’ve asked your bots. I’ll follow it and tell you when they’re done, or if they need something from you.', reply = say ?? done;
     await db.insert(chatTurns).values([{ userId: u.id, role: 'user', content: text }, { userId: u.id, role: 'assistant', content: reply }]);
-    return c.json({ reply, ...appIn(reply, apps), engine: 'workers-ai', switched: false, brief, ...(say ? {} : { task: true }) });
+    return c.json({ reply, ...appIn(reply, apps), engine: 'workers-ai', switched: false, brief, ...(say ? {} : aGoal === 'clear' ? { goal: true } : { task: true }) });
   }
+  let goalSet = false;
+  if (aGoal && !noBots && agentOn) msgs[0]!.content += '\nA goal the user asks you to reach with their Zorix bots goes through set_goal.';
   if (forThem) msgs[0]!.content += noBots ? `\nIf the user asks for work to be done by their Zorix bots or agents, reply only: ${noBots}` : agentOn ? '\nWork for the user’s Zorix bots goes through ask_bots.' : '';
   let look: ZyraLook | null = null, prepared: Prepared | null = null, own = '';
   // Superior Niko's own mind (mind.ts): when it understands every word, no AI is asked what is meant. When the AI fails, its
@@ -1359,7 +1376,7 @@ async function chat(c: import('hono').Context<AppEnv>, b: ChatBody, onStep: (lab
     if (known) reply = known;
     else try {
       ({ reply, used, first, deep: thought } = agentOn
-      ? await runAgent(c.env, db, u, msgs, off, [...(forThem && !noBots ? [botsTool(c.env, u.id, text, () => { taskStarted = true; })] : []), ...(aiAllowed(off, 'ag:tasks') ? [taskTool(c, text, clampNum(b.tz, -840, 840, 0), brief, `${SYSTEM}\n${AGENT_RULE}\n${TASK_RULE}${dsBlock ? `\n${AGENT_DATA_RULE}\n${dsBlock}` : ''}\nThe user's name is ${u.name || 'not given'}.${data ? `\n<DATA>\n${data}\n</DATA>` : ''}`, () => { taskStarted = true; })] : []), ...agentTools({
+      ? await runAgent(c.env, db, u, msgs, off, [...(forThem && !noBots ? [botsTool(c.env, u.id, text, () => { taskStarted = true; })] : []), ...(aGoal && !noBots ? [goalTool(c.env, u.id, text, () => { goalSet = true; })] : []), ...(aiAllowed(off, 'ag:tasks') ? [taskTool(c, text, clampNum(b.tz, -840, 840, 0), brief, `${SYSTEM}\n${AGENT_RULE}\n${TASK_RULE}${dsBlock ? `\n${AGENT_DATA_RULE}\n${dsBlock}` : ''}\nThe user's name is ${u.name || 'not given'}.${data ? `\n<DATA>\n${data}\n</DATA>` : ''}`, () => { taskStarted = true; })] : []), ...agentTools({
         env: c.env, db, userId: u.id, brief, tz: clampNum(b.tz, -840, 840, 0),
         ...(wx ? { weather: { units, onPlace: (p) => { if (!toolWx) { toolWx = true; wxCard = null; } cardFor(p, p.name.split(',')[0]); } } } : {}),
         ...(ds.sources.length ? { data: { sources: ds.sources, calls: ds.calls, onUsed: (r) => { if (dataUsed.length < 3) dataUsed.push(r); } } } : {}),
@@ -1558,7 +1575,7 @@ async function chat(c: import('hono').Context<AppEnv>, b: ChatBody, onStep: (lab
   const knowledge = kn && !oneOff && kn.sources.length ? { lead: kn.lead, only: kn.only, taught: kn.taught, ...(kn.ask ? { ask: kn.ask } : {}), ...(knCheck.length ? { check: knCheck } : {}), sources: kn.sources.slice(0, 4).map(({ n, file, heading, collection }) => ({ n, file, heading, collection })) } : null;
   const openApp = appIn(reply, apps);
   return c.json({ reply, ...openApp, engine: used, switched: used !== first, ...(oneOff ? {} : { brief }), ...(card ? { weather: card } : {}), ...(knowledge ? { knowledge } : {}),
-    ...(learnedNow.length ? { learned: learnedNow } : {}), ...(toLearn.length && notesHere ? { learn: toLearn } : {}), ...(learnedNow.length && isRemotePlace(learnPlace) ? { learnedCopy: true } : {}), ...(choices.length && !oneOff ? { choices } : {}), ...(judge ? { judge: true } : {}), ...(situated ? { situation: { people: sit.people } } : {}), ...(nearStops.length && !oneOff ? { near: nearStops } : {}), ...(dataUsed.length && !oneOff ? { data: dataUsed } : {}), ...(held.length ? { held } : {}), ...(actions.length ? { actions } : {}), ...(wbPlan ? { workbench: wbPlan } : {}), ...(thought ? { deep: true } : {}), ...(forgot.length ? { forgot } : {}), ...(taskStarted ? { task: true } : {}), ...(look ? { found: { rows: [...look.shifts, ...look.events.map(([a, b]) => [a, `Event, ${b}`])], own: !!own } } : prepared ? { found: { rows: [], own: !appsToAi, ...(prepared.change ? { change: prepared.change } : {}) } } : household ? { found: { rows: household.rows, own: !!own || !appsToAi, ...(askAi ? { ask: askAi } : {}), ...(household.more ? { more: household.more } : {}), ...(household.change ? { change: household.change } : {}) } } : {}), ...(offerDeeper ? { deeper: true } : {}) });
+    ...(learnedNow.length ? { learned: learnedNow } : {}), ...(toLearn.length && notesHere ? { learn: toLearn } : {}), ...(learnedNow.length && isRemotePlace(learnPlace) ? { learnedCopy: true } : {}), ...(choices.length && !oneOff ? { choices } : {}), ...(judge ? { judge: true } : {}), ...(situated ? { situation: { people: sit.people } } : {}), ...(nearStops.length && !oneOff ? { near: nearStops } : {}), ...(dataUsed.length && !oneOff ? { data: dataUsed } : {}), ...(held.length ? { held } : {}), ...(actions.length ? { actions } : {}), ...(wbPlan ? { workbench: wbPlan } : {}), ...(thought ? { deep: true } : {}), ...(forgot.length ? { forgot } : {}), ...(taskStarted ? { task: true } : {}), ...(goalSet ? { goal: true } : {}), ...(look ? { found: { rows: [...look.shifts, ...look.events.map(([a, b]) => [a, `Event, ${b}`])], own: !!own } } : prepared ? { found: { rows: [], own: !appsToAi, ...(prepared.change ? { change: prepared.change } : {}) } } : household ? { found: { rows: household.rows, own: !!own || !appsToAi, ...(askAi ? { ask: askAi } : {}), ...(household.more ? { more: household.more } : {}), ...(household.change ? { change: household.change } : {}) } } : {}), ...(offerDeeper ? { deeper: true } : {}) });
 }
 
 // ---------------------------------------------------------------- sending, with the countdown rule enforced here

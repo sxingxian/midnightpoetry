@@ -11,7 +11,7 @@ import { telegramState, tellTelegram } from './telegram';
 import type { AppNews, BotsToday } from './appNews';
 import type { DailyCard } from './dailyCard';
 
-export interface KeptWatch { userId: string; next: number; day?: string; sent?: number; morning?: string; card?: string; apps?: string; bots?: string; sealed?: string }
+export interface KeptWatch { userId: string; next: number; day?: string; sent?: number; morning?: string; card?: string; apps?: string; bots?: string; /** What the day's alerts had no room for, for the evening message. */ late?: { day: string; say: string[] }; sealed?: string }
 interface Seen { at: Record<string, number>; told: string[]; moved: { h: string; from: number; at: number }[]; /** What each app last said, scrambled. */ apps?: Record<string, string> }
 /** How the facts are read: the same as for Home (routes/app.ts gives it, at start-up). */
 export type ReadFacts = (env: Env, db: Db, u: User, tz: number) => Promise<AheadFacts>;
@@ -83,11 +83,12 @@ export async function watchStep(env: Env, w: KeptWatch, now: number, read: ReadF
     if (cardAlone) cardTold = took;
     if (newsAlone) newsTold = took;
   } else if (newsAlone) newsTold = true; // nothing to say today
-  const botsTold = !!bots?.done && (!bots.part || await tellTelegram(env, db, u.id, [bots.part], undefined, bots.open));
+  const late = w.late?.day === day ? w.late : undefined, evening = [...(bots?.part ? [bots.part] : []), ...(late ? [{ title: 'From Niko', body: late.say.join('\n') }] : [])];
+  const botsTold = !!bots?.done && (!evening.length || await tellTelegram(env, db, u.id, evening, undefined, bots.open));
   const cardDay = card?.done && cardTold ? day : w.card, appsDay = newsTold ? day : w.apps, botsDay = botsTold ? day : w.bots;
   // When the calendar couldn't be read, or an alert didn't get through, the last known times stay to compare with.
   const until = alertUntil(now, p.zone), at = f.calendar === 'ok' && !missed ? Object.fromEntries(f.events.filter((e) => !e.allDay && e.start < until).slice(0, 60).map((e) => [hash.get(lasting.get(e.id)!)!, e.start])) : seen.at;
   const keep: Seen = { at, told: told.slice(-60), moved: moved.slice(-6), apps: newsTold ? { ...seen.apps, ...news!.said } : seen.apps ?? {} };
-  return { userId: u.id, next, day, sent, ...(morning ? { morning } : {}), ...(cardDay ? { card: cardDay } : {}), ...(appsDay ? { apps: appsDay } : {}), ...(botsDay ? { bots: botsDay } : {}), sealed: await seal(env.ENCRYPTION_KEY, keep) };
+  return { userId: u.id, next, day, sent, ...(morning ? { morning } : {}), ...(cardDay ? { card: cardDay } : {}), ...(appsDay ? { apps: appsDay } : {}), ...(botsDay ? { bots: botsDay } : {}), ...(late && !botsTold ? { late } : {}), sealed: await seal(env.ENCRYPTION_KEY, keep) };
 }
 const movedKey = (e: { id: string; start: number }): Alert['key'] => `moved${e.id}|${e.start}`;

@@ -13,7 +13,7 @@ const message = (e: unknown) => (e as Error).message;
 function Levels<T extends string>({ label, value, options, onChange, disabled }: { label: string; value: T; options: [T, string][]; onChange: (v: T) => void; disabled?: boolean }) {
   return <div className="sn-lv" role="group" aria-label={label}>{options.map(([k, t]) => <button key={k} type="button" aria-pressed={value === k} disabled={disabled} onClick={() => { if (value !== k) onChange(k); }}>{t}</button>)}</div>;
 }
-function View({ title, sub, err, children }: { title: string; sub?: ReactNode; err?: string; children: ReactNode }) {
+export function View({ title, sub, err, children }: { title: string; sub?: ReactNode; err?: string; children: ReactNode }) {
   return <div className="sn-view" key={title}><h2>{title}</h2>{sub && <p className="sn-m sn-lead">{sub}</p>}{err && <p className="err" role="alert">{err}</p>}{children}</div>;
 }
 
