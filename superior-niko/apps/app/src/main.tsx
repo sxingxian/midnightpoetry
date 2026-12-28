@@ -46,7 +46,7 @@ const WORKSPACE_PATHS = ['/inbox', '/calendar', '/notes'];
 
 /** HUD sweep on every screen change: a ring opens from the centre, a scan line passes, the corners lock on.
  * Purely decorative (aria-hidden, no pointer events) and skipped when reduced motion is asked for.
- * Not used between Home and the workspace, which have their own particle flow. */
+ * Not used between Home and the workspace, which have their own particle flow, nor in Superior Niko, where Niko's own flight joins the screens. */
 function HudSweep({ screen, skip }: { screen: string; skip: boolean }) {
   const [n, setN] = useState(0);
   const first = useRef(true);
@@ -147,7 +147,7 @@ function Screens() {
       </Routes>
       </div>
       {flow && <FlowLayer key={flow.at} dir={flow.dir} loose={flow.loose} startedAt={flow.at} design={me?.design} onDone={() => { setFlow(null); setSettled(groupNow.current); }} />}
-      <HudSweep screen={group} skip={flowing} />
+      <HudSweep screen={group} skip={flowing || SUPERIOR} />
     </>
   );
 }

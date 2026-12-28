@@ -11,6 +11,6 @@ export function OrbitCore({ mode }: { mode: CoreMode }) {
   useEffect(() => { orbit.current?.mode(mode); }, [mode]);
   // Between two settings pages, or the inbox and the calendar where they share a screen.
   const { pathname } = useLocation(), was = useRef(pathname);
-  useEffect(() => { if (was.current !== pathname) { was.current = pathname; orbit.current?.view(); } }, [pathname]);
+  useEffect(() => { if (was.current !== pathname) { was.current = pathname; orbit.current?.view(false); } }, [pathname]);
   return <><canvas ref={canvas} className="sn-gl" aria-hidden="true" /><svg ref={wires} className="sn-wires" aria-hidden="true" /><div ref={slot} className="sn-auth" /></>;
 }

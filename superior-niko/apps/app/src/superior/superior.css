@@ -53,7 +53,7 @@ main.sn-home.sn-talk{display:block;padding-bottom:0}main.sn-home.sn-talk .sn-wel
 .sn-orb{width:50px;height:50px;border:0;border-radius:50%;padding:0;flex:none;background:radial-gradient(circle at 32% 26%,#fff,transparent 17%),conic-gradient(from 200deg,#8fd9ff,#b7a6ff,#ffb59e,#fff2c9,#8fd9ff);box-shadow:inset 0 0 14px 5px rgba(8,10,20,.85),0 0 18px rgba(160,190,255,.35);scale:.8;animation:sn-tu 14s linear infinite}&[data-mode=thinking] .sn-orb{animation-duration:2.4s}
 .sn-ask input{flex:1;border:0;background:none;outline:0;height:50px;font-size:18px}.sn-ask input::placeholder{color:#a9b3c8}
 .sn-ib{width:48px;height:48px;border-radius:50%;border:0;background:none;display:grid;place-items:center;flex:none}.sn-ib[aria-pressed=true],.sn-ib.sn-go{background:var(--ink);color:#07080d}.sn-ib svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.sn-view{border-radius:30px;padding:clamp(18px,2.8vw,34px);min-height:min(540px,calc(100vh - 270px));animation:sn-holo .75s var(--out)}
+.sn-view{border-radius:30px;padding:clamp(18px,2.8vw,34px);min-height:min(540px,calc(100vh - 270px));animation:sn-deep .9s var(--out) .1s backwards}
 .sn-apps{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:26px 34px;margin-top:24px}.sn-apps h3{font-weight:400;color:var(--mut);margin-bottom:6px}.sn-apps button{display:flex;align-items:center;gap:14px;width:calc(100% + 20px);margin:0 -10px;padding:9px 10px;border:0;border-radius:16px;background:none;text-align:left}.sn-apps small{display:block;font-size:14px;color:var(--mut)}@media(hover:hover){.sn-apps button:hover{background:rgba(206,222,255,.1)}}
 .sn-vh{display:flex;align-items:center;gap:15px;flex-wrap:wrap;margin-bottom:26px}.sn-vh>div:nth-child(2){flex:1 1 150px}.sn-vh .sn-ico{width:52px;height:52px;border-radius:16px;box-shadow:0 0 0 1px var(--line),0 0 40px hsl(var(--h) var(--s) 66% / .4)}.sn-vh h2,.sn-view>h2{font-size:34px;line-height:1.1;font-weight:300;letter-spacing:-.025em}
 .sn-big{font-size:clamp(40px,6vw,64px);line-height:1;font-weight:500;letter-spacing:-.035em;color:var(--acc)}
@@ -73,7 +73,8 @@ main.sn-home.sn-talk{display:block;padding-bottom:0}main.sn-home.sn-talk .sn-wel
 @keyframes sn-deal{from{opacity:0;transform:translateY(40px)}}
 @keyframes sn-flip{from{transform:rotateY(180deg)}}
 @keyframes sn-out{from{opacity:0;transform:translate(14px,-6px)}}
-@keyframes sn-holo{from{opacity:0;clip-path:inset(48% 0 48% 0 round 30px);transform:perspective(1400px) rotateY(7deg) scale(.97)}45%{opacity:1}to{clip-path:inset(0 0 0 0 round 30px);transform:none}}
+@keyframes sn-deep{0%{opacity:0;transform:perspective(1100px) translate3d(0,60px,-520px) rotateX(16deg)}45%{opacity:1}100%{opacity:1;transform:none}}
+.sn-fx{position:fixed;inset:0;width:100%;height:100%;z-index:20;pointer-events:none}.sn-fx[hidden]{display:none}
 
 /* What the real app adds to it. */
 .sn {
@@ -117,6 +118,8 @@ main.sn-home.sn-talk{display:block;padding-bottom:0}main.sn-home.sn-talk .sn-wel
     main:not(.sn-home) .sn-side { position: relative; } main:not(.sn-home) .sn-slot { position: absolute; right: -14px; top: -8px; width: 128px; height: 128px; }
     main:not(.sn-home):not(:has(.sn-chg, .sn-draw, .sn-drawn)) .sn-panel > :first-child { min-height: 108px; margin-right: 118px; align-content: center; }
   }
+  /* A page comes up from the deep as Niko bursts or lands. After light speed it waits until the dark lifts. */
+  &.sn-jump .sn-view { animation-delay: .6s; } &.sn-jump .sn-panel { animation: sn-up .7s var(--out) .75s backwards; }
   .sn-moreb, .sn-under { display: none; }
   /* On a phone a waiting change gets the whole screen, so its button is in view with what it does. */
   @media (max-width: 960px) { .sn-alone .sn-stage { display: none; } .sn-b.sn-under { display: inline-flex; } .sn-row.sn-under { display: flex; } &:has(.sn-chg, .sn-draw, .sn-drawn) :is(.sn-well, .sn-slot) { display: none; } &:has(.sn-chg, .sn-draw, .sn-drawn) :is(.sn-gl, .sn-wires) { opacity: 0; } }
@@ -194,7 +197,7 @@ main.sn-home.sn-talk{display:block;padding-bottom:0}main.sn-home.sn-talk .sn-wel
   /* In settings too, Niko keeps to the top right corner, behind the page. */
   .set:has(> .sn-gl) { isolation: isolate; background: #030305; } .set > :is(.sn-gl, .sn-wires) { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; } .set > .sn-gl { z-index: -2; } .set > .sn-wires { z-index: -1; fill: none; }
   .set > .sn-auth { position: absolute; right: 26px; top: 12px; width: 128px; height: 128px; pointer-events: none; } .set-head { min-height: 92px; padding-right: 122px; }
-  @media (max-width: 900px) { .set > .sn-auth { right: 6px; top: 4px; } .set-head { min-height: 0; padding-right: 0; } }
+  @media (max-width: 900px) { .set > .sn-auth { right: 8px; top: 2px; width: 104px; height: 104px; } .set-head { min-height: 0; padding-right: 0; } }
   .set-grid:not(.acct-grid) { flex: none; align-items: start; }
   @media (max-width: 900px) { .set { align-content: start; } }
   .ringbox :is(.ticks, .sweep) { display: none; } .ringbox .sn-gl, .ringbox .sn-wires { position: fixed; inset: 0; width: 100% !important; height: 100% !important; pointer-events: none; } .ringbox .sn-gl { z-index: -2; } .ringbox .sn-wires { z-index: -1; fill: none; } .ringbox .sn-auth { width: 100%; height: 100%; }

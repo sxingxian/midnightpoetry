@@ -62,8 +62,8 @@ export function Rows({ items }: { items: [ReactNode, ReactNode, ReactNode?][] })
   return <ul className="sn-rows">{items.map(([a, b, c], i) => <li key={i}><div>{a}<small>{b}</small></div>{c}</li>)}</ul>;
 }
 /** What Niko says, written in word by word. */
-function Said({ text, after = 0 }: { text: string; after?: number }) {
-  return <h1 id="sn-said" key={text}>{text.trim().split(/\s+/).flatMap((w, i) => [<span key={i} style={{ animationDelay: `${after + Math.min(i * 38, 1100)}ms` }}>{w}</span>, ' '])}</h1>;
+function Said({ text }: { text: string }) {
+  return <h1 id="sn-said" key={text}>{text.trim().split(/\s+/).flatMap((w, i) => [<span key={i} style={{ animationDelay: `${Math.min(i * 38, 1100)}ms` }}>{w}</span>, ' '])}</h1>;
 }
 
 /** Beside each page: what Niko says about it, and what holds there. */
@@ -88,6 +88,10 @@ export function Frame() {
   const n = useNiko();
   const nav = useNavigate();
   const { pathname } = useLocation();
+  // Light speed is on its way to or from Home: what is there waits until the dark lifts.
+  const at = useRef({ path: pathname, jump: false }), [settled, setSettled] = useState(pathname);
+  if (at.current.path !== pathname) at.current = { path: pathname, jump: (at.current.path === '/') !== (pathname === '/') };
+  useEffect(() => { const t = window.setTimeout(() => setSettled(pathname), 1600); return () => window.clearTimeout(t); }, [pathname]);
   const root = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), wires = useRef<SVGSVGElement>(null), askw = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null);
   const [orbit, setOrbit] = useState<Orbit | null>(null);
   const [flat, setFlat] = useState(false);
@@ -136,7 +140,7 @@ export function Frame() {
 
   // ---------------------------------------------------------------- the orbit
   useEffect(() => {
-    const o = createOrbit({ canvas: canvas.current!, wires: wires.current!, slot: () => root.current?.querySelector('.sn-well, .sn-slot'), scrollTop: () => root.current?.scrollTop ?? 0, onLost: () => setFlat(true), onBack: () => setFlat(false) });
+    const o = createOrbit({ home: () => at.current.path === '/', canvas: canvas.current!, wires: wires.current!, slot: () => root.current?.querySelector('.sn-well, .sn-slot'), scrollTop: () => root.current?.scrollTop ?? 0, onLost: () => setFlat(true), onBack: () => setFlat(false) });
     setOrbit(o);
     return () => o.stop();
   }, []);
@@ -232,9 +236,9 @@ export function Frame() {
   const busyTasks = n.jobs.length > 0 || n.tasks.some((t) => t.status === 'running' || Date.now() - t.updated < 86_400_000);
   const talk = !home || !!early || !!n.reply || (!!told && found?.for === told) || thinking || !!n.sight || busyTasks;
   const [page, note] = home ? ['', null] : pageLine(pathname, mind, app);
-  // Another view: Niko flies to its place there. The page's own line waits until Niko has passed.
-  const view = home ? '/' : pathname + !!big, was = useRef(view);
-  useEffect(() => { if (was.current !== view) { was.current = view; orbit?.view(); } }, [orbit, view]);
+  // Another view: Niko goes to its place there.
+  const view = pathname + (big ? '?big' : ''), was = useRef(view);
+  useEffect(() => { if (was.current !== view) { const moved = was.current.split('?')[0] !== pathname; was.current = view; orbit?.view(moved && at.current.jump); } }, [orbit, view]);
   const said = early?.a.text ?? n.reply ?? (thinking ? '' : told || page);
 
   const a = n.me?.access;
@@ -278,7 +282,7 @@ export function Frame() {
   const shared: Shared = { apps, linked: !!data?.linked, ready: !!data, mind, mindError, reload, loadMind, open, tell: (t) => { n.dismissReply(); setAsked(''); setTold(t); } };
   const tone = app ? { '--h': hue(app.hex).toFixed(0), '--s': `${Math.max(30, Math.min(95, sat(app.hex))).toFixed(0)}%` } as CSSProperties : undefined;
   return (
-    <div className={'sn' + (flat ? ' sn-flat' : '')} ref={root} data-mode={mode} style={tone}>
+    <div className={'sn' + (flat ? ' sn-flat' : at.current.jump && settled !== pathname ? ' sn-jump' : '')} ref={root} data-mode={mode} style={tone}>
       <canvas ref={canvas} className="sn-gl" aria-hidden="true" /><svg ref={wires} className="sn-wires" aria-hidden="true" />
       <header>
         <b><span className="sn-sup">SUPERIOR </span>NIKO</b>
@@ -302,7 +306,7 @@ export function Frame() {
                 {early ? <p className="sn-you">{early.q}…</p> : asked && (n.reply || thinking) && <p className="sn-you">{asked}</p>}
                 {thinking && <div className="sn-card"><ul className="sn-steps">{(n.steps.length ? n.steps : ['Thinking it over']).map((s, i, all) => <li key={i} className={i === all.length - 1 ? 'sn-now' : ''}><span>{s}</span></li>)}</ul></div>}
                 {n.reply && n.steps.length > 0 && !thinking && <p className="sn-you sn-s">{[...new Set(n.steps)].join(', ')}</p>}
-                {said && !card && <Said text={said} after={said === page ? 300 : 0} />}
+                {said && !card && <Said text={said} />}
                 {mineNow && found.ask && <MayAi key={'may' + found.for} ask={found.ask} again={async () => { await n.refreshMe(); void n.ask(asked); }} />}
                 {mineNow && found.rows.length > 0 && <div className="sn-card"><Rows items={found.rows} /></div>}
                 {mineNow && found.more && <More key={found.for} m={found.more} app={apps.find((x) => x.on && x.slug === found.more!.slug)} said={<Said text={said} />} back={back} onDrawn={(d) => { setFound({ for: d.say, rows: d.rows, more: d.more }); n.answer(asked, d.say, !n.me?.permissions?.appsToAi); }} />}
