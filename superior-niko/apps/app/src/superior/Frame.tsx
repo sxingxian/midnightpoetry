@@ -1,6 +1,6 @@
 // Superior Niko's frame, laid out as in the approved prototype: the orbit in the middle on Home, or beside a glass page
 // with Niko speaking under it; the page links above, the ask bar below. Everything shown is this person's own.
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import { api, Icon } from '@niko/ui';
 import { forBots, forGoal, aiAllowed, guess, justYes, LOOK, TAKEN_NAME, type Taken, type AheadAnswer, type AheadGo, type KnLearnedItem } from '@niko/shared';
@@ -31,6 +31,9 @@ export interface Shared {
   /** What Niko says beside the page, for something just done here. Shown, not spoken. */
   tell: (text: string) => void;
 }
+const PHONE = matchMedia('(max-width: 640px)'), onPhone = (f: () => void) => { PHONE.addEventListener('change', f); return () => PHONE.removeEventListener('change', f); };
+/** A phone's width: the same line superior.css draws. */
+export const usePhone = () => useSyncExternalStore(onPhone, () => PHONE.matches);
 export const useShared = () => useOutletContext<Shared>();
 export const line = (x: { kind: string; said: string; means: string }) => (x.kind === 'remembered' || x.said === x.means ? x.means : `${x.said}: ${x.means}`);
 
@@ -94,7 +97,7 @@ export function Frame() {
   const at = useRef({ path: pathname, jump: false }), [settled, setSettled] = useState(pathname);
   if (at.current.path !== pathname) at.current = { path: pathname, jump: (at.current.path === '/') !== (pathname === '/') };
   useEffect(() => { const t = window.setTimeout(() => setSettled(pathname), 1600); return () => window.clearTimeout(t); }, [pathname]);
-  const root = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), wires = useRef<SVGSVGElement>(null), askw = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null);
+  const root = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), wires = useRef<SVGSVGElement>(null), askw = useRef<HTMLDivElement>(null), bar = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null);
   const [orbit, setOrbit] = useState<Orbit | null>(null);
   const [flat, setFlat] = useState(false);
   const [data, setData] = useState<Base | null>(null);
@@ -122,6 +125,14 @@ export function Frame() {
     return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc); };
   }, [menu]);
   const locked = n.locked;
+  // The page ends above the ask bar, however tall that is right now, so its last lines are never left behind it.
+  useEffect(() => {
+    if (!bar.current) return;
+    const o = new ResizeObserver(([e]) => root.current?.style.setProperty('--bar', `${Math.ceil(e!.borderBoxSize[0]!.blockSize)}px`));
+    o.observe(bar.current);
+    return () => o.disconnect();
+  }, [locked]);
+  const phone = usePhone();
   const apps = useMemo(() => data?.apps ?? [], [data]);
   const app = pathname.startsWith('/apps/') ? apps.find((a) => a.slug === pathname.slice(6)) : undefined;
 
@@ -234,6 +245,9 @@ export function Frame() {
   const thinking = n.mode === 'thinking';
   // Whether saying "Niko" works right now, said by the ask bar: Home's words are the day's, and pages have their own.
   const deaf = n.wakeNote ?? (n.quiet && n.me?.engine.wake ? `${n.quiet.why === 'meeting' ? `Quiet during ${n.quiet.title ?? 'your meeting'}` : 'Quiet'}. I’m not listening for “Niko”.` : null);
+  // On a phone that is one short line, and the whole of it a tap away. A note that asks for a tap is short, and is said as it is.
+  const [why, setWhy] = useState(false), brief = phone && !!n.wakeNote && n.wakeNote.length > 60;
+  useEffect(() => setWhy(false), [deaf]);
   const hears = !!n.me?.engine.wake && n.micOn && !deaf;
   // A map, a picture or the browser takes the glass page's place, as an app would.
   const big = n.browser ? <BrowserPanel s={n.browser} d={n.browserDriver} phone={innerWidth < 901} onClose={n.closeBrowser} onHandToNiko={n.handToNiko} /> : n.map ? <MapCard v={n.map} tabbable /> : n.picture ? <PictureCard pic={n.picture} tabbable /> : null;
@@ -245,6 +259,8 @@ export function Frame() {
   const view = pathname + (big ? '?big' : ''), was = useRef(view);
   useEffect(() => { if (was.current !== view) { const moved = was.current.split('?')[0] !== pathname; was.current = view; orbit?.view(moved && at.current.jump); } }, [orbit, view]);
   const said = early?.a.text ?? n.reply ?? (thinking ? '' : told || page);
+  // Nothing said yet but the page's own line: on a phone the page's title stands beside Niko instead, and says the same.
+  const plain = !home && !big && !!page && said === page;
 
   const a = n.me?.access;
   const days = a?.kind === 'trial' && a.until ? Math.max(1, Math.ceil((Date.parse(a.until) - Date.now()) / 86400_000)) : 0;
@@ -285,6 +301,8 @@ export function Frame() {
   const sights = (['camera', 'screen', 'photo'] as const).filter((k) => aiAllowed(off, `ag:sight:${k}`) && (k === 'photo' || (k === 'camera' ? canUseCamera() : canShareScreen())));
   const more = (app ? apps.filter((x) => x.on && x.slug !== app.slug && x.group === app.group) : apps.filter((x) => x.on)).slice(0, 2).map((x) => `Open ${x.name}`);
   const chips = pathname === '/goals' && !big ? ['What are my bots doing?', 'Home'] : home ? ['Brief me', ...(apps.some((x) => x.on && x.stories) ? ['Bedtime story'] : []), 'What can you do?', 'What have you learned?', 'What can you open?', ...more] : app ? [...more, 'Home'] : ['Brief me', 'What can you do?', 'Home'];
+  // A phone keeps its suggestions for Home: on a page they would cover it, and the menu goes to the same places.
+  const tries = phone && !home ? [] : chips;
   const shared: Shared = { apps, linked: !!data?.linked, ready: !!data, mind, mindError, reload, loadMind, open, tell: (t) => { n.dismissReply(); setAsked(''); setTold(t); } };
   const tone = app ? { '--h': hue(app.hex).toFixed(0), '--s': `${Math.max(30, Math.min(95, sat(app.hex))).toFixed(0)}%` } as CSSProperties : undefined;
   return (
@@ -298,7 +316,7 @@ export function Frame() {
           <nav id="sn-pages" aria-label="Pages">{PAGES.map(([to, label], i) => <NavLink key={to} to={to} end={to !== '/apps'} className="sn-b" style={{ '--i': i } as CSSProperties} onClick={(e) => { e.preventDefault(); setMenu(false); goTo(to); }}>{to === '/mind' && offers ? `Mind (${offers})` : label}</NavLink>)}<Link to="/account" className="sn-b sn-set" style={{ '--i': PAGES.length } as CSSProperties} aria-label="Settings"><Icon name="user" size={19} /><span className="sn-setl">Settings</span></Link></nav>
         </>}
       </header>
-      <main className={(home ? 'sn-home' : '') + (talk || showNext ? ' sn-talk' : '') + (showNext ? ' sn-ahead' : '') + (alone ? ' sn-alone' : '')}>
+      <main className={(home ? 'sn-home' : '') + (talk || showNext ? ' sn-talk' : '') + (showNext ? ' sn-ahead' : '') + (alone ? ' sn-alone' : '') + (plain ? ' sn-plain' : '')}>
         <section className="sn-stage" aria-label={home ? 'Home' : 'Page'}>
           {home ? <div className="sn-well" /> : big ? <div className="sn-view sn-bigview">{big}</div> : <Outlet context={shared} />}
         </section>
@@ -318,7 +336,7 @@ export function Frame() {
                 {mineNow && found.more && <More key={found.for} m={found.more} app={apps.find((x) => x.on && x.slug === found.more!.slug)} said={<Said text={said} />} back={back} onDrawn={(d) => { setFound({ for: d.say, rows: d.rows, more: d.more }); n.answer(asked, d.say, !n.me?.permissions?.appsToAi); }} />}
                 {(mineNow || pending) && (found.change || found.back) && <ChangeCard key={found.for + (found.back ?? '')} f={found} show={showChange} />}
                 {n.reply && n.voiceProblem && <p className="sn-you sn-s">Your first voice couldn’t speak, so I used the next one. <Link to="/voice">Voice settings</Link></p>}
-                {(mineNow || pending) && found.change ? null : n.reply ? <ResumeRow /> : !thinking && note && <div className="sn-card sn-note">{note}</div>}
+                {n.reply && !((mineNow || pending) && found.change) && <ResumeRow />}
                 {onward && !early && <div className="sn-row"><button className="sn-b" onClick={onward.go}>{onward.label}</button></div>}
                 {back && !card && <div className="sn-row sn-under">{back}</div>}
                 <div className="sn-extras"><AnswerCards onCorrect={() => type('No, ')} /></div>
@@ -327,19 +345,20 @@ export function Frame() {
             {!locked && n.voiceChip && <div className="sn-card"><p>Not your voice? I stayed quiet.</p><div className="sn-row"><button className="sn-b sn-p" onClick={n.thatWasMe}>That was me</button><button className="sn-b" onClick={n.dismissVoiceChip}>Dismiss</button></div></div>}
             {n.fullscreenAsk && <div className="sn-card"><p>Browsers need a tap for full screen.</p><div className="sn-row"><button className="sn-b sn-p" onClick={() => { n.answerFullscreen(false); void enterFullscreen(); }}>Go full screen</button><button className="sn-b" onClick={() => n.answerFullscreen(false)}>Not now</button></div></div>}
           </div>
+          {!locked && note && !n.reply && !thinking && !((mineNow || pending) && found.change) && <div className="sn-card sn-holds">{note}</div>}
         </aside>
       </main>
       <GlanceStack wide={innerWidth > 900} />
-      {!locked && <div className="sn-bar"><div>
+      {!locked && <div className="sn-bar" ref={bar}><div>
         {show && <ShowMenu kinds={sights} leaving={false} onPick={(k, f) => { setShow(false); void n.showNiko(k, f); }} onClose={() => setShow(false)} />}
-        <div className={'sn-try' + (all ? ' sn-all' : '')}><div className="sn-chips">
+        {(tries.length > 0 || n.quiet) && <div className={'sn-try' + (all ? ' sn-all' : '')}><div className="sn-chips">
           {n.quiet && <button className="sn-b" onClick={() => n.setQuiet(false)}>Read answers aloud</button>}
-          {chips.map((t) => <button key={t} className="sn-b" onClick={() => void n.ask(t)}>{t}</button>)}
+          {tries.map((t) => <button key={t} className="sn-b" onClick={() => void n.ask(t)}>{t}</button>)}
           {home && (n.sight || sights.length > 0) && <button className="sn-b" onClick={() => (n.sight ? n.stopShowing() : setShow(!show))} aria-expanded={n.sight ? undefined : show}>{n.sight ? 'Stop showing Niko' : 'Show Niko something'}</button>}
-        </div><button className="sn-b sn-moreb" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Less' : 'More'}</button></div>
+        </div>{tries.length > 0 && <button className="sn-b sn-moreb" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Less' : 'More'}</button>}</div>}
         {hint ? <p className={'sn-hint' + (hint.kind ? ` sn-${hint.kind}` : '')} role="status">{hint.text}</p>
           : n.mode === 'listening' && (!home || talk) ? <p className="sn-hint" role="status">{n.line}</p>
-          : deaf && n.mode === 'idle' ? <p className="sn-hint sn-stop" role="status">{deaf}</p> : null}
+          : deaf && n.mode === 'idle' ? <p className={'sn-hint sn-stop' + (brief ? ' sn-brief' : '')} role="status">{brief && !why ? 'Niko can’t hear you.' : deaf}{brief && <button type="button" aria-expanded={why} onClick={() => setWhy(!why)}>{why ? 'Hide' : 'Why?'}</button>}</p> : null}
         <div className="sn-askw" ref={askw}><i className="sn-glow" aria-hidden="true"><i /></i>
           <form className="sn-ask" onSubmit={submit}>
             <button type="button" className="sn-orb" aria-label="Superior Niko. Go home" onClick={() => goTo('/')} />

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom';
 import { api } from '@niko/ui';
 import { lineReader, useNiko } from '../niko';
+import { usePhone } from './Frame';
 
 interface Story { id: string | null; title: string; at: string | null; tags: string[]; url: string }
 interface Tale { title: string; by: string; url?: string; wait: string; load: () => Promise<Told> }
@@ -19,7 +20,7 @@ const fits = (s: Story, words: string[]) => { const has = `${s.title} ${s.tags.j
 const SHOWN = 8;
 
 export function Stories() {
-  const n = useNiko();
+  const n = useNiko(), phone = usePhone();
   const [params] = useSearchParams(), asked = params.get('about') ?? '';
   const [all, setAll] = useState<Story[] | null>(null);
   const [err, setErr] = useState('');
@@ -41,7 +42,7 @@ export function Stories() {
     <div className="sn-stories">
       {first && !asked && <section className="sn-hero"><div><p>Newest story</p><h3>{first.title}</h3><p className="sn-m sn-s">{about(first)}</p></div><button className="sn-play" onClick={() => read(first)} aria-label={`Read ${first.title} to me`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.500-6.500z" /></svg></button></section>}
       <h3 id="sn-mood">A story about anything</h3>
-      <form className="sn-link" onSubmit={write}><input aria-labelledby="sn-mood" value={topic} onChange={(e) => { setTopic(e.target.value); setMore(false); }} maxLength={80} autoComplete="off" placeholder="Any topic: trains, the sea, my cat" /><button className="sn-b sn-p" disabled={want.length < 2}>Write me one</button></form>
+      <form className="sn-link" onSubmit={write}><input aria-labelledby="sn-mood" value={topic} onChange={(e) => { setTopic(e.target.value); setMore(false); }} maxLength={80} autoComplete="off" placeholder={phone ? 'Any topic' : 'Any topic: trains, the sea, my cat'} /><button className="sn-b sn-p" disabled={want.length < 2}>Write me one</button></form>
       <p className="sn-m sn-s">Niko writes a new story of about two minutes and reads it to you. It isn’t kept.</p>
       <h3 className="sn-gap">On sxingxian.com</h3>
       {tags.length > 0 && <div className="sn-row" role="group" aria-label="Tags on sxingxian.com">{['', ...tags].map((t) => <button key={t} className="sn-b sn-tag" aria-pressed={tag === t} onClick={() => { setTag(t); setMore(false); }}>{t || 'All'}</button>)}</div>}

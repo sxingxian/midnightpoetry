@@ -4,7 +4,7 @@ import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '@niko/ui';
 import { LOOK } from '@niko/shared';
 import { Stories } from './Stories';
-import { line, Logo, Orb, Rows, useShared, type App } from './Frame';
+import { line, Logo, Orb, Rows, usePhone, useShared, type App } from './Frame';
 
 const GROUPS: [string, string][] = [['money', 'Money & plans'], ['home', 'Home & family'], ['work', 'Work & chats'], ['read', 'Read, reflect & create']];
 const message = (e: unknown) => (e as Error).message;
@@ -15,6 +15,11 @@ function Levels<T extends string>({ label, value, options, onChange, disabled }:
 }
 export function View({ title, sub, err, children }: { title: string; sub?: ReactNode; err?: string; children: ReactNode }) {
   return <div className="sn-view" key={title}><h2>{title}</h2>{sub && <p className="sn-m sn-lead">{sub}</p>}{err && <p className="err" role="alert">{err}</p>}{children}</div>;
+}
+
+/** A part of a page that is looked up now and then: closed under its name on a phone (`short`, if that says more), open everywhere else. */
+function Fold({ title, short = title, open, children }: { title: string; short?: string; open?: boolean; children: ReactNode }) {
+  return usePhone() ? <details className="sn-fold" open={open}><summary>{short}</summary><div>{children}</div></details> : <><h3 className="sn-gap">{title}</h3>{children}</>;
 }
 
 export function Apps() {
@@ -80,7 +85,7 @@ function Look({ app: a }: { app: App }) {
         <form className="sn-link" onSubmit={(e) => { e.preventDefault(); void act('POST', `${k.name} is linked. Try asking: ${k.example}`, { key: code }); }}><input aria-label={`Code from ${k.name}`} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={9} placeholder={`Code from ${k.name}`} /><button className="sn-b sn-p" disabled={busy || code.replace(/[^A-Z0-9]/g, '').length !== 8}>Link</button></form>
       </>}
       {err && <p className="err" role="alert">{err}</p>}
-      <h3 className="sn-gap">What Niko may see</h3>
+      <Fold title="What Niko may see" short={linked ? `Your link with ${k.name}` : undefined} open={!linked}>
       <Rows items={[...k.asks.map((x): [string, string, string] => [x.label, x.note, x.private ? 'Private' : 'Look']), ...(a.slug === 'zorix' && a.reads!.changes ? [['Give your bots a task', 'Up to 12 a day. Any post they make waits for your OK in Zorix', 'When you ask'] as [string, string, string]] : []), ...(k.next?.draw ? [['Draw today’s card', 'It goes in your journal', 'When you tap one'] as [string, string, string]] : [])]} />
       {linked && a.reads!.privateAi !== undefined && <>
         <h3 className="sn-gap">Private things</h3>
@@ -91,6 +96,7 @@ function Look({ app: a }: { app: App }) {
       <Never items={[...k.never, k.next?.draw ? 'Changing or deleting anything, or paying' : a.slug === 'zorix' ? 'Changing settings or deleting anything' : 'Changing, sending or paying anything']} />
       <AiNote name={k.name} />
       {linked && <div className="sn-row"><button className="sn-b" disabled={busy} onClick={() => void act('DELETE', `${k.name} is unlinked. What it told me is gone from our conversation.`)}>End the link</button></div>}
+      </Fold>
     </section>
   );
 }
@@ -114,13 +120,14 @@ function Zia({ app: a }: { app: App }) {
         <form className="sn-link" onSubmit={(e) => { e.preventDefault(); void act('POST', 'Zia is linked. Ask me who’s home.', { key: code, changes: change }); }}><input aria-label="Code from Zia" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={9} placeholder="Code from Zia" /><button className="sn-b sn-p" disabled={busy || code.replace(/[^A-Z0-9]/g, '').length !== 8}>Link</button></form>
       </>}
       {err && <p className="err" role="alert">{err}</p>}
-      <h3 className="sn-gap">What Niko may do</h3>
+      <Fold title="What Niko may do" short={r.linked ? 'Your link with Zia' : undefined} open={!r.linked}>
       <Levels label="What Niko may do in Zia" value={change ? 'change' : 'look'} disabled={busy} options={[['look', 'Look'], ['change', 'Look, and ask first']] as ['look' | 'change', string][]} onChange={pick} />
       <Rows items={[['Who is home or out', 'In words, such as “about 3 km from home”', 'Look'], ['Which bus someone is on', 'If they share their rides', 'Look'], ...(change ? [['Pause your own location', 'Up to 8 hours. Your family sees that you paused', 'Ask first'] as [string, string, string]] : [])]} />
       <p className="sn-m sn-s">When you ask about someone, Zia shows them that you looked, just as it does for the map.</p>
       <Never items={['An exact place, address or past trips', 'Anyone else’s pause, or a child’s settings', 'Members and invites', 'Sending or cancelling an SOS']} />
       <AiNote name="Zia" />
       {r.linked && <div className="sn-row"><button className="sn-b" disabled={busy} onClick={() => void act('DELETE', 'Zia is unlinked. What it told me is gone from our conversation.')}>End the link</button></div>}
+      </Fold>
     </section>
   );
 }
@@ -152,12 +159,13 @@ function Irori({ app: a }: { app: App }) {
         <div className="sn-row"><button className="sn-b sn-p" disabled={busy} onClick={() => void act(async () => setCode(await api('/superior/home', { method: 'POST' })))}>{code ? 'New code' : 'Get a code'}</button></div>
       </> : <p className="sn-m sn-s">Linking comes with irori’s release.</p>)}
       {err && <p className="err" role="alert">{err}</p>}
-      <h3 className="sn-gap">What you allow, chosen at home</h3>
+      <Fold title="What you allow, chosen at home" short={linked ? 'Your link with irori' : undefined} open={!linked}>
       <Rows items={[['Lights and temperature', 'Which are on, and how warm it is', see(may?.rooms, 'Look')], ['Family lists', 'Such as the shopping list', see(may?.lists, 'Look')], ['Whether doors are shut and locked', 'Off until you turn it on', see(may?.doors, 'Off')], ['Lights, fans, temperature and lists', 'Changing them. Off until you turn it on', see(may?.change, 'Off', 'Ask first')]]} />
       <p className="sn-m sn-s">These can only be changed in irori, at home. Someone who gets into Niko can’t give themselves more.</p>
       <Never items={['Open or unlock a door, gate or garage', 'Cameras, alarms and who is home', 'Plugs and switches, because Niko can’t know what they power', 'Anything for a child’s profile or the shared screen']} />
       <AiNote name="your home" />
       {linked && <div className="sn-row"><button className="sn-b" disabled={busy} onClick={() => void act(async () => { await api('/superior/home', { method: 'DELETE' }); await reload(); tell('irori is unlinked. What it told me is gone from our conversation.'); })}>End the link</button></div>}
+      </Fold>
     </section>
   );
 }
@@ -165,7 +173,7 @@ function Irori({ app: a }: { app: App }) {
 export function AppPage() {
   const { slug } = useParams();
   const [q] = useSearchParams();
-  const { apps, ready } = useShared();
+  const { apps, ready } = useShared(), phone = usePhone();
   const a = apps.find((x) => x.slug === slug && x.on);
   // Retired, switched off or never existed: back to the list.
   if (!a) return ready ? <Navigate to="/apps" replace /> : <div className="sn-view" />;
@@ -174,16 +182,19 @@ export function AppPage() {
   const at = (s: { path: string }) => new URL(s.path, a.url).href, full = go('Open full app', a.url);
   // The screen Niko was asked for takes the top button, ready to press.
   const want = a.screens.find((s) => s.key === q.get('to')), rest = a.screens.filter((s) => s !== want);
+  const top = want ? go(`Open ${want.label[0]!.toLowerCase()}${want.label.slice(1)}`, at(want), true) : go('Open full app', a.url, phone);
+  const screens = <nav className="sn-row sn-go2" aria-label={`Screens in ${a.name}`}>{phone && top}{rest.map((s) => go(s.label, at(s)))}{want && full}</nav>;
+  const facts = <Rows items={[...a.facts.map((f) => [f.label, f.value] as [string, string]), ['Address', new URL(a.url).hostname]]} />;
   return (
     <div className="sn-view" key={a.slug}>
       <div className="sn-vh"><Logo app={a} /><div><h2>{a.name}</h2><p className="sn-m sn-s">{a.kind}</p></div>
-        {want ? go(`Open ${want.label[0]!.toLowerCase()}${want.label.slice(1)}`, at(want), true) : full}</div>
-      {a.stories ? <Stories /> : <>
+        {!phone && top}</div>
+      {a.stories ? <>{phone && screens}<Stories /></> : <>
       {a.headline && <p className="sn-big">{a.headline}</p>}
-      {a.about && <p className="sn-m sn-about">{a.about}</p>}
-      {a.screens.length > 0 && <nav className="sn-row sn-go2" aria-label={`Screens in ${a.name}`}>{rest.map((s) => go(s.label, at(s)))}{want && full}</nav>}
+      {!phone && a.about && <p className="sn-m sn-about">{a.about}</p>}
+      {(phone || a.screens.length > 0) && screens}
       {a.reads && (a.slug === 'zia' ? <Zia app={a} /> : a.slug === 'irori' ? <Irori app={a} /> : LOOK[a.slug] ? <Look app={a} /> : <Reads app={a} />)}
-      <Rows items={[...a.facts.map((f) => [f.label, f.value] as [string, string]), ['Address', new URL(a.url).hostname]]} />
+      {phone ? <Fold title={`About ${a.name}`}>{a.about && <p className="sn-m sn-about">{a.about}</p>}{facts}</Fold> : facts}
       </>}
     </div>
   );
