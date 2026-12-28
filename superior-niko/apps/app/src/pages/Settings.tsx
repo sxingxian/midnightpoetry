@@ -3,7 +3,7 @@ import { startRegistration } from '@simplewebauthn/browser';
 import { BillingCard } from './Plan';
 import { passkeyError } from '../passkeyError';
 import { KOKORO_DOWNLOAD_MB, kokoroDownload, kokoroReady, kokoroRemove, kokoroSpeak, kokoroSpeed, kokoroSupported, kokoroTooSlow } from '../kokoro';
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertRows } from '../superior/Alerts';
 import { SPEAK_FIRST, AI_PRESETS, aiProviderOf, brainOrder, thinkOrder, MAX_AI_KEYS, NOT_CHAT, presetOf, type AiKeyInfo, type BrainEntry, type BrainRest } from '@niko/shared';
@@ -37,8 +37,10 @@ type Note = { ok: boolean; text: string } | null;
 const SETTINGS: [string, string, string][] = [['/appearance', 'Appearance', 'palette'], ['/voice', 'Voice', 'wave'], ['/engine', 'Engine', 'spark'], ['/connections', 'Connections', 'plug'], ['/knowledge', 'Knowledge', 'note'], ['/browser', 'Browser', 'globe'], ['/email', 'Niko’s email', 'mail'], ['/account', 'Account', 'user']];
 
 /** Route layout: the sidebar stays put while the page beside it changes. */
+const OrbitCore = lazy(() => import('../superior/OrbitCore').then((m) => ({ default: m.OrbitCore })));
+
 export function SettingsLayout() {
-  const { me, refreshMe } = useNiko();
+  const { me, refreshMe, mode } = useNiko();
   const nav = useNavigate();
   const { pathname } = useLocation();
   // Signing out loads the page again, so nothing this account had on screen or in memory stays for the next person.
@@ -54,6 +56,7 @@ export function SettingsLayout() {
   }, [pathname]);
   return (
     <div className="set">
+      {SUPERIOR && <Suspense><OrbitCore mode={mode} /></Suspense>}
       <aside className="set-side">
         <Link to="/" className="set-back"><span aria-hidden="true">←</span> Back to Niko</Link>
         <div className="set-brand"><span className="wordmark">{WORDMARK}</span><span className="k pill">Settings</span></div>

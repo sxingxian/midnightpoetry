@@ -6,6 +6,8 @@ export interface Orbit {
   light(ids: string[]): void;
   /** Message cards, each placed beside its app (or the smaller Niko) and joined to it by a line. */
   links(l: { id: string; el: HTMLElement }[]): void;
+  /** Another view is on screen: Niko flies to its place there, or, already in it, draws its rings in and out. */
+  view(): void;
   mode(m: CoreMode): void;
   peek(id: string | null): void;
   linked(id: 'linked-niko' | 'home-niko', on: boolean): void;

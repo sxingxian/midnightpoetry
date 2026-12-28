@@ -62,8 +62,8 @@ export function Rows({ items }: { items: [ReactNode, ReactNode, ReactNode?][] })
   return <ul className="sn-rows">{items.map(([a, b, c], i) => <li key={i}><div>{a}<small>{b}</small></div>{c}</li>)}</ul>;
 }
 /** What Niko says, written in word by word. */
-function Said({ text }: { text: string }) {
-  return <h1 id="sn-said" key={text}>{text.trim().split(/\s+/).flatMap((w, i) => [<span key={i} style={{ animationDelay: `${Math.min(i * 38, 1100)}ms` }}>{w}</span>, ' '])}</h1>;
+function Said({ text, after = 0 }: { text: string; after?: number }) {
+  return <h1 id="sn-said" key={text}>{text.trim().split(/\s+/).flatMap((w, i) => [<span key={i} style={{ animationDelay: `${after + Math.min(i * 38, 1100)}ms` }}>{w}</span>, ' '])}</h1>;
 }
 
 /** Beside each page: what Niko says about it, and what holds there. */
@@ -232,6 +232,9 @@ export function Frame() {
   const busyTasks = n.jobs.length > 0 || n.tasks.some((t) => t.status === 'running' || Date.now() - t.updated < 86_400_000);
   const talk = !home || !!early || !!n.reply || (!!told && found?.for === told) || thinking || !!n.sight || busyTasks;
   const [page, note] = home ? ['', null] : pageLine(pathname, mind, app);
+  // Another view: Niko flies to its place there. The page's own line waits until Niko has passed.
+  const view = home ? '/' : pathname + !!big, was = useRef(view);
+  useEffect(() => { if (was.current !== view) { was.current = view; orbit?.view(); } }, [orbit, view]);
   const said = early?.a.text ?? n.reply ?? (thinking ? '' : told || page);
 
   const a = n.me?.access;
@@ -299,7 +302,7 @@ export function Frame() {
                 {early ? <p className="sn-you">{early.q}…</p> : asked && (n.reply || thinking) && <p className="sn-you">{asked}</p>}
                 {thinking && <div className="sn-card"><ul className="sn-steps">{(n.steps.length ? n.steps : ['Thinking it over']).map((s, i, all) => <li key={i} className={i === all.length - 1 ? 'sn-now' : ''}><span>{s}</span></li>)}</ul></div>}
                 {n.reply && n.steps.length > 0 && !thinking && <p className="sn-you sn-s">{[...new Set(n.steps)].join(', ')}</p>}
-                {said && !card && <Said text={said} />}
+                {said && !card && <Said text={said} after={said === page ? 300 : 0} />}
                 {mineNow && found.ask && <MayAi key={'may' + found.for} ask={found.ask} again={async () => { await n.refreshMe(); void n.ask(asked); }} />}
                 {mineNow && found.rows.length > 0 && <div className="sn-card"><Rows items={found.rows} /></div>}
                 {mineNow && found.more && <More key={found.for} m={found.more} app={apps.find((x) => x.on && x.slug === found.more!.slug)} said={<Said text={said} />} back={back} onDrawn={(d) => { setFound({ for: d.say, rows: d.rows, more: d.more }); n.answer(asked, d.say, !n.me?.permissions?.appsToAi); }} />}
