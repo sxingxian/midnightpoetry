@@ -5,8 +5,8 @@
 // The same keeper runs their learning-while-away sessions (studyKeeper.ts) and, on Superior Niko, the looks at their day
 // for alerts (alertWatch.ts). A Durable Object has one alarm, so it is always set to whichever comes first.
 import { eq } from 'drizzle-orm';
-import { createDb, users } from '@niko/db';
-import { aiAllowed, type Brief, type TaskInfo } from '@niko/shared';
+import { createDb, users, type Db, type User } from '@niko/db';
+import { aiAllowed, alertDay, cleanAlertPrefs, type Brief, type Permissions, type TaskInfo } from '@niko/shared';
 import type { Env } from './env';
 import { offFor } from './access';
 import { act, type AgentMsg } from './brains';
@@ -15,6 +15,7 @@ import { agentTools } from './agentTools';
 import { usableFor } from './datasources';
 import { movedOf, type KeptWatch } from './alertWatch';
 import { answerBot, botStep, BOT_LIMITS, giveWork, stopWork, tellAway, userOf, zorixLink, type BotWork } from './bots';
+import { Goals } from './goalKeeper';
 import { AppProblem } from './look';
 import { armedState, shownState, studyStep, type KeptStudy } from './studyKeeper';
 
@@ -40,7 +41,8 @@ let look: ((env: Env, w: KeptWatch, now: number) => Promise<KeptWatch | null>) |
 export const setLook = (f: NonNullable<typeof look>) => { look = f; };
 
 export class AgentKeeper {
-  constructor(private readonly ctx: DurableObjectState, private readonly env: Env) {}
+  private readonly goals: Goals;
+  constructor(private readonly ctx: DurableObjectState, private readonly env: Env) { this.goals = new Goals(ctx.storage, env); }
 
   private async all(): Promise<Task[]> {
     return [...(await this.ctx.storage.list<Task>({ prefix: 't:' })).values()].sort((a, b) => b.created - a.created);
@@ -49,7 +51,7 @@ export class AgentKeeper {
   /** Sets the one alarm to whichever comes first: a running task's next round, the next study step or the next look. */
   private async book(): Promise<void> {
     const study = await this.ctx.storage.get<KeptStudy>('study');
-    const taskAt = Math.max(Date.now() + 500, Math.min(...(await this.all()).map(dueAt), Infinity));
+    const taskAt = Math.max(Date.now() + 500, Math.min(...(await this.all()).map(dueAt), await this.goals.due()));
     const at = Math.min(taskAt, study?.next ?? Infinity, (await this.ctx.storage.get<KeptWatch>('watch'))?.next ?? Infinity);
     if (Number.isFinite(at)) await this.ctx.storage.setAlarm(at); else await this.ctx.storage.deleteAlarm();
   }
@@ -60,6 +62,13 @@ export class AgentKeeper {
     if (path.startsWith('/study/')) return this.study(path, body);
     if (path.startsWith('/watch/')) return this.watch(path, body);
     const tasks = await this.all();
+    if (path.startsWith('/goals/')) {
+      // "Stop everything" is for all the bots do for Niko, so single tasks too.
+      if (path === '/goals/stop' && !body.id) for (const t of tasks) if (t.bots && t.status === 'running') await this.stopTask(t);
+      const r = await this.goals.fetch(path, body);
+      await this.book();
+      return r;
+    }
     if (path === '/bots/start') return this.startBots(body, tasks);
     if (path === '/list') return Response.json({ tasks: tasks.map(info) });
     if (path === '/start') {
@@ -86,14 +95,16 @@ export class AgentKeeper {
       await this.ctx.storage.put(`t:${t.id}`, t); await this.book();
       return Response.json({ ok: true });
     }
-    if ((path === '/stop' || path === '/dismiss') && t.status === 'running') {
-      t.status = 'stopped'; t.updated = Date.now();
-      // Stopped here at once; Zorix is told now, and again by the alarm if that didn't arrive.
-      if (t.bots) { t.bots.stop = true; t.bots.tellAt = undefined; t.bots.next = Date.now() + 60_000; await this.ctx.storage.put(`t:${t.id}`, t); t.bots.stop = !(await stopWork(this.env, createDb(this.env.DATABASE_URL), t.userId, t.id).catch(() => false)); }
-      await this.ctx.storage.put(`t:${t.id}`, t); await this.book();
-    }
+    if ((path === '/stop' || path === '/dismiss') && t.status === 'running') { await this.stopTask(t); await this.book(); }
     if (path === '/dismiss' && !t.bots?.stop) await this.ctx.storage.delete(`t:${t.id}`);
     return Response.json({ ok: true });
+  }
+
+  /** Stopped here at once; Zorix is told now, and again by the alarm if that didn't arrive. */
+  private async stopTask(t: Task): Promise<void> {
+    t.status = 'stopped'; t.updated = Date.now();
+    if (t.bots) { t.bots.stop = true; t.bots.tellAt = undefined; t.bots.next = Date.now() + 60_000; await this.ctx.storage.put(`t:${t.id}`, t); t.bots.stop = !(await stopWork(this.env, createDb(this.env.DATABASE_URL), t.userId, t.id).catch(() => false)); }
+    await this.ctx.storage.put(`t:${t.id}`, t);
   }
 
   /** Only the newest tasks are kept; one whose stop hasn't reached Zorix waits for that. */
@@ -118,7 +129,7 @@ export class AgentKeeper {
       if (e instanceof AppProblem && (e.ended || (e.status >= 400 && e.status < 500))) { await this.ctx.storage.delete(`t:${id}`); return Response.json({ error: e.message }, { status: 409 }); }
       if (!(e instanceof AppProblem)) console.warn(`bots: ${String((e as Error)?.message ?? e).slice(0, 200)}`);
     }
-    await this.tidy(tasks); await this.book();
+    await this.goals.gave(1); await this.tidy(tasks); await this.book();
     return Response.json({ task: info(t) });
   }
 
@@ -138,9 +149,18 @@ export class AgentKeeper {
       t.updated = now;
     }
     if (!w.tellAt || w.tellAt > now) return;
-    const watch = await this.ctx.storage.get<KeptWatch>('watch'), said = u && now - t.updated < BOT_LIMITS.giveUp ? await tellAway(this.env, db, u, w.tell ?? 'done', watch ?? {}, now) : null;
-    w.tellAt = said && 'again' in said ? said.again : undefined;
+    w.tellAt = await this.say(db, u, w.tell ?? 'done', t.updated, now);
+  }
+  /** One message on Telegram about the bots' work. Gives back when to try again; undefined when it's said or no use any more.
+   *  With the day's messages used up it joins tonight's summary, if they get one. */
+  private async say(db: Db, u: User | undefined, what: string, updated: number, now: number): Promise<number | undefined> {
+    const watch = await this.ctx.storage.get<KeptWatch>('watch'), said = u && now - updated < BOT_LIMITS.giveUp ? await tellAway(this.env, db, u, what, watch ?? {}, now) : null;
     if (watch && said && 'sent' in said) await this.ctx.storage.put('watch', { ...watch, ...said });
+    if (!said || !('again' in said)) return undefined;
+    if (!watch || !said.late || !u) return said.again;
+    const day = alertDay(now, cleanAlertPrefs((u.permissions as Partial<Permissions>).alerts).zone), say = watch.late?.day === day ? watch.late.say : [];
+    await this.ctx.storage.put('watch', { ...watch, late: { day, say: [...say, said.late].slice(-8) } });
+    return undefined;
   }
 
   /** /study/arm books the next session, /study/off cancels them, /study/state says when the next one is. */
@@ -195,16 +215,17 @@ export class AgentKeeper {
       t.updated = Date.now();
       await this.ctx.storage.put(`t:${t.id}`, t);
     }
+    const goal = !t && await this.goals.round(async (id, what, updated) => { const db = createDb(this.env.DATABASE_URL); return this.say(db, await userOf(db, id), what, updated, Date.now()); });
     // A study step that is due, on an alarm without a task round, so each alarm's 50 outside calls go to one of them.
     // Its own errors end the session; they never stop tasks.
-    const w = t ? undefined : await this.ctx.storage.get<KeptWatch>('watch'), due = !!w && w.next <= Date.now();
+    const w = t || goal ? undefined : await this.ctx.storage.get<KeptWatch>('watch'), due = !!w && w.next <= Date.now();
     if (w && due) {
       const next = look ? await look(this.env, w, Date.now()).catch((e) => { console.warn(`alerts: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return { ...w, next: Date.now() + 15 * 60_000 }; }) : null;
       // Changed while it was looking: the newer booking stays, with what was just learned.
       const newer = await this.ctx.storage.get<KeptWatch>('watch');
       if (next) await this.ctx.storage.put('watch', newer && newer.next !== w.next ? { ...next, next: newer.next } : next); else if (!newer || newer.next === w.next) await this.ctx.storage.delete('watch');
     }
-    const s = t || due ? undefined : await this.ctx.storage.get<KeptStudy>('study');
+    const s = t || goal || due ? undefined : await this.ctx.storage.get<KeptStudy>('study');
     if (s?.next && s.next <= Date.now()) {
       const next = await studyStep(this.env, s, Date.now()).catch((e) => { console.warn(`study step: ${String((e as Error)?.message ?? e).slice(0, 200)}`); return { ...s, next: Date.now() + 3600_000 }; });
       if (next) await this.ctx.storage.put('study', next); else await this.ctx.storage.delete('study');

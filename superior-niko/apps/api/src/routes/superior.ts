@@ -21,6 +21,7 @@ import { linkZia, runZia, unlinkZia, ziaChanges, ziaLink, ziaOf } from '../zia';
 import { iroriOf, runIrori } from '../irori';
 import { askHome, endLine } from '../homeLine';
 import { alerts } from './alerts';
+import { goals, goalsWaiting } from './goals';
 import { homeCode, homeOf, homeOffers } from './home';
 import { followAgain, keepLent, lentFrom, newsSeen, takenPage, type Lent } from '../taken';
 import { notesStore, syncNotes } from './knowledge';
@@ -30,6 +31,7 @@ export const superior = new Hono<AppEnv>();
 superior.use('*', async (c, next) => { if (!isSuperior(c.env)) return c.json({ error: 'Not found.' }, 404); await next(); });
 
 superior.route('/alerts', alerts);
+superior.route('/goals', goals);
 
 const mine = (c: C) => appsFor(c.env, c.get('db'), c.get('user'), c.get('site').host, (p) => c.executionCtx.waitUntil(p));
 const canLink = (c: C) => !!c.env.NIKO_URL && !!c.env.LINK_SECRET;
@@ -42,7 +44,7 @@ superior.get('/', async (c) => {
   const [news] = await c.get('db').select({ n: takenSettings.news }).from(takenSettings).where(eq(takenSettings.userId, c.get('user').id)).limit(1);
   const stories = storiesOf(apps), reads = (a: { slug: string }) => (a.slug === zyraOf(apps)?.slug ? { linked: !!z, until: z?.expiresAt ?? null, changes: !!z?.changes }
     : a.slug === ziaOf(apps)?.slug ? { linked: !!zia, until: null, changes: !!zia?.changes } : a.slug === iroriOf(apps)?.slug ? { linked: !!h?.tokenHash, until: null, changes: false } : looksInto(apps, a.slug) ? { linked: looks.some((x) => x.slug === a.slug), until: null, changes: !!looks.find((x) => x.slug === a.slug)?.changes, ...(LOOK[a.slug]!.asks.some((x) => x.private) ? { privateAi: looks.find((x) => x.slug === a.slug)?.privateAi ?? null } : {}) } : null);
-  return c.json({ apps: apps.map(({ logo, since, ...a }) => ({ ...a, logo: !!logo, fresh: Date.now() - since < 7 * 86400_000, reads: reads(a), stories: a.slug === stories?.slug })), linked: !!l, home: !!h?.tokenHash, canLink: canLink(c), connected: !!own?.n, news: news?.n ?? [] });
+  return c.json({ apps: apps.map(({ logo, since, ...a }) => ({ ...a, logo: !!logo, fresh: Date.now() - since < 7 * 86400_000, reads: reads(a), stories: a.slug === stories?.slug })), linked: !!l, home: !!h?.tokenHash, canLink: canLink(c), connected: !!own?.n, news: news?.n ?? [], goals: looks.some((x) => x.slug === 'zorix' && x.changes) ? await goalsWaiting(c.env, c.get('user').id) : 0 });
 });
 superior.post('/apps/:slug', async (c) => {
   const b = await c.req.json<{ on?: unknown }>().catch(() => ({} as { on?: unknown })), slug = c.req.param('slug');
@@ -330,7 +332,7 @@ superior.get('/home', async (c) => {
 
 // ---------------------------------------------------------------- Activity: this person's own entries, in plain words
 const SAID: Record<string, string> = {
-  'superior.open': 'Opened', 'superior.app_on': 'Switched on', 'superior.app_off': 'Switched off', 'superior.app_linked': 'Let Niko read', 'superior.app_unlinked': 'Stopped Niko reading', 'superior.private_on': 'Let the AI read private things from', 'superior.private_off': 'Kept from the AI: private things from', 'superior.changes_on': 'Let Niko prepare changes in', 'superior.changes_off': 'Stopped Niko changing', 'superior.shift_moved': 'You moved a shift in', 'superior.shift_added': 'You added a shift in', 'superior.changed': 'You made a change in', 'superior.card_drawn': 'You drew today’s card in', 'superior.card_for_you': 'Niko drew today’s card for you in', 'superior.read': 'Looked something up in', 'superior.bots': 'Gave your bots a task in', 'superior.watch': 'Checked what’s coming up in', 'superior.alerts_on': 'Turned on alerts on a device', 'superior.alerts_off': 'Turned off alerts on a device', 'superior.telegram_on': 'Linked your Telegram chat for updates', 'superior.telegram_off': 'Stopped updates on Telegram', 'superior.kept': 'Kept a note from Niko', 'superior.declined': 'Turned down a note from Niko',
+  'superior.open': 'Opened', 'superior.app_on': 'Switched on', 'superior.app_off': 'Switched off', 'superior.app_linked': 'Let Niko read', 'superior.app_unlinked': 'Stopped Niko reading', 'superior.private_on': 'Let the AI read private things from', 'superior.private_off': 'Kept from the AI: private things from', 'superior.changes_on': 'Let Niko prepare changes in', 'superior.changes_off': 'Stopped Niko changing', 'superior.shift_moved': 'You moved a shift in', 'superior.shift_added': 'You added a shift in', 'superior.changed': 'You made a change in', 'superior.card_drawn': 'You drew today’s card in', 'superior.card_for_you': 'Niko drew today’s card for you in', 'superior.read': 'Looked something up in', 'superior.bots': 'Gave your bots a task in', 'superior.goal_started': 'You said yes to a goal for your bots in', 'superior.goal_stopped': 'You stopped a goal in', 'superior.goals_stopped': 'You stopped everything I gave your bots in', 'superior.watch': 'Checked what’s coming up in', 'superior.alerts_on': 'Turned on alerts on a device', 'superior.alerts_off': 'Turned off alerts on a device', 'superior.telegram_on': 'Linked your Telegram chat for updates', 'superior.telegram_off': 'Stopped updates on Telegram', 'superior.kept': 'Kept a note from Niko', 'superior.declined': 'Turned down a note from Niko',
   'superior.follows': 'Followed your Nikos again for a setting', 'superior.linked': 'Linked Niko', 'superior.unlinked': 'Ended the link with Niko', 'superior.home_linked': 'Linked Niko at home', 'superior.home_unlinked': 'Ended the link with Niko at home', 'signup.joined': 'Joined Superior Niko', 'invite.accepted': 'Joined from an invite',
 };
 superior.get('/activity', async (c) => {

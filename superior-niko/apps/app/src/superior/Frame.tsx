@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import { api, Icon } from '@niko/ui';
-import { forBots, aiAllowed, guess, justYes, LOOK, TAKEN_NAME, type Taken, type AheadAnswer, type AheadGo, type KnLearnedItem } from '@niko/shared';
+import { forBots, forGoal, aiAllowed, guess, justYes, LOOK, TAKEN_NAME, type Taken, type AheadAnswer, type AheadGo, type KnLearnedItem } from '@niko/shared';
 import { useNiko } from '../niko';
 import { canShareScreen, canUseCamera } from '../sight';
 import { enterFullscreen } from '../fullscreen';
@@ -23,7 +23,7 @@ import './superior.css';
 export interface App { slug: string; name: string; kind: string; about: string; url: string; hex: string; group: string; label: string; logo: boolean; tile: string | null; headline: string; facts: { label: string; value: string }[]; screens: { key: string; label: string; path: string }[]; fresh: boolean; on: boolean; reads: { linked: boolean; until: string | null; changes: boolean; /** Whether the AI may read what the app calls private; null: not asked yet. */ privateAi?: boolean | null } | null; stories: boolean }
 export type Offer = { id: string; kind: string; said: string; means: string; now: string | null; from: 'niko' | 'home' };
 export type Mind = { canLink: boolean; linked: boolean; mode: 'learn' | 'ask'; problem: string | null; home: { can: boolean; linked: boolean; sentAt: string | null }; notes: KnLearnedItem[]; offers: Offer[] };
-type Base = { apps: App[]; linked: boolean; home: boolean; canLink: boolean; connected: boolean; news: string[] };
+type Base = { apps: App[]; linked: boolean; home: boolean; canLink: boolean; connected: boolean; news: string[]; /** Goals that wait for the person. */ goals?: number };
 export interface Shared {
   apps: App[]; linked: boolean; ready: boolean; mind: Mind | null; mindError: string;
   reload: () => Promise<void>; loadMind: () => Promise<void>;
@@ -37,6 +37,7 @@ export const line = (x: { kind: string; said: string; means: string }) => (x.kin
 const PAGES: [string, string, RegExp][] = [
   ['/', 'Home', /^(go )?home$/],
   ['/apps', 'Apps', /^((show|open|see|list)( me)? )?(all )?(my |the )?apps( page)?$|^what can you open$/],
+  ['/goals', 'Goals', /^((show|open|see)( me)? )?(my |your |the )?goals( page)?$|^how (is|are) (my|the|your) goals? (going|doing)$|^stop (all |my |the )*goals?$/],
   ['/mind', 'Mind', /^((show|open)( me)? )?(your |the )?mind( page)?$|^what (do you know( about me)?|have you learned)$/],
   ['/access', 'Access', /^((show|open)( me)? )?(the )?access( page)?$|^what can you (see|reach|access)$/],
   ['/activity', 'Activity', /^((show|open)( me)? )?(my |the )?activity( page)?$|^what did you do$/],
@@ -75,6 +76,7 @@ function pageLine(path: string, m: Mind | null, app: App | undefined): [string, 
     return [!m ? 'Looking at what I know.' : k ? `${m.offers.every((o) => o.from === 'home') ? 'Niko at home has' : m.offers.some((o) => o.from === 'home') ? 'Your Nikos have' : 'Niko has'} ${things(k)} for me. Shall I keep ${k === 1 ? 'it' : 'them'}?` : m.linked || m.home.linked ? `I’m up to date with ${m.linked && m.home.linked ? 'both your Nikos' : m.linked ? 'Niko' : 'Niko at home'}.` : m.canLink ? 'Link your Niko, and I’ll learn what it knows.' : 'This is what I know about you.',
       <Rows items={[['Only what you’ve confirmed', 'Never your mail, files or messages'], ['Only yours', 'Nobody else’s notes, ever'], ['One way', 'Niko teaches me. I don’t change it']]} />];
   }
+  if (path === '/goals') return ['Tell me a goal, and I’ll plan it for your bots. Nothing starts before your yes.', <Rows items={[['You say yes once', 'To the plan. I run the steps, and send back what isn’t good enough'], ['Always yours to decide', 'Posting, spending, prices, code, and anything outside the plan'], ['Stop any time', 'Here or in Zorix. Whatever hasn’t started never does']]} />];
   if (path === '/access') return ['Some things stay locked for everyone.', <Rows items={[['Inside your apps', 'I read only the ones you link. I change one only when you tap the card'], ['Moving money', 'You do it in the app'], ['Sign-in codes', 'I never see them'], ['Admin and deleting accounts', 'Not reachable from here']]} />];
   return ['Here’s what I’ve done for you.', <p className="sn-m">Looking something up isn’t a change, so it isn’t listed.</p>];
 }
@@ -188,7 +190,7 @@ export function Frame() {
   // Said or typed: opening an app, or one of these pages. Everything else goes on to Niko as usual.
   useEffect(() => {
     n.setCommandHandler((p) => {
-      if (forBots(p) === 'clear') return false; // the whole of it is for their bots
+      if (forBots(p) === 'clear' || forGoal(p) === 'clear') return false; // the whole of it is for their bots
       const g = guess(p, see.fresh(), Date.now(), topic.current);
       topic.current = g?.kind === 'look' ? g.topic : null; setHint(null); setGot(null);
       if (g?.kind === 'look') {
@@ -221,6 +223,8 @@ export function Frame() {
     window.addEventListener('niko:app', on);
     return () => window.removeEventListener('niko:app', on);
   }, [apps, nav]);
+  // A goal was set in words: its plan shows on Goals, with the answer beside it.
+  useEffect(() => { const on = () => nav('/goals'); window.addEventListener('niko:goal', on); return () => window.removeEventListener('niko:goal', on); }, [nav]);
   // The question being answered, typed or spoken: Niko shows it in quotes while it thinks.
   useEffect(() => { if (n.mode === 'thinking' && n.line.startsWith('“')) { setAsked(n.line.slice(1, -1)); setTold(''); setShow(false); if (innerWidth < 961) root.current?.scrollTo(0, 0); } }, [n.mode, n.line]);
   const submit = (e: FormEvent) => { e.preventDefault(); const t = text.trim(); if (!t) return; setText(''); said1.current = null; setHint(null); n.typing(false); input.current?.blur(); void n.ask(t); };
@@ -251,6 +255,7 @@ export function Frame() {
     days > 0 && days <= 3 && { key: 'trial', icon: <Icon name="user" size={18} />, title: days === 1 ? 'Your free trial ends today' : `Your free trial ends in ${days} days`, sub: 'Choose a plan to keep going', go: () => nav('/account') },
     ...(see.facts?.mail ?? []).slice(0, 2).map((m) => ({ key: `m${m.id}`, icon: <Icon name="mail" size={18} />, title: `${m.from} is waiting for a reply`, sub: m.subject, go: () => n.openItem('inbox', m.subject) })),
     ...(see.facts?.apps ?? []).flatMap((x) => { const a = apps.find((y) => y.on && y.slug === x.slug), q = LOOK[x.slug]?.soon?.say; return a && q ? [{ key: `a${x.slug}:${x.text}`, icon: <Logo app={a} />, title: x.text.replace(/\.$/, ''), sub: `From ${a.name}`, go: () => void n.ask(q), own: true }] : []; }),
+    (data?.goals ?? 0) > 0 && { key: 'goals', icon: <Orb />, title: data!.goals === 1 ? 'A goal needs you' : `${data!.goals} goals need you`, sub: 'A plan to say yes to, or a question', go: () => goTo('/goals') },
     fromNiko > 0 && { key: 'offers', icon: <Orb />, title: `Niko has ${things(fromNiko)} for me`, sub: 'You decide what I keep', go: () => goTo('/mind') },
     fromHome > 0 && { key: 'home', icon: <Orb home />, title: `Niko at home has ${things(fromHome)} for me`, sub: 'You decide what I keep', go: () => goTo('/mind') },
     (data?.news?.length ?? 0) > 0 && { key: `s${data!.news.join()}`, icon: <Orb />, title: data!.news.length === 1 && data!.news[0] !== 'all' ? `${TAKEN_NAME[data!.news[0] as Taken] ?? 'A setting'} now follows your Nikos` : 'I now follow your Nikos’ settings', sub: 'See what I use, and why', go: () => goTo('/mind') },
@@ -279,7 +284,7 @@ export function Frame() {
   const off = n.me?.aiOff ?? [];
   const sights = (['camera', 'screen', 'photo'] as const).filter((k) => aiAllowed(off, `ag:sight:${k}`) && (k === 'photo' || (k === 'camera' ? canUseCamera() : canShareScreen())));
   const more = (app ? apps.filter((x) => x.on && x.slug !== app.slug && x.group === app.group) : apps.filter((x) => x.on)).slice(0, 2).map((x) => `Open ${x.name}`);
-  const chips = home ? ['Brief me', ...(apps.some((x) => x.on && x.stories) ? ['Bedtime story'] : []), 'What can you do?', 'What have you learned?', 'What can you open?', ...more] : app ? [...more, 'Home'] : ['Brief me', 'What can you do?', 'Home'];
+  const chips = pathname === '/goals' && !big ? ['What are my bots doing?', 'Home'] : home ? ['Brief me', ...(apps.some((x) => x.on && x.stories) ? ['Bedtime story'] : []), 'What can you do?', 'What have you learned?', 'What can you open?', ...more] : app ? [...more, 'Home'] : ['Brief me', 'What can you do?', 'Home'];
   const shared: Shared = { apps, linked: !!data?.linked, ready: !!data, mind, mindError, reload, loadMind, open, tell: (t) => { n.dismissReply(); setAsked(''); setTold(t); } };
   const tone = app ? { '--h': hue(app.hex).toFixed(0), '--s': `${Math.max(30, Math.min(95, sat(app.hex))).toFixed(0)}%` } as CSSProperties : undefined;
   return (

@@ -24,7 +24,8 @@ import { MailSettings } from './pages/MailSettings';
 // Superior Niko's own screens, loaded only in its build.
 const Frame = lazy(() => import('./superior/Frame').then((m) => ({ default: m.Frame })));
 const superior = (k: 'Apps' | 'AppPage' | 'MindPage' | 'Access' | 'Activity') => lazy(() => import('./superior/Pages').then((m) => ({ default: m[k] })));
-const SUPERIOR_PAGES = { '/apps': superior('Apps'), '/apps/:slug': superior('AppPage'), '/mind': superior('MindPage'), '/access': superior('Access'), '/activity': superior('Activity') };
+const Goals = lazy(() => import('./superior/Goals').then((m) => ({ default: m.Goals })));
+const SUPERIOR_PAGES = { '/apps': superior('Apps'), '/apps/:slug': superior('AppPage'), '/goals': Goals, '/mind': superior('MindPage'), '/access': superior('Access'), '/activity': superior('Activity') };
 
 function Private({ children }: { children: ReactNode }) {
   const { me, locked } = useNiko();

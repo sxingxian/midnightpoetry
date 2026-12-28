@@ -32,6 +32,8 @@ export const cardDue = (p: AlertPrefs, now: number, done: string | undefined) =>
 export const appsDue = (p: AlertPrefs, now: number, done: string | undefined) => morningDue({ ...p, morning: p.apps }, now, done);
 /** The evening message is due from its own time. `last`: no use waiting longer for an answer. */
 export const botsDue = (p: AlertPrefs, now: number, done: string | undefined) => morningDue({ ...p, morning: p.bots, at: p.late }, now, done);
+/** Whether today's evening message is still to come. */
+export const lateAhead = (p: AlertPrefs, now: number) => localParts(now, p.zone).mins < minutes(p.late);
 export const botsLast = (p: AlertPrefs, now: number) => localParts(now, p.zone).mins - minutes(p.late) >= 30 || !alertHours(now + ALERT_LIMITS.every, p.zone);
 /** When to look next: in about 15 minutes, or at the next start of the day or summary, whichever comes first. */
 export function nextCheck(p: AlertPrefs, now: number): number {
