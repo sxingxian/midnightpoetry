@@ -37,6 +37,9 @@ is made by itself the first time; there is nothing to set up. Each look wakes th
 (`apps/api/src/telegram.ts`). They link the chat with a one-time code in the bot's Start button. It must be a bot of its own: Telegram sends what
 people write to a bot to one app only, so connecting one that another app uses would cut that app off. Linking turns the morning summary on. With "Your card from Astro" on (off at
 first), Niko also draws today's card at the morning time, or takes the one already drawn, and sends its picture with the summary (`apps/api/src/dailyCard.ts`).
+"News from your apps" (off at first) adds what waits in Zorix and Zephyr, and the other linked apps only when their answer changed. "What your Zorix bots
+did" (off at first) sends the day's totals at 21:00, or the time they choose, and nothing on a day without any (`apps/api/src/appNews.ts`). Which question each app is
+asked for this is its `tell` in `packages/shared/src/look.ts`; never one marked private.
 
 **Zia.** An adult makes a code in Zia (Your account, Superior Niko) and types it on Zia's page here. Niko can then say who is home or how far out someone is, in words Zia works out itself, and only when asked; Zia records each question as a look. Pausing the person's own location is a separate choice and takes a tap on a card (`apps/api/src/zia.ts`).
 

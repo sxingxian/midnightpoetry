@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { api, Switch } from '@niko/ui';
 import type { AlertPrefs } from '@niko/shared';
 
-type State = { key: string; telegram: { bot: string | null; linked: boolean }; /** Astro is linked. */ astro: boolean; prefs: AlertPrefs; devices: { id: string; name: string; since: string; here: boolean }[] };
+type State = { key: string; telegram: { bot: string | null; linked: boolean }; /** Astro is linked. */ astro: boolean; zorix: boolean; /** An app with news to send is linked. */ apps: boolean; prefs: AlertPrefs; devices: { id: string; name: string; since: string; here: boolean }[] };
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 const can = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 /** An iPhone or iPad gives alerts only to an app opened from its Home Screen. */
@@ -64,7 +64,10 @@ export function AlertRows({ quiet }: { quiet: boolean }) {
       {WHAT.map(([k, t, d]) => row(k, t, d, <Switch on={p[k]} onChange={(v) => void set({ [k]: v })} label={t} />))}
       {row('morning', 'A morning summary', 'What’s on today, once', <Switch on={p.morning} onChange={(v) => void set({ morning: v })} label="A morning summary" />)}
       {tg.linked && row('card', 'Your card from Astro', s.astro ? 'Niko draws today’s card for you and sends it to Telegram in the morning. If you’ve drawn one, it sends that.' : 'Link Astro first, on its page in Apps.', s.astro || p.card ? <Switch on={p.card} onChange={(v) => void set({ card: v })} label="Your card from Astro" /> : <span className="k later">Not linked</span>)}
-      {(p.morning || (p.card && tg.linked)) && row('at', 'Morning time', 'Where you are', <input type="time" className="in al-at" value={p.at} aria-label="Morning time" onChange={(e) => { if (e.target.value) setS({ ...s, prefs: { ...p, at: e.target.value } }); }} onBlur={(e) => { if (e.target.value) void set({ at: e.target.value }); }} />)}
+      {tg.linked && row('apps', 'News from your apps', s.apps ? 'What waits for you, and what changed since the last message. It goes to Telegram in the morning.' : 'Link an app first, on its page in Apps.', s.apps || p.apps ? <Switch on={p.apps} onChange={(v) => void set({ apps: v })} label="News from your apps" /> : <span className="k later">Not linked</span>)}
+      {(p.morning || ((p.card || p.apps) && tg.linked)) && row('at', 'Morning time', 'Where you are', <input type="time" className="in al-at" value={p.at} aria-label="Morning time" onChange={(e) => { if (e.target.value) setS({ ...s, prefs: { ...p, at: e.target.value } }); }} onBlur={(e) => { if (e.target.value) void set({ at: e.target.value }); }} />)}
+      {tg.linked && row('bots', 'What your Zorix bots did', s.zorix ? 'How much they finished and published today, in the evening. Nothing is sent on a day they did nothing.' : 'Link Zorix first, on its page in Apps.', s.zorix || p.bots ? <Switch on={p.bots} onChange={(v) => void set({ bots: v })} label="What your Zorix bots did" /> : <span className="k later">Not linked</span>)}
+      {p.bots && tg.linked && row('late', 'Evening time', 'Where you are', <input type="time" className="in al-at" value={p.late} aria-label="Evening time" onChange={(e) => { if (e.target.value) setS({ ...s, prefs: { ...p, late: e.target.value } }); }} onBlur={(e) => { if (e.target.value) void set({ late: e.target.value }); }} />)}
       {row('names', 'Show names in alerts', p.names ? `On: anyone who can see your screen can read them${tg.linked ? ', and Telegram keeps them in your chat' : ''}.` : 'Off: alerts give times only. You see the names once you open Niko.', <Switch on={p.names} onChange={(v) => void set({ names: v })} label="Show names in alerts" />)}
       {on && row('test', 'Send a test alert', 'At most three alerts a day, plus the summary. None between 22:00 and 07:00.', <button className="bt" disabled={busy} onClick={() => void run(() => api('/superior/alerts/test', { method: 'POST' }), 'Sent. It should show in a few seconds.')}>Send</button>)}
     </>}

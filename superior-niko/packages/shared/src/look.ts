@@ -9,7 +9,7 @@
  * DELETE -> the link ends. `next` is a key of the app's own `next` list below, sent when the answer is "nothing yet".
  */
 export interface LookAsk { key: string; label: string; note: string; /** When Niko should ask it. */ when: string; /** What the name in it is, if it takes one. */ name?: string; /** Private: the AI reads it only if the person said so for this app. */ private?: true }
-export interface LookApp { name: string; api: string; /** The app's page where the code is made. It shows its Superior Niko section only when opened from here. */ open: string; /** Anything to know before opening it. */ tip?: string; example: string; asks: LookAsk[]; never: string[]; /** What to offer when there is nothing yet: a screen of the app (screens.ts; else its front page), or Astro's `draw`. */ next?: Record<string, string>; /** The question Niko asks by itself while Home is open (its rows are what waits), and how the person would ask it. */ soon?: { ask: string; say: string; /** What is most pressing comes first: 1, a deadline; 2, someone is waiting; 3, the rest. */ rank: number } }
+export interface LookApp { name: string; api: string; /** The app's page where the code is made. It shows its Superior Niko section only when opened from here. */ open: string; /** Anything to know before opening it. */ tip?: string; example: string; asks: LookAsk[]; never: string[]; /** What to offer when there is nothing yet: a screen of the app (screens.ts; else its front page), or Astro's `draw`. */ next?: Record<string, string>; /** The question Niko asks by itself while Home is open (its rows are what waits), and how the person would ask it. */ soon?: { ask: string; say: string; /** What is most pressing comes first: 1, a deadline; 2, someone is waiting; 3, the rest. */ rank: number }; /** What Niko sends of it to the person's Telegram, if they switched that on: always while something is there, or only when the answer changed. `plain` is said instead while names are off; `totals`: the answer never holds a name. */ tell?: { ask: string; on: 'always' | 'change'; plain: string; totals?: true } }
 
 export const LOOK: Record<string, LookApp> = {
   astro: {
@@ -33,6 +33,7 @@ export const LOOK: Record<string, LookApp> = {
       { key: 'daily', label: 'Daily spending', note: 'This month, and what is left of your budget', when: 'their everyday spending this month, or what is left of their Daily budget', private: true },
     ],
     never: ['Payment details'],
+    tell: { ask: 'trips', on: 'change', plain: 'Something changed in your trips.' },
     next: { 'new-trip': 'Start a trip', receipt: 'Scan the first receipt' },
   },
   zorion: {
@@ -44,6 +45,7 @@ export const LOOK: Record<string, LookApp> = {
       { key: 'trip', label: 'How everyone gets there', note: 'Your trip, and for meetups you host how far each person is', when: 'how long their trip to a meetup is, or how far everyone has to come', name: 'the meetup', private: true },
     ],
     never: ['Where a guest starts from: Zorion keeps that from you too', 'Emails and meetup links'],
+    tell: { ask: 'coming', on: 'change', plain: 'Something changed in your meetups.' },
     next: { new: 'Plan a meetup' },
   },
   morpho: {
@@ -54,6 +56,7 @@ export const LOOK: Record<string, LookApp> = {
       { key: 'channels', label: 'Your channels', note: 'Their names, and what last went to each', when: 'which channels they have connected, or whether a post failed to go out', private: true },
     ],
     never: ['Your channels’ keys and your API keys', 'Who voted: Morpho doesn’t show it'],
+    tell: { ask: 'scheduled', on: 'change', plain: 'Something changed in what is scheduled.' },
     next: { compose: 'Make a poll' },
   },
   zeno: {
@@ -64,6 +67,7 @@ export const LOOK: Record<string, LookApp> = {
       { key: 'items', label: 'What was ordered', note: 'And who had it, on one bill', when: 'what was ordered or who had what on a bill', name: 'the bill’s place', private: true },
     ],
     never: ['Payment details', 'Emails and usernames'],
+    tell: { ask: 'unpaid', on: 'change', plain: 'Something changed in who still has to pay you.' },
     soon: { ask: 'unpaid', say: 'Who hasn’t paid me yet?', rank: 3 },
   },
   digibook: {
@@ -73,6 +77,7 @@ export const LOOK: Record<string, LookApp> = {
       { key: 'notes', label: 'Your highlights and notes', note: 'The latest, in one book or all', when: 'what they highlighted or noted in a book', name: 'the book', private: true },
     ],
     never: ['The rest of a book’s text', 'Where your files are kept'],
+    tell: { ask: 'reading', on: 'change', plain: 'You’re further in your book.' },
     next: { library: 'Choose a book' },
   },
   zorix: {
@@ -85,6 +90,7 @@ export const LOOK: Record<string, LookApp> = {
     ],
     never: ['Your keys and sign-ins'],
     next: { channels: 'Plan a post', desk: 'Open My desk' },
+    tell: { ask: 'waiting', on: 'always', plain: 'Something is waiting for you.', totals: true },
     soon: { ask: 'waiting', say: 'What is waiting for me in Zorix?', rank: 2 },
   },
   zephyr: {
@@ -99,6 +105,7 @@ export const LOOK: Record<string, LookApp> = {
     ],
     never: ['Passcodes and the links themselves', 'The pictures: those open in Zephyr'],
     next: { albums: 'Make an album', shared: 'Share some photos', people: 'Name someone', library: 'Add photos' },
+    tell: { ask: 'ending', on: 'always', plain: 'A share link ends in the next three days.' },
     soon: { ask: 'ending', say: 'Which of my share links end soon?', rank: 1 },
   },
 };

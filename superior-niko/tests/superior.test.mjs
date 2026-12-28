@@ -20,6 +20,7 @@ import { readScenes } from '../apps/api/src/storyPictures.ts';
 import { HEAR, LOOK, pickAsks } from '@niko/shared';
 import { createDb } from '@niko/db';
 import { createECDH } from 'node:crypto';
+import { appNews, botsToday } from '../apps/api/src/appNews.ts';
 import { dailyCard } from '../apps/api/src/dailyCard.ts';
 import { AgentKeeper } from '../apps/api/src/agentKeeper.ts';
 import { watchStep } from '../apps/api/src/alertWatch.ts';
@@ -1063,6 +1064,55 @@ await ok('your model server’s key: never shown back, kept when left blank, dro
   assert.equal((await mei.post(at, { ...one, baseUrl: 'https://ai.example.com/v1', apiKey: '' })).status, 200);
   assert.equal(await key(), ''); assert.equal((await shown()).hasKey, false);
   assert.equal((await new Browser().del(at + '/key')).status, 401);
+});
+await ok('news from the apps: only when switched on, never a private question, changes once, and no names unless chosen', async () => {
+  for (const [slug, a] of LOOKS) if (a.tell) assert.ok(a.asks.some((x) => x.key === a.tell.ask && !x.private), `${slug}: what goes to Telegram is on the list, and not private`);
+  const id = await uidOf('mei@example.com'); await sup.q('delete from auth_attempts');
+  await sup.q("insert into connections (user_id, provider, secret_enc, meta) values ($1, 'telegram-bot', $2, '{\"label\":\"@mei_niko_bot\"}')", [id, await seal(SUP.ENCRYPTION_KEY, { token: '1:secret-token', hookSecret: 'h', chat: '42' })]);
+  await mei.put('/superior/alerts', { card: false, morning: true, apps: false, bots: false, names: false, at: '08:00', late: '21:00', zone: 'Asia/Singapore' });
+  const linkedNow = new Set((await sup.q('select slug from linked_apps where user_id = $1', [id])).map((x) => x.slug)); for (const slug of ['zorix', 'zephyr', 'zorion', 'zeno', 'digibook']) assert.ok(linkedNow.has(slug), slug);
+  const st = (await mei.get('/superior/alerts')).data; assert.equal(st.zorix, true); assert.equal(st.apps, true);
+  let f = dayFacts([['a', 'x', SGT(23, '14:00')]]), says = {}, down = new Set(); const real = globalThis.fetch, asked = [];
+  const step = (w, now) => watchStep(SUP, w, now, async () => f, dailyCard, { apps: appNews, bots: botsToday });
+  globalThis.fetch = async (u, i) => { const slug = Object.keys(LOOK).find((k) => String(u) === `${LOOK[k].api}/ask`); if (!slug) return real(u, i); const { ask } = JSON.parse(i.body); asked.push(`${slug}:${ask}`); return down.has(slug) ? new Response('', { status: 500 }) : Response.json(says[`${slug}:${ask}`] ?? { say: 'Nothing there.', rows: [] }); };
+  lookStatus = 200; tgSent = [];
+  try {
+    says = { 'zorix:waiting': { say: 'Waiting for you in Zorix: 3 posts and 1 campaign.', rows: [['Secret post', 'x']] }, 'zephyr:ending': { say: 'Your share link “Bali secret” ends on 24 Dec.', rows: [['Bali secret', 'x']] }, 'zorion:coming': { say: 'Your next meetup is Secret pizza, Sat.', rows: [['Secret pizza', 'x']] }, 'digibook:reading': { say: 'You’re reading Secret book, and you’re 40% through.', rows: [] } };
+    await step({ userId: id, next: 0 }, SGT(23, '08:00')); assert.deepEqual(asked, [], 'off: no app is asked'); assert.equal(tgSent.length, 1);
+    await mei.put('/superior/alerts', { apps: true }); tgSent = [];
+    let w = await step({ userId: id, next: 0 }, SGT(23, '08:00')); w = await step(w, SGT(23, '08:15')); assert.equal(tgSent.length, 1, 'once a day');
+    const text = tgSent[0].text; assert.match(text, /^One thing today\nAt 14:00\.\n\nNeeds you\nZephyr: A share link ends in the next three days\.\nWaiting for you in Zorix: 3 posts and 1 campaign\.\n\nNew in your apps\n/); assert.match(text, /Zorion: Something changed in your meetups\./); assert.match(text, /digibook: You’re further in your book\./);
+    assert.doesNotMatch(text, /secret/i); assert.doesNotMatch(text, /Zeno|Zotikos|Morpho|Nothing there/, 'an app with nothing to tell is left out');
+    assert.deepEqual(tgSent[0].reply_markup.inline_keyboard[0].map((x) => x.url), ['https://app.midnightpoetry.studio/', 'https://zorixapp.midnightpoetry.studio/']);
+    assert.ok(asked.every((q) => { const [slug, k] = q.split(':'); return LOOK[slug].tell.ask === k; })); assert.equal(asked.length, new Set(asked).size); assert.ok(!JSON.stringify(w).includes('Secret'));
+    // The next day: what waits comes again, the rest only if it changed. Zorix's silence is said, another app's isn't.
+    f = dayFacts([['b', 'x', SGT(24, '14:00')]]); says['zorion:coming'].say = 'Your next meetup is Secret lunch, Sun.'; down = new Set(['zorix', 'zeno']); await mei.put('/superior/alerts', { names: true }); tgSent = [];
+    w = await step(w, SGT(24, '08:00')); assert.equal(tgSent.length, 1); assert.match(tgSent[0].text, /Needs you\nZephyr: Your share link “Bali secret” ends on 24 Dec\.\nZorix didn’t answer just now\.\n\nNew in your apps\nZorion: Your next meetup is Secret lunch, Sun\.$/);
+    // Without the summary it comes by itself; a message that didn't get through is sent again, with the same news.
+    down = new Set(); await mei.put('/superior/alerts', { morning: false, names: false }); says = { 'morpho:scheduled': { say: 'Quiz goes out next, Fri.', rows: [['Quiz', 'x']] } }; tgSent = []; tgStatus = 500; w = await step(w, SGT(25, '08:00')); tgStatus = 200; w = await step(w, SGT(25, '08:15')); w = await step(w, SGT(25, '08:30'));
+    assert.deepEqual(tgSent.map((x) => x.text), Array(2).fill('New in your apps\nMorpho: Something changed in what is scheduled.'));
+    tgSent = []; w = await step(w, SGT(26, '08:00')); assert.equal(tgSent.length, 0, 'nothing new: nothing is sent'); assert.equal(w.apps, '2026-12-26');
+    // The longest answers still fit under the card's picture.
+    says = Object.fromEntries(LOOKS.filter(([, a]) => a.tell).map(([slug, a]) => [`${slug}:${a.tell.ask}`, { say: 'w'.repeat(480), rows: [['a', 'b']] }])); await mei.put('/superior/alerts', { names: true }); tgSent = []; await step({ userId: id, next: 0 }, SGT(27, '08:00'));
+    assert.equal(tgSent.length, 1); assert.ok(tgSent[0].text.length < 720); assert.match(tgSent[0].text, /There’s more in Niko\.$/);
+  } finally { globalThis.fetch = real; tgStatus = 200; }
+});
+await ok('the evening message: what the bots did, once, nothing on a quiet day, and Zorix’s silence is said only at the end', async () => {
+  const id = await uidOf('mei@example.com'), real = globalThis.fetch; let zorix = { say: 'Today your agents published 2 posts.', rows: [] }, asks = 0; await sup.q('delete from auth_attempts');
+  globalThis.fetch = async (u, i) => { if (String(u) !== `${LOOK.zorix.api}/ask`) return real(u, i); asks++; assert.equal(JSON.parse(i.body).ask, 'today'); return zorix ? Response.json(zorix) : new Response('', { status: 500 }); };
+  const step = (w, now) => watchStep(SUP, w, now, async () => dayFacts([]), dailyCard, { apps: appNews, bots: botsToday }), fresh = () => { tgSent = []; asks = 0; return { userId: id, next: 0 }; };
+  try {
+    await mei.put('/superior/alerts', { apps: false, morning: false, bots: false, names: false }); await step(fresh(), SGT(23, '21:00')); assert.equal(asks, 0); await mei.put('/superior/alerts', { bots: true });
+    let w = await step(fresh(), SGT(23, '20:50')); assert.equal(asks, 0); assert.equal(w.next, SGT(23, '21:00')); w = await step(w, w.next); w = await step(w, SGT(23, '21:15')); assert.equal(asks, 1);
+    assert.deepEqual(tgSent.map((x) => x.text), ['Your Zorix bots\nToday your agents published 2 posts.']); assert.equal(tgSent[0].reply_markup.inline_keyboard[0][1].text, 'Open Zorix');
+    zorix = { say: 'Your agents haven’t finished anything yet today.', rows: [] }; w = await step(fresh(), SGT(23, '21:00')); await step(w, SGT(23, '21:15')); assert.equal(tgSent.length, 0); assert.equal(asks, 1);
+    zorix = null; w = await step(fresh(), SGT(23, '21:00')); w = await step(w, SGT(23, '21:15')); assert.equal(tgSent.length, 0, 'tried again first'); w = await step(w, SGT(23, '21:30')); w = await step(w, SGT(23, '21:45')); assert.equal(tgSent.length, 1); assert.match(tgSent[0].text, /didn’t answer this evening/); assert.equal(asks, 3);
+    // Later than the looks go on: one try, at the chosen time.
+    await mei.put('/superior/alerts', { late: '22:30' }); w = await step(fresh(), SGT(23, '21:50')); assert.equal(w.next, SGT(23, '22:30')); await step(w, w.next); assert.equal(tgSent.length, 1);
+    await sup.q("delete from linked_apps where user_id = $1 and slug = 'zorix'", [id]); await step(fresh(), SGT(23, '22:30')); assert.match(tgSent[0].text, /isn’t linked any more/); assert.equal(asks, 0);
+    await mei.del('/connections/telegram-bot'); assert.equal(await step(fresh(), SGT(23, '22:30')), null, 'without a chat nothing is asked');
+  } finally { globalThis.fetch = real; }
+  await mei.put('/superior/alerts', { bots: false, late: '21:00' });
 });
 
 await closePools(); await closeNeonShim(); await sup.stop(); await nik.stop();
