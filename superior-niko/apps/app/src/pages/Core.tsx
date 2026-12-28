@@ -586,20 +586,37 @@ export function AnswerCards({ onCorrect }: { onCorrect: () => void }) {
   </>;
 }
 
+/** What a bot in Zorix needs to know from the person before it goes on. */
+function AnswerBot({ t, question, tab }: { t: TaskInfo; question: string; tab: number }) {
+  const n = useNiko();
+  const [text, setText] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  const send = async (e: React.FormEvent) => { e.preventDefault(); setBusy(true); setErr((await n.answerTask(t.id, text.trim())) ?? ''); setBusy(false); };
+  return (
+    <form className="task-ask" onSubmit={send}>
+      <p className="held-body" id={`ask-${t.id}`}>{question}</p>
+      <textarea className="held-edit" aria-labelledby={`ask-${t.id}`} rows={2} maxLength={1500} placeholder="Your answer" value={text} tabIndex={tab} onChange={(e) => setText(e.target.value)} />
+      {err && <p className="err" role="alert">{err}</p>}
+      <button className="pri" tabIndex={tab} disabled={busy || text.trim().length < 2}>Send answer</button>
+    </form>
+  );
+}
+
 /** A background task: its steps while it runs, then its result and any replies it drafted (each waits for an OK). */
 function TaskCard({ t, tabbable }: { t: TaskInfo; tabbable: boolean }) {
   const n = useNiko();
   const tab = tabbable ? 0 : -1;
-  const running = t.status === 'running';
-  const head = running ? 'Task · working on it' : t.status === 'done' ? 'Task · done' : t.status === 'stopped' ? 'Task · stopped' : 'Task · couldn’t finish';
+  const running = t.status === 'running', bots = t.bots, ask = bots?.ask;
+  const head = ask ? `${ask.bot} asks you` : running && bots ? 'Your bots · working on it' : bots ? `Your bots · ${t.status === 'done' ? 'done' : t.status === 'stopped' ? 'stopped' : 'couldn’t finish'}` : running ? 'Task · working on it' : t.status === 'done' ? 'Task · done' : t.status === 'stopped' ? 'Task · stopped' : 'Task · couldn’t finish';
   return (
     <section className="g task" aria-label={`Task: ${t.title}`}>
       <div className="held-top"><span className={'k' + (running ? ' accent' : '')}>{head}</span>{running && <span className="held-src">{t.steps.length} {t.steps.length === 1 ? 'step' : 'steps'}</span>}</div>
       <b className="held-to">{t.title}</b>
       {running && <>
-        <div className="task-bar" role="progressbar" aria-label="Task progress" aria-valuemin={0} aria-valuemax={12} aria-valuenow={t.rounds}><i style={{ width: `${Math.min(100, Math.round((t.rounds / 12) * 100))}%` }} /></div>
+        {ask ? <AnswerBot t={t} question={ask.question} tab={tab} />
+          : bots ? <div className="task-bar" role="progressbar" aria-label="Your bots are working"><i className="wb-indef" /></div>
+          : <div className="task-bar" role="progressbar" aria-label="Task progress" aria-valuemin={0} aria-valuemax={12} aria-valuenow={t.rounds}><i style={{ width: `${Math.min(100, Math.round((t.rounds / 12) * 100))}%` }} /></div>}
         {t.steps.length > 0 && <ul className="task-steps">{t.steps.slice(-4).map((s, i, a) => <li key={i} className={i < a.length - 1 ? 'done' : ''}>{s}</li>)}</ul>}
-        <span className="held-note">Carries on if you close Niko. Replies it drafts wait for your OK.</span>
+        <span className="held-note">{bots ? 'Carries on if you close Niko. Any post they make waits for your OK in Zorix.' : 'Carries on if you close Niko. Replies it drafts wait for your OK.'}</span>
       </>}
       {!running && t.result && <p className="held-body task-result">{t.result}</p>}
       {!running && t.held.map((h, i) => <HeldCard key={i} h={h} tabbable={tabbable} />)}

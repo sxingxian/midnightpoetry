@@ -1577,6 +1577,9 @@ a.bt { text-decoration: none; display: inline-flex; align-items: center; justify
 .task-steps li::before { content: '•'; display: inline-block; width: 16px; }
 .task-steps li.done::before { content: '✓'; }
 .task-result { max-height: 280px; }
+.task-ask { display: flex; flex-direction: column; gap: 10px; }
+.task-ask .held-body { color: #e6eaf1; }
+.task-ask .pri { align-self: flex-start; height: 44px; padding: 0 18px; font-size: 14px; }
 .task .held { border: 0; padding: 0; background: none; box-shadow: none; }
 
 /* Connections · Tools */

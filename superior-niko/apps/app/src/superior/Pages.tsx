@@ -76,18 +76,19 @@ function Look({ app: a }: { app: App }) {
       <p className="sn-m" role="status"><b>{linked ? 'Linked.' : 'Not linked yet.'}</b> {linked ? `${k.soon ? 'When you ask, and on Home when something is waiting' : 'Only when you ask'}. Try “${k.example}”` : `Niko can open ${k.name}, but can’t see inside.`}</p>
       {!linked && <>
         <div className="sn-row"><a className="sn-b sn-p" href={new URL(`${k.open}#superior-niko`, a.url).href} target="_blank" rel="noopener noreferrer">Open {k.name} and make a code</a></div>
-        <p className="sn-m sn-s">Then type the code here. It works once, for ten minutes.{k.tip && ` ${k.tip}`}</p>
+        <p className="sn-m sn-s">Then type the code here. It works once, for ten minutes.{k.tip && ` ${k.tip}`}{a.slug === 'zorix' && ' Switch on “lets it give work to my bots” there first if you want Niko to do that too.'}</p>
         <form className="sn-link" onSubmit={(e) => { e.preventDefault(); void act('POST', `${k.name} is linked. Try asking: ${k.example}`, { key: code }); }}><input aria-label={`Code from ${k.name}`} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={9} placeholder={`Code from ${k.name}`} /><button className="sn-b sn-p" disabled={busy || code.replace(/[^A-Z0-9]/g, '').length !== 8}>Link</button></form>
       </>}
       {err && <p className="err" role="alert">{err}</p>}
       <h3 className="sn-gap">What Niko may see</h3>
-      <Rows items={[...k.asks.map((x): [string, string, string] => [x.label, x.note, x.private ? 'Private' : 'Look']), ...(k.next?.draw ? [['Draw today’s card', 'It goes in your journal', 'When you tap one'] as [string, string, string]] : [])]} />
+      <Rows items={[...k.asks.map((x): [string, string, string] => [x.label, x.note, x.private ? 'Private' : 'Look']), ...(a.slug === 'zorix' && a.reads!.changes ? [['Give your bots a task', 'Up to 12 a day. Any post they make waits for your OK in Zorix', 'When you ask'] as [string, string, string]] : []), ...(k.next?.draw ? [['Draw today’s card', 'It goes in your journal', 'When you tap one'] as [string, string, string]] : [])]} />
       {linked && a.reads!.privateAi !== undefined && <>
         <h3 className="sn-gap">Private things</h3>
         <p className="sn-m sn-s">Niko always shows them to you. May its AI read them too, to explain them and join them up with your other apps?</p>
         <Levels label={`Private things from ${k.name}`} value={a.reads!.privateAi ? 'yes' : 'no'} disabled={busy} options={[['no', 'Just show me'], ['yes', 'The AI may read them']] as ['no' | 'yes', string][]} onChange={(v) => void act('PUT', v === 'yes' ? `The AI may read private things from ${k.name} now.` : `The AI doesn’t read private things from ${k.name} now.`, { privateAi: v === 'yes' })} />
       </>}
-      <Never items={[...k.never, k.next?.draw ? 'Changing or deleting anything, or paying' : 'Changing, sending or paying anything']} />
+      {linked && a.slug === 'zorix' && !a.reads!.changes && <p className="sn-m sn-s">Niko can also give your bots work, such as “ask my bots for three launch ideas”. To allow it, end the link here first, then make a new code in Zorix with that switched on.</p>}
+      <Never items={[...k.never, k.next?.draw ? 'Changing or deleting anything, or paying' : a.slug === 'zorix' ? 'Changing settings or deleting anything' : 'Changing, sending or paying anything']} />
       <AiNote name={k.name} />
       {linked && <div className="sn-row"><button className="sn-b" disabled={busy} onClick={() => void act('DELETE', `${k.name} is unlinked. What it told me is gone from our conversation.`)}>End the link</button></div>}
     </section>
