@@ -6,7 +6,7 @@ import { and, eq } from 'drizzle-orm';
 import { connections, users, type Db } from '@niko/db';
 import { aiAllowed, hearOption, hearOrder, MAX_HEAR_KEYS, type BrainRest, type EnginePrefs, type HearKeyInfo, type HearProvider, type HearSource } from '@niko/shared';
 import type { Env } from './env';
-import { BrainFail, providerMessage } from './brains';
+import { BrainFail, providerMessage, keyText } from './brains';
 import { RestBook, waitFrom } from './rest';
 import { seal } from './lib/crypto';
 import { credentials, publicHttpsUrl } from './providers';
@@ -41,6 +41,10 @@ export async function hearKeys(env: Env, db: Db, user: { id: string; provided?: 
 export function defaultHearLabel(k: { provider: HearProvider; baseUrl: string }): string {
   if (k.provider !== 'openai') return { deepgram: 'Deepgram', elevenlabs: 'ElevenLabs', fishaudio: 'Fish Audio', google: 'Google Cloud', azure: 'Microsoft Azure' }[k.provider];
   try { const h = new URL(k.baseUrl).hostname.replace(/^api\./, ''); return h === 'openai.com' ? 'OpenAI' : h === 'groq.com' ? 'Groq' : h; } catch { return 'OpenAI-compatible'; }
+}
+export function hearKeyFrom(b: any): Omit<HearKey, 'id'> {
+  const provider = HEAR_PROVIDERS_LIST.find((p) => p === b?.provider) ?? 'openai';
+  return { provider, label: keyText(b?.label, 40), model: keyText(b?.model, 80), baseUrl: provider === 'openai' ? keyText(b?.baseUrl, 500) : '', region: provider === 'azure' ? keyText(b?.region, 30).toLowerCase() : '', apiKey: keyText(b?.apiKey, 4000) };
 }
 export function hearKeyProblem(k: Pick<HearKey, 'provider' | 'model' | 'baseUrl' | 'region'>): string | null {
   if (!HEAR_PROVIDERS_LIST.includes(k.provider)) return 'Choose a speech-to-text service.';

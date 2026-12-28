@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import { api, Icon } from '@niko/ui';
-import { aiAllowed, guess, justYes, LOOK, type AheadAnswer, type AheadGo, type KnLearnedItem } from '@niko/shared';
+import { aiAllowed, guess, justYes, LOOK, TAKEN_NAME, type Taken, type AheadAnswer, type AheadGo, type KnLearnedItem } from '@niko/shared';
 import { useNiko } from '../niko';
 import { canShareScreen, canUseCamera } from '../sight';
 import { enterFullscreen } from '../fullscreen';
@@ -23,7 +23,7 @@ import './superior.css';
 export interface App { slug: string; name: string; kind: string; about: string; url: string; hex: string; group: string; label: string; logo: boolean; tile: string | null; headline: string; facts: { label: string; value: string }[]; screens: { key: string; label: string; path: string }[]; fresh: boolean; on: boolean; reads: { linked: boolean; until: string | null; changes: boolean; /** Whether the AI may read what the app calls private; null: not asked yet. */ privateAi?: boolean | null } | null; stories: boolean }
 export type Offer = { id: string; kind: string; said: string; means: string; now: string | null; from: 'niko' | 'home' };
 export type Mind = { canLink: boolean; linked: boolean; mode: 'learn' | 'ask'; problem: string | null; home: { can: boolean; linked: boolean; sentAt: string | null }; notes: KnLearnedItem[]; offers: Offer[] };
-type Base = { apps: App[]; linked: boolean; home: boolean; canLink: boolean; connected: boolean };
+type Base = { apps: App[]; linked: boolean; home: boolean; canLink: boolean; connected: boolean; news: string[] };
 export interface Shared {
   apps: App[]; linked: boolean; ready: boolean; mind: Mind | null; mindError: string;
   reload: () => Promise<void>; loadMind: () => Promise<void>;
@@ -245,6 +245,7 @@ export function Frame() {
     ...(see.facts?.apps ?? []).flatMap((x) => { const a = apps.find((y) => y.on && y.slug === x.slug), q = LOOK[x.slug]?.soon?.say; return a && q ? [{ key: `a${x.slug}:${x.text}`, icon: <Logo app={a} />, title: x.text.replace(/\.$/, ''), sub: `From ${a.name}`, go: () => void n.ask(q), own: true }] : []; }),
     fromNiko > 0 && { key: 'offers', icon: <Orb />, title: `Niko has ${things(fromNiko)} for me`, sub: 'You decide what I keep', go: () => goTo('/mind') },
     fromHome > 0 && { key: 'home', icon: <Orb home />, title: `Niko at home has ${things(fromHome)} for me`, sub: 'You decide what I keep', go: () => goTo('/mind') },
+    (data?.news?.length ?? 0) > 0 && { key: `s${data!.news.join()}`, icon: <Orb />, title: data!.news.length === 1 && data!.news[0] !== 'all' ? `${TAKEN_NAME[data!.news[0] as Taken] ?? 'A setting'} now follows your Nikos` : 'I now follow your Nikos’ settings', sub: 'See what I use, and why', go: () => goTo('/mind') },
     ...apps.filter((x) => x.fresh && x.on).map((x) => ({ key: `n${x.slug}`, icon: <Logo app={x} />, title: `${x.name} is new from the studio`, sub: x.kind, go: () => open(x) })),
     setup && data && !data.connected && { key: 'connect', icon: <Icon name="mail" size={18} />, title: 'Connect your mail and calendar', sub: 'Then I can tell you what’s next', go: () => nav('/connections') },
     setup && data?.canLink && !data.linked && { key: 'link', icon: nikoApp ? <Logo app={nikoApp} /> : <Orb />, title: 'Link your Niko', sub: 'I’ll learn what it already knows about you', go: () => goTo('/mind') },

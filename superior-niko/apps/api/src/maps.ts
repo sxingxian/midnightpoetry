@@ -12,7 +12,7 @@ import {
   countryNamed, isCountryName,
 } from '@niko/shared';
 import type { Env } from './env';
-import { BrainFail, providerMessage } from './brains';
+import { BrainFail, providerMessage, keyText } from './brains';
 import { RestBook, waitFrom } from './rest';
 import { seal } from './lib/crypto';
 import { credentials, publicHttpsUrl } from './providers';
@@ -59,6 +59,10 @@ export const mapKeyInfo = (k: MapKey & { provided?: boolean }): MapKeyInfo => ({
 /** This person's own keys with the ones the admin provides added (for using and listing, never for saving). */
 export async function mapKeys(env: Env, db: Db, user: { id: string; provided?: unknown }): Promise<(MapKey & { provided?: boolean })[]> {
   return withProvided<MapKey>(env, db, user, 'map', await loadMapKeys(env, db, user.id));
+}
+export function mapKeyFrom(b: any): Omit<MapKey, 'id'> {
+  const provider = MAP_PROVIDERS_LIST.find((p) => p === b?.provider) ?? 'google';
+  return { provider, label: keyText(b?.label, 40), baseUrl: provider === 'self-hosted' ? keyText(b?.baseUrl, 500) : '', email: provider === 'onemap' ? keyText(b?.email, 200) : '', apiKey: keyText(b?.apiKey, 4000), secret: keyText(b?.secret, 4000), password: provider === 'onemap' ? keyText(b?.password, 400) : '' };
 }
 /** Checks a key's settings before it is saved or used. Returns a message for the person, or null. */
 export function mapKeyProblem(k: Pick<MapKey, 'provider' | 'baseUrl' | 'apiKey' | 'secret' | 'email' | 'password'>, saved?: boolean): string | null {

@@ -126,3 +126,7 @@ export function randomChars(alphabet: string, n: number): string {
   while (out.length < n) for (const b of crypto.getRandomValues(new Uint8Array(n * 2))) if (b < limit && out.length < n) out += alphabet[b % alphabet.length];
   return out;
 }
+
+/** The key Niko and Superior Niko both work out for one link, so the settings travel sealed: it takes the servers' shared
+ *  secret and this link's token. The same words as in Niko (apps/api/src/lentSettings.ts). */
+export const lentKey = async (secret: string, token: string) => btoa(String.fromCharCode(...(await sha256(`niko/lent-settings/v1\u0000${secret}\u0000${token}`)).match(/../g)!.map((h) => parseInt(h, 16))));

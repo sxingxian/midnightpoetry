@@ -188,6 +188,31 @@ export function AppPage() {
   );
 }
 
+type Taken = { on: boolean; notesOnly: boolean; homeOff: boolean; news: string[]; items: { key: string; name: string; value: string; from: 'niko' | 'home' | 'here' | 'start'; why: string }[] };
+const FROM = { niko: 'From Niko', home: 'From home', here: 'Chosen here', start: 'Superior Niko’s own' };
+const CHANGE: Record<string, string> = { voice: '/voice', hear: '/voice', weather: '/connections/weather', rules: '/connections' };
+/** The settings that follow the linked Nikos: what each is now, whose it is, and back to following. */
+function Follows({ linked }: { linked: string }) {
+  const { reload, tell } = useShared();
+  const [t, setT] = useState<Taken | null>(null), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
+  useEffect(() => { api<Taken>('/superior/settings').then((x) => { setT(x); if (x.news.length) void reload(); }).catch((e) => setErr(message(e))); }, [linked]); // eslint-disable-line react-hooks/exhaustive-deps
+  const follow = async (key: string, name: string) => { setBusy(true); setErr(''); try { setT(await api<Taken>('/superior/settings', { method: 'PUT', body: { follow: key } })); tell(`${name} follows your Nikos again.`); } catch (e) { setErr(message(e)); } finally { setBusy(false); } };
+  if (!t && !err) return null;
+  return (<>
+    <h3 className="sn-gap">Settings from your Nikos</h3>
+    {err && <p className="err" role="alert">{err}</p>}
+    {t?.on && <p className="sn-m sn-s sn-fnote">I follow the better of your Nikos for each of these. Change one here and it stays yours, until you follow again.</p>}
+    {t?.notesOnly && <p className="sn-m sn-s">Your link with Niko shares notes only. To follow its settings too, make a new code in Niko (Settings, then Account), and enter it here after choosing Off above.</p>}
+    {t?.homeOff && <p className="sn-m sn-s">Niko at home isn’t sharing its settings. To follow them too, turn on “AI and voice settings” in irori, under What Niko remembers.</p>}
+    {t && !t.on && !t.notesOnly && !t.homeOff && <p className="sn-m sn-none">Link a Niko above, and I’ll follow its AI, voice and other settings.</p>}
+    {t?.items.map((x) => (
+      <div className="sn-acc" key={x.key}><div>{x.name}<div className="sn-m sn-s">{x.value}</div></div>
+        <div className="sn-from"><b>{FROM[x.from]}</b>{x.why && <small className="sn-m">{x.why}</small>}</div>
+        {x.from === 'here' ? <button className="sn-b" disabled={busy} onClick={() => void follow(x.key, x.name)} aria-label={`${x.name}: follow my Nikos again`}>Follow again</button> : <Link className="sn-b" to={CHANGE[x.key] ?? '/engine'} aria-label={`Change ${x.name}`}>Change</Link>}
+      </div>))}
+  </>);
+}
+
 export function MindPage() {
   const { mind: m, mindError, loadMind, reload, tell } = useShared();
   const [err, setErr] = useState('');
@@ -211,7 +236,7 @@ export function MindPage() {
   const link = async (e: FormEvent) => { e.preventDefault(); if (await act('/superior/link', 'POST', 'Linked. Here’s what Niko knows.', { code })) setCode(''); };
   const setMode = (v: 'off' | 'ask' | 'learn') => void (v === 'off' ? act('/superior/link', 'DELETE', 'Niko is unlinked. I keep what you already agreed to.') : act('/superior/link', 'PUT', v === 'ask' ? 'I’ll ask Niko when I need to, and keep nothing.' : 'I’ll learn from Niko again.', { mode: v }));
   return (
-    <View title="What Superior Niko knows" err={err || mindError} sub="Your Niko passes up what it has learned about you. You decide what stays. It only shares what you’ve confirmed, never your mail, files or anyone else’s notes.">
+    <View title="What Superior Niko knows" err={err || mindError} sub="Your Niko passes up what it has learned about you, and its settings. You decide which notes stay. It never shares your mail, files, sign-ins or anyone else’s notes.">
       <h3>Linked Nikos</h3>
       <div className="sn-acc"><Orb /><div>Niko<div className="sn-m sn-s">Your mail, calendar, notes and chats</div></div>
         {m?.linked && <Levels label="Niko" value={m.mode} disabled={busy} options={[['off', 'Off'], ['ask', 'Ask when needed'], ['learn', 'Learn from']] as ['off' | 'ask' | 'learn', string][]} onChange={setMode} />}
@@ -226,6 +251,8 @@ export function MindPage() {
         {m && !m.home.linked && m.home.can && <button className="sn-b" disabled={busy} onClick={() => void makeHome()}>{homeCode ? 'New code' : 'Get a code'}</button>}
       </div>
       {homeCode && !homeOn && <p className="sn-hint2" role="status"><b className="sn-code">{homeCode.code.slice(0, 4)} {homeCode.code.slice(4)}</b><br /><span className="sn-m sn-s">In irori, open your own accounts in Settings, find “What Niko remembers”, and type this in. It works once, for {homeCode.minutes} minutes.</span></p>}
+
+      {m && (m.linked || m.home.linked) && <Follows linked={`${m.linked}${m.home.linked}`} />}
 
       <h3 className="sn-gap">New from your Nikos</h3>
       {m?.offers.length ? m.offers.map((o) => (
