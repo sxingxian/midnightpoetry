@@ -52,3 +52,5 @@ export const mailServiceDaily = { name: 'mail_service_daily', service: 'service'
 export const aiDay = { name: 'ai_day', day: 'day', who: 'who', neurons: 'neurons', calls: 'calls' };
 export const sessions = { name: 'sessions', id: 'id', expiresAt: 'expires_at' };
 export const pushDevices = { name: 'push_devices', id: 'id', userId: 'user_id', sessionId: 'session_id' };
+export const linkedApps = { name: 'linked_apps', userId: 'user_id', slug: 'slug' };
+export const auditLog = { name: 'audit_log' };

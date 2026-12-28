@@ -17,6 +17,7 @@ export * from './browserPage';
 export * from './ahead';
 export * from './alerts';
 export * from './look';
+export * from './bots';
 export * from './mind';
 export * from './better';
 import { MAP_PROVIDERS, mapPreset, type MapProvider, type MapSource } from './maps';
@@ -680,7 +681,7 @@ export const MAIL_FILED_NAMES: Record<MailFiledKind, string> = { invite: 'Invite
 export interface MailFiled { kind: MailFiledKind; title: string; when: string; summary: string }
 
 /** A background task the agent is working on (AgentKeeper), as the app shows it. */
-export interface TaskInfo { id: string; title: string; status: 'running' | 'done' | 'stopped' | 'failed'; steps: string[]; result?: string; held: HeldReply[]; rounds: number; created: number; updated: number }
+export interface TaskInfo { id: string; title: string; status: 'running' | 'done' | 'stopped' | 'failed'; steps: string[]; result?: string; /** Done by the person's Zorix bots; `ask` is what a bot needs to know from the person. */ bots?: { ask?: { bot: string; question: string } }; held: HeldReply[]; rounds: number; created: number; updated: number }
 /** The weather card on Home: numbers and one short tip, while Niko says the full answer. */
 export type WeatherIcon = 'clear' | 'partly' | 'cloudy' | 'fog' | 'drizzle' | 'rain' | 'showers' | 'snow' | 'storm';
 export interface WeatherCard {

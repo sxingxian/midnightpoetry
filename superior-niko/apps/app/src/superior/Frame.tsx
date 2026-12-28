@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import { api, Icon } from '@niko/ui';
-import { aiAllowed, guess, justYes, LOOK, TAKEN_NAME, type Taken, type AheadAnswer, type AheadGo, type KnLearnedItem } from '@niko/shared';
+import { forBots, aiAllowed, guess, justYes, LOOK, TAKEN_NAME, type Taken, type AheadAnswer, type AheadGo, type KnLearnedItem } from '@niko/shared';
 import { useNiko } from '../niko';
 import { canShareScreen, canUseCamera } from '../sight';
 import { enterFullscreen } from '../fullscreen';
@@ -188,6 +188,7 @@ export function Frame() {
   // Said or typed: opening an app, or one of these pages. Everything else goes on to Niko as usual.
   useEffect(() => {
     n.setCommandHandler((p) => {
+      if (forBots(p) === 'clear') return false; // the whole of it is for their bots
       const g = guess(p, see.fresh(), Date.now(), topic.current);
       topic.current = g?.kind === 'look' ? g.topic : null; setHint(null); setGot(null);
       if (g?.kind === 'look') {

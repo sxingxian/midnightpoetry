@@ -10,7 +10,7 @@ import { seal, unseal } from './lib/crypto';
 import { text, type OpenableApp } from './studio';
 
 /** Something to tell the person, in words written here (never the app's own). */
-export class AppProblem extends Error { constructor(message: string, readonly ended = false, /** Only the person can put it right, in the app. */ readonly theirs = false) { super(message); } }
+export class AppProblem extends Error { constructor(message: string, readonly ended = false, /** Only the person can put it right, in the app. */ readonly theirs = false, /** What the app answered with, when it did. */ readonly status = 0) { super(message); } }
 /** What an app's answer becomes: a sentence, rows, perhaps a card; and the same facts for the AI, if it may read them. */
 export interface AppAnswer { say: string; rows: [string, string][]; change?: AppChange; block?: string; more?: AppMore }
 export type Link = typeof linkedApps.$inferSelect;
@@ -23,9 +23,9 @@ export async function callApp(name: string, url: string, token: string | null, b
     headers: { ...headers, ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined,
   }).catch(() => null);
   if (r?.status === 401) throw new AppProblem(`${name} has ended the link, so I’ve let it go. You can link it again on ${name}’s page.`, true);
-  if (r?.status === 429) throw new AppProblem(`That’s a lot of questions for ${name}. Try again in a little while.`);
+  if (r?.status === 429) throw new AppProblem(`That’s a lot of questions for ${name}. Try again in a little while.`, false, false, 429);
   if (r?.status === 400 && !token) throw new AppProblem(`That code isn’t right, or it has run out. Make a new one in ${name}.`);
-  if (!r?.ok) throw new AppProblem(silent);
+  if (!r?.ok) throw new AppProblem(silent, false, false, r?.status);
   return r.json().catch(() => { throw new AppProblem(silent); });
 }
 export const mineOf = (userId: string, slug: string) => and(eq(linkedApps.userId, userId), eq(linkedApps.slug, slug));
@@ -35,9 +35,9 @@ export const tokenOf = async (env: Env, l: Link) => (await unseal<string>(env.EN
 export async function linkByCode(env: Env, db: Db, userId: string, slug: string, name: string, raw: unknown, exchange: (code: string) => Promise<any>, changes = false): Promise<void> {
   const code = normalizeCode(raw);
   if (code.length !== 8) throw new AppProblem('The code has eight letters and numbers.');
-  const token = (await exchange(code))?.token;
+  const got = await exchange(code), token = got?.token;
   if (!/^[\w-]{43}$/.test(String(token))) throw new AppProblem(`${name} didn’t answer. Try again in a moment.`);
-  const row = { token: await seal(env.ENCRYPTION_KEY, token), person: '', zone: 'UTC', changes, privateAi: null, expiresAt: null, linkedAt: new Date() };
+  const row = { token: await seal(env.ENCRYPTION_KEY, token), person: '', zone: 'UTC', changes: changes || (slug === 'zorix' && got.work === true), privateAi: null, expiresAt: null, linkedAt: new Date() };
   await db.insert(linkedApps).values({ userId, slug, ...row }).onConflictDoUpdate({ target: [linkedApps.userId, linkedApps.slug], set: row });
 }
 

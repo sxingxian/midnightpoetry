@@ -119,6 +119,8 @@ interface NikoState {
   /** Background tasks, newest first. */
   tasks: TaskInfo[];
   taskAction: (id: string, act: 'stop' | 'dismiss') => Promise<void>;
+  /** The person's answer to a bot that waits. Gives back what went wrong, or null. */
+  answerTask: (id: string, text: string) => Promise<string | null>;
   /** A Workbench job the agent planned for this answer, waiting for files and one OK. */
   wbPlan: { for: string; plan: WorkbenchPlan } | null;
   /** Workbench jobs, newest first. */
@@ -386,7 +388,7 @@ export function NikoProvider({ children }: { children: ReactNode }) {
   // While a task runs, its card is brought up to date every few seconds (only while the page is visible).
   useEffect(() => {
     if (!tasksOn || !tasks.some((t) => t.status === 'running')) return;
-    const t = window.setInterval(() => { if (document.visibilityState === 'visible') void loadTasks(); }, 4000);
+    const t = window.setInterval(() => { if (document.visibilityState === 'visible') void loadTasks(); }, tasks.some((t) => t.status === 'running' && !t.bots) ? 4000 : 15_000); // the bots take minutes
     return () => window.clearInterval(t);
   }, [tasksOn, tasks, loadTasks]);
   const [wbPlan, setWbPlan] = useState<{ for: string; plan: WorkbenchPlan } | null>(null);
@@ -1735,6 +1737,7 @@ export function NikoProvider({ children }: { children: ReactNode }) {
     actions,
     sight,
     tasks,
+    answerTask: async (id: string, text: string) => { try { await api(`/tasks/${encodeURIComponent(id)}/answer`, { method: 'POST', body: { text } }); await loadTasks(); return null; } catch (e) { return (e as Error).message; } },
     taskAction: async (id: string, act: 'stop' | 'dismiss') => { await api(`/tasks/${encodeURIComponent(id)}/${act}`, { method: 'POST' }).catch(() => undefined); await loadTasks(); },
     wbPlan,
     jobs,

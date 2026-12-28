@@ -88,7 +88,7 @@ export const LOOK: Record<string, LookApp> = {
       { key: 'posts', label: 'Which posts go out', note: 'The channel and the time', when: 'which marketing posts are scheduled or go out next from Zorix' },
       { key: 'desk', label: 'My desk', note: 'Your goals, check-ins and your mentor', when: 'their goals, their mentor, or anything on My desk', private: true },
     ],
-    never: ['Your keys and sign-ins'],
+    never: ['Your keys and sign-ins', 'Approving, posting or paying: that stays with you, in Zorix'],
     next: { channels: 'Plan a post', desk: 'Open My desk' },
     tell: { ask: 'waiting', on: 'always', plain: 'Something is waiting for you.', totals: true },
     soon: { ask: 'waiting', say: 'What is waiting for me in Zorix?', rank: 2 },
