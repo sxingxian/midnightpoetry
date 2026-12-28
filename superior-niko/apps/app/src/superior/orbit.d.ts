@@ -6,6 +6,8 @@ export interface Orbit {
   light(ids: string[]): void;
   /** Message cards, each placed beside its app (or the smaller Niko) and joined to it by a line. */
   links(l: { id: string; el: HTMLElement }[]): void;
+  /** Another view is on screen: Niko goes to its place there, at light speed (`jump`, to and from Home) or in a burst. */
+  view(jump: boolean): void;
   mode(m: CoreMode): void;
   peek(id: string | null): void;
   linked(id: 'linked-niko' | 'home-niko', on: boolean): void;
@@ -13,4 +15,4 @@ export interface Orbit {
   tint(rgb: [number, number, number] | null): void;
   stop(): void;
 }
-export declare function createOrbit(o: { canvas: HTMLCanvasElement; wires: SVGSVGElement; slot: () => Element | null | undefined; onLost?: () => void; /** Drawn again after being lost. */ onBack?: () => void; scrollTop?: () => number; sats?: boolean }): Orbit;
+export declare function createOrbit(o: { /** Whether Home is on screen. */ home?: () => boolean; canvas: HTMLCanvasElement; wires: SVGSVGElement; slot: () => Element | null | undefined; onLost?: () => void; /** Drawn again after being lost. */ onBack?: () => void; scrollTop?: () => number; sats?: boolean }): Orbit;

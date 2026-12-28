@@ -1,6 +1,7 @@
 /* eslint-disable */
 // Superior Niko's orbit, drawn with plain WebGL (no library). Only Niko, the rings and light: no app icons. Each app is a fixed
 // point of light on a ring, so a beam always leaves Niko for the same place, and its name shows only while it is in use.
+import { lightOver } from './fx.js';
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const R = 3.7, CORE = 1.36, D = 13, TAU = Math.PI * 2, MODES = ['idle', 'listening', 'thinking', 'speaking'];
 const HEAD = '#version 300 es\nprecision highp float;';
@@ -59,12 +60,16 @@ const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 const mix = (a, b, k) => a + (b - a) * k;
 
-export function createOrbit({ canvas, wires, slot, onLost, onBack, scrollTop = () => 0, sats: showSats = true }) {
+const span = (p, a, b) => Math.max(0, Math.min(1, (p - a) / (b - a))), LAND = (x) => 1 - (1 - x) ** 4;
+// Where Niko was last, on this screen or the one before, so the next one carries on from there. With none, the app has just opened.
+let left = null;
+
+export function createOrbit({ home = () => false, canvas, wires, slot, onLost, onBack, scrollTop = () => 0, sats: showSats = true }) {
   const g = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
   let P = null, W = 0, H = 0, dpr = 1, t = 0, flow = 0, last = performance.now(), peek = null, level = 0, mode = 'idle', slow = 0, cap = Math.min(devicePixelRatio || 1, 2);
   const w = { idle: 1, listening: 0, thinking: 0, speaking: 0 }, pos = { x: innerWidth / 2, y: innerHeight * .45, sc: 60, tilt: .5, pit: .43, r: R }, tint = { c: [.6, .8, 1], a: 0, to: [.6, .8, 1], ta: 0 }, ptr = { x: 0, y: 0, tx: 0, ty: 0 };
   const sats = [{ id: 'linked-niko', name: 'Niko', hex: '#86d9f2', side: -1 }, { id: 'home-niko', name: 'Niko at home', hex: '#ffcf70', side: 1 }].map((x) => ({ ...x, rgb: rgb(x.hex), on: 0, live: showSats ? 1 : 0, linked: false }));
-  let nodes = [], shape = '', lit = [], links = [], first = true, raf = 0;
+  let nodes = [], shape = '', lit = [], links = [], first = true, raf = 0, fly = null, open = 1, vis = 1, flash = 0, FX = null;
   const build = () => {
     const prog = (v, f) => { const p = g.createProgram(); for (const [k, s] of [[g.VERTEX_SHADER, v], [g.FRAGMENT_SHADER, f]]) { const o = g.createShader(k); g.shaderSource(o, s); g.compileShader(o); if (!g.getShaderParameter(o, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(o)); g.attachShader(p, o); } g.linkProgram(p); const u = {}; return { p, u: (n) => u[n] ??= g.getUniformLocation(p, n), a: (n) => g.getAttribLocation(p, n) }; };
     try {
@@ -96,15 +101,41 @@ export function createOrbit({ canvas, wires, slot, onLost, onBack, scrollTop = (
     for (let i = 0; i <= SEG; i++) {
       const th = i / SEG * TAU, p = at(ring, th), dx = p[0] - prev[0], dy = p[1] - prev[1], m = Math.hypot(dx, dy) || 1, wd = 5 * Math.min(1.2, .5 + pos.sc / 160), nx = -dy / m * wd, ny = dx / m * wd; prev = p;
       const dep = p[2] * .5 + .5, show = front ? Math.max(0, Math.min(1, p[2] * 9 + .5)) : Math.max(0, Math.min(1, .5 - p[2] * 9));
-      let b = (.1 + .34 * dep) * show, c = [mix(.62, ac[0], tint.a * .7), mix(.76, ac[1], tint.a * .7), mix(1, ac[2], tint.a * .7)];
-      for (const n of mine) { const near = Math.abs(((n.th - th) % TAU + TAU * 1.5) % TAU - Math.PI), tail = Math.exp(-near * (9 - 5 * n.on)) * (n.on * 1.4 + .26) * show * (.5 + .5 * dep); if (tail > .01) { const q = tail / (b + tail); c = c.map((v, j) => mix(v, n.rgb[j], q)); b += tail; } }
+      let b = (.1 + .34 * dep) * show * open, c = [mix(.62, ac[0], tint.a * .7), mix(.76, ac[1], tint.a * .7), mix(1, ac[2], tint.a * .7)];
+      for (const n of mine) { const near = Math.abs(((n.th - th) % TAU + TAU * 1.5) % TAU - Math.PI), tail = Math.exp(-near * (9 - 5 * n.on)) * (n.on * 1.4 + .26) * show * open * (.5 + .5 * dep); if (tail > .01) { const q = tail / (b + tail); c = c.map((v, j) => mix(v, n.rgb[j], q)); b += tail; } }
       // Two lights run along each ring, one ring each way.
-      for (let j = 0; j < 2; j++) { const dir = ring ? -1 : 1, back = (((flow + j * Math.PI + ring) - dir * th) % TAU + TAU) % TAU, q = Math.exp(-back * 3.4) * 1.05 * show * (.4 + .6 * dep); if (q > .01) { const k2 = q / (b + q) * .7; c = c.map((v) => mix(v, 1, k2 * .6)); b += q; } }
+      for (let j = 0; j < 2; j++) { const dir = ring ? -1 : 1, back = (((flow + j * Math.PI + ring) - dir * th) % TAU + TAU) % TAU, q = Math.exp(-back * 3.4) * 1.05 * show * open * (.4 + .6 * dep); if (q > .01) { const k2 = q / (b + q) * .7; c = c.map((v) => mix(v, 1, k2 * .6)); b += q; } }
       for (const s of [-1, 1]) { buf.set([p[0] + nx * s, p[1] + ny * s, s, c[0], c[1], c[2], Math.min(1.6, b)], k); k += 7; }
     }
     g.bindBuffer(g.ARRAY_BUFFER, P.l); g.bufferData(g.ARRAY_BUFFER, buf, g.DYNAMIC_DRAW); g.useProgram(L.p); g.uniform2f(L.u('res'), W, H);
     for (const [n, c, o] of [['p', 2, 0], ['s', 1, 8], ['q', 4, 12]]) { const a = L.a(n); g.enableVertexAttribArray(a); g.vertexAttribPointer(a, c, g.FLOAT, false, 28, o); }
     g.drawArrays(g.TRIANGLE_STRIP, 0, (SEG + 1) * 2);
+  }
+  const start = (jump = left && left.home !== home()) => { if (!still) fly = { e: 0, kind: !left ? 'in' : jump ? 'warp' : 'burst', x: left?.x, y: left?.y, sc: left?.sc, cold: first }; };
+  const land = (tilt) => { fly = null; open = vis = 1; flash = 0; pos.r = R; pos.tilt = tilt; FX?.clear(); };
+  const pop = (x) => { const c = 1.9, y = x - 1; return x <= 0 ? 0 : x >= 1 ? 1 : 1 + (c + 1) * y ** 3 + c * y * y; }, bump = (p, a, b) => Math.sin(Math.PI * span(p, a, b));
+  // A shock wave: from the middle of Niko out past the edge of the screen, fading as it goes.
+  const wave = (o, p, a, b, size, k) => { const q = span(p, a, b); return q > 0 && q < 1 ? [[o.x, o.y, size * (1 - (1 - q) ** 2.4), k * (1 - q) ** 1.5]] : []; };
+  const glow = (o, p, a, b, size, k) => { const q = span(p, a, b); return q > 0 && q < 1 ? [[o.x, o.y, -size * (.5 + .7 * q), k * Math.min(1, q * 7) * (1 - q) ** 1.8]] : []; };
+  // Niko on its way. Where it is going is read on every frame, so a page that is still loading can't make it miss.
+  function flight(dt, X, Y, S, tilt) {
+    const f = fly, far = Math.hypot(X - f.x, Y - f.y) > 60, big = Math.hypot(W, H); f.ms ??= f.kind === 'in' ? 2600 : f.kind === 'warp' ? 1250 : far ? 1300 : 1050; FX = lightOver(); if (!FX) return land(tilt);
+    const p = Math.min(1, (f.e += dt * 1000) / f.ms), A = { x: f.x, y: f.y }, B = { x: X, y: Y }, ra = CORE * f.sc, rb = CORE * S; let waves = [], veil = 0, kind = 0;
+    if (f.kind === 'in') {
+      // The app opens: a galaxy of light falls in, catches fire, and is Niko.
+      pos.x = X; pos.y = Y; const v = pop(span(p, .57, .80)); vis = v; pos.sc = S; open = LAND(span(p, .64, .95)); pos.r = R * (.2 + .8 * pop(span(p, .64, .98))); pos.tilt = tilt + 1.5 * (1 - open); flow += dt * 9 * (p > .6 ? 1 - open : 0); flash = bump(p, .5, .9) * 3;
+      waves = [...glow(B, p, .50, .84, rb * 1.7, 1.25), ...wave(B, p, .575, .97, big * .8, 1.1), ...wave(B, p, .64, 1, big * .55, .55), ...(p < .6 ? [[X, Y, -rb * (.12 + .5 * p), .9 * p]] : [])];
+    } else if (f.kind === 'warp') {
+      // To and from Home: Niko rushes at you, everything goes dark but the streaks, and it comes out in its new place.
+      kind = 2; const go = p > .5; pos.x = go ? X : f.x; pos.y = go ? Y : f.y; pos.sc = go ? S : f.sc * (1 + 5 * span(p, 0, .24) ** 2.4); vis = go ? pop(span(p, .76, .98)) : 1 - span(p, .14, .24); open = go ? LAND(span(p, .80, 1)) : 1 - span(p, .02, .2); pos.r = R * (go ? .3 + .7 * open : 1); flow += dt * 6 * (1 - open); veil = .94 * (f.cold ? 1 : LAND(span(p, .06, .2))) * (1 - LAND(span(p, .52, .82))); flash = bump(p, .7, 1) * 1.5;
+      waves = [...glow(A, p, .08, .4, ra * 1.5, .7), ...glow(B, p, .74, 1, rb * 2.4, 1.2), ...wave(B, p, .77, 1, big * .6, .9)];
+    } else {
+      // Between pages: Niko bursts, and the pieces stream round to where it goes and close up again.
+      kind = 1; const go = p > .45; pos.x = go ? X : f.x; pos.y = go ? Y : f.y; const q = span(p, 0, .07); pos.sc = go ? S : f.sc * (1 - .28 * q); vis = go ? pop(span(p, .74, .94)) : p < .07 ? 1 : 0; open = go ? LAND(span(p, .78, 1)) : 1 - span(p, .05, .16); pos.r = R * (go ? .25 + .75 * pop(span(p, .78, 1)) : 1 + 2.2 * span(p, .05, .16)); pos.tilt = tilt + (go ? 1.2 * (1 - open) : 0); flow += dt * 8 * (1 - open); flash = bump(p, .03, .4) * 2 + bump(p, .7, 1) * 1.4;
+      waves = [...glow(A, p, .03, .34, ra * (far ? 1.5 : 2.6), 1.15), ...wave(A, p, .055, .55, big * .95, 1.05), ...glow(B, p, .72, 1, rb * 2.2, .95), ...wave(B, p, .76, 1, big * .34, .8)];
+    }
+    if (p === 1) { land(tilt); return; }
+    FX.draw({ kind, p, a: A, b: B, ra, rb, near: far ? 1 : 0, tint: tint.c, ta: tint.a, waves, veil });
   }
   const quad = (Q, cx, cy, s, k) => { g.useProgram(Q.p); g.bindBuffer(g.ARRAY_BUFFER, P.q); const a = Q.a('a'); g.enableVertexAttribArray(a); g.vertexAttribPointer(a, 2, g.FLOAT, false, 0, 0); g.uniform2f(Q.u('c'), cx, cy); g.uniform2f(Q.u('s'), s[0], s[1]); g.uniform2f(Q.u('res'), W, H); g.uniform1f(Q.u('k'), k); g.uniform3fv(Q.u('tint'), tint.c); g.uniform1f(Q.u('ta'), tint.a); };
   const voice = () => { const s = Math.max(0, Math.sin(t * 7.3)) ** 2 * (.55 + .45 * Math.sin(t * 1.7)), wd = Math.sin(t * .95) > -.5 ? 1 : .15; return Math.min(1, s * wd + .12); };
@@ -120,9 +151,13 @@ export function createOrbit({ canvas, wires, slot, onLost, onBack, scrollTop = (
     if (innerWidth !== W || innerHeight !== H || cap !== dpr) { W = innerWidth; H = innerHeight; dpr = cap; canvas.width = W * dpr; canvas.height = H * dpr; wires.setAttribute('viewBox', `0 0 ${W} ${H}`); }
     const ez = still ? 1 : 1 - Math.exp(-dt * 3.6), b = slot().getBoundingClientRect(), tall = W < 641, tl = tall ? .86 : .5, pt = tall ? .54 : .43;
     if (shape !== `${tall}${nodes.length}`) { shape = `${tall}${nodes.length}`; pos.tilt = tl; pos.pit = pt; places(Math.max(6, Math.ceil(nodes.length / 2)), tl, pt).forEach((p, i) => { if (nodes[i]) Object.assign(nodes[i], p); }); }
-    const fit = tall ? Math.min(b.width / 6.1, b.height / 7) : Math.min(b.width / 8, b.height / 5.9), mv = first ? 1 : still ? 1 : 1 - Math.exp(-dt * 7), sy = scrollTop(); if (b.width) {
+    const fit = tall ? Math.min(b.width / 6.1, b.height / 7) : Math.min(b.width / 8, b.height / 5.9), mv = first || fly ? 1 : still ? 1 : 1 - Math.exp(-dt * 7), sy = scrollTop(); if (b.width) {
       // Scrolling moves the scene with the page at once; only changes of place are eased.
-      pos.y -= sy - (pos.s ?? sy); pos.s = sy; pos.x = mix(pos.x, b.left + b.width / 2, mv); pos.y = mix(pos.y, b.top + b.height * .485, mv); pos.sc = mix(pos.sc, fit, mv); first = false; }
+      const by = sy - (pos.s ?? sy), X = b.left + b.width / 2, Y = b.top + b.height * .485; pos.y -= by; if (fly) fly.y -= by; pos.s = sy;
+      if (first) start(); first = false;
+      pos.x = mix(pos.x, X, mv); pos.y = mix(pos.y, Y, mv); pos.sc = mix(pos.sc, fit, mv);
+      if (fly) flight(Math.max(0, Math.min(.1, raw)), X, Y, fit, tl);
+      wires.style.opacity = open; left = { x: pos.x, y: pos.y, sc: fly ? Math.min(fit, pos.sc) : pos.sc, home: home() }; } else if (fly) land(tl);
     ptr.x = mix(ptr.x, still ? 0 : ptr.tx, ez * .7); ptr.y = mix(ptr.y, still ? 0 : ptr.ty, ez * .7);
     for (const m of MODES) w[m] = mix(w[m], m === mode ? 1 : 0, ez);
     const goal = mode === 'speaking' || mode === 'listening' ? voice() : 0; level = mix(level, goal, 1 - Math.exp(-dt * (goal > level ? 18 : 6)));
@@ -138,12 +173,12 @@ export function createOrbit({ canvas, wires, slot, onLost, onBack, scrollTop = (
     wire(cr);
     if (!P || document.hidden) return;
     g.viewport(0, 0, canvas.width, canvas.height); g.disable(g.BLEND);
-    quad(P.bg, W / 2, H / 2, [W / 2, H / 2], 1); const B = P.bg; g.uniform2f(B.u('cc'), pos.x, pos.y); g.uniform1f(B.u('cr'), cr); g.uniform1f(B.u('dpr'), dpr); g.uniform1f(B.u('e'), level * w.speaking + w.thinking * .5); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
+    quad(P.bg, W / 2, H / 2, [W / 2, H / 2], 1); const B = P.bg; g.uniform2f(B.u('cc'), pos.x, pos.y); g.uniform1f(B.u('cr'), cr); g.uniform1f(B.u('dpr'), dpr); g.uniform1f(B.u('e'), level * w.speaking + w.thinking * .5 + flash); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
     g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA);
     const U = P.dust; g.useProgram(U.p); g.bindBuffer(g.ARRAY_BUFFER, P.d); const da = U.a('p'); g.enableVertexAttribArray(da); g.vertexAttribPointer(da, 4, g.FLOAT, false, 0, 0); g.uniform2f(U.u('res'), W, H); g.uniform2f(U.u('cc'), pos.x, pos.y); g.uniform2f(U.u('par'), ptr.x * .6, ptr.y * .6); g.uniform1f(U.u('t'), t); g.uniform1f(U.u('sc'), Math.max(70, pos.sc)); g.uniform1f(U.u('dpr'), dpr); g.drawArrays(g.POINTS, 0, P.n);
     ribbon(0, false); ribbon(1, false);
-    const C = P.core; quad(C, pos.x, pos.y, [cr, -cr], 2.3); g.uniform1f(C.u('t'), t + 20); g.uniform1f(C.u('lv'), level); g.uniform1f(C.u('px'), 1 / (cr * dpr)); g.uniform2f(C.u('eye'), ptr.x, ptr.y); for (const [n, m] of [['wI', 'idle'], ['wL', 'listening'], ['wT', 'thinking'], ['wS', 'speaking']]) g.uniform1f(C.u(n), w[m]); g.uniform1f(C.u('dial'), 1); g.drawArrays(g.TRIANGLE_STRIP, 0, 4);
-    for (const q of sats) if (q.live) { quad(C, q.x, q.y, [q.r, -q.r], 1.95); g.uniform3fv(C.u('tint'), q.linked ? q.rgb : q.rgb.map((v) => v * .62)); g.uniform1f(C.u('ta'), q.linked ? .8 : 1); g.uniform1f(C.u('dial'), 0); g.uniform1f(C.u('px'), 1 / (q.r * dpr)); g.uniform1f(C.u('t'), t * .7 + 60 + q.side * 9); g.uniform1f(C.u('wT'), q.on); g.uniform1f(C.u('wS'), 0); g.uniform1f(C.u('wL'), 0); g.uniform1f(C.u('wI'), 1 - q.on); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); }
+    const C = P.core, cv = cr * vis; if (cv > 1) { quad(C, pos.x, pos.y, [cv, -cv], 2.3); g.uniform1f(C.u('t'), t + 20); g.uniform1f(C.u('lv'), level); g.uniform1f(C.u('px'), 1 / (cv * dpr)); g.uniform2f(C.u('eye'), ptr.x, ptr.y); for (const [n, m] of [['wI', 'idle'], ['wL', 'listening'], ['wT', 'thinking'], ['wS', 'speaking']]) g.uniform1f(C.u(n), w[m]); g.uniform1f(C.u('dial'), 1); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); }
+    for (const q of sats) if (q.live && open > .3) { q.r *= Math.min(1, (open - .3) * 1.6); quad(C, q.x, q.y, [q.r, -q.r], 1.95); g.uniform3fv(C.u('tint'), q.linked ? q.rgb : q.rgb.map((v) => v * .62)); g.uniform1f(C.u('ta'), q.linked ? .8 : 1); g.uniform1f(C.u('dial'), 0); g.uniform1f(C.u('px'), 1 / (q.r * dpr)); g.uniform1f(C.u('t'), t * .7 + 60 + q.side * 9); g.uniform1f(C.u('wT'), q.on); g.uniform1f(C.u('wS'), 0); g.uniform1f(C.u('wL'), 0); g.uniform1f(C.u('wI'), 1 - q.on); g.drawArrays(g.TRIANGLE_STRIP, 0, 4); }
     ribbon(0, true); ribbon(1, true);
   }
   const find = (id) => nodes.find((x) => x.id === id) ?? sats.find((x) => x.id === id);
@@ -175,8 +210,8 @@ export function createOrbit({ canvas, wires, slot, onLost, onBack, scrollTop = (
   raf = requestAnimationFrame(frame);
   return {
     set(list) { const old = Object.fromEntries(nodes.map((x) => [x.id, x.on])); nodes = list.map((a) => ({ ...a, on: old[a.id] ?? 0, rgb: rgb(a.hex) })); shape = ''; },
-    light(ids) { lit = ids; }, links(l) { links = l; }, mode(m) { mode = m; }, peek(id) { peek = id; }, linked(id, on) { const q = sats.find((x) => x.id === id); if (q) q.linked = on; },
+    view: start, light(ids) { lit = ids; }, links(l) { links = l; }, mode(m) { mode = m; }, peek(id) { peek = id; }, linked(id, on) { const q = sats.find((x) => x.id === id); if (q) q.linked = on; },
     tint(c) { tint.ta = c ? 1 : 0; if (c) tint.to = c; },
-    stop() { cancelAnimationFrame(raf); removeEventListener('pointermove', move); canvas.removeEventListener('webglcontextlost', lost); canvas.removeEventListener('webglcontextrestored', back); },
+    stop() { if (fly) land(pos.tilt); cancelAnimationFrame(raf); removeEventListener('pointermove', move); canvas.removeEventListener('webglcontextlost', lost); canvas.removeEventListener('webglcontextrestored', back); },
   };
 }

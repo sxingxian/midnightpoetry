@@ -88,6 +88,10 @@ export function Frame() {
   const n = useNiko();
   const nav = useNavigate();
   const { pathname } = useLocation();
+  // Light speed is on its way to or from Home: what is there waits until the dark lifts.
+  const at = useRef({ path: pathname, jump: false }), [settled, setSettled] = useState(pathname);
+  if (at.current.path !== pathname) at.current = { path: pathname, jump: (at.current.path === '/') !== (pathname === '/') };
+  useEffect(() => { const t = window.setTimeout(() => setSettled(pathname), 1600); return () => window.clearTimeout(t); }, [pathname]);
   const root = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), wires = useRef<SVGSVGElement>(null), askw = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null);
   const [orbit, setOrbit] = useState<Orbit | null>(null);
   const [flat, setFlat] = useState(false);
@@ -136,7 +140,7 @@ export function Frame() {
 
   // ---------------------------------------------------------------- the orbit
   useEffect(() => {
-    const o = createOrbit({ canvas: canvas.current!, wires: wires.current!, slot: () => root.current?.querySelector('.sn-well, .sn-slot'), scrollTop: () => root.current?.scrollTop ?? 0, onLost: () => setFlat(true), onBack: () => setFlat(false) });
+    const o = createOrbit({ home: () => at.current.path === '/', canvas: canvas.current!, wires: wires.current!, slot: () => root.current?.querySelector('.sn-well, .sn-slot'), scrollTop: () => root.current?.scrollTop ?? 0, onLost: () => setFlat(true), onBack: () => setFlat(false) });
     setOrbit(o);
     return () => o.stop();
   }, []);
@@ -232,6 +236,9 @@ export function Frame() {
   const busyTasks = n.jobs.length > 0 || n.tasks.some((t) => t.status === 'running' || Date.now() - t.updated < 86_400_000);
   const talk = !home || !!early || !!n.reply || (!!told && found?.for === told) || thinking || !!n.sight || busyTasks;
   const [page, note] = home ? ['', null] : pageLine(pathname, mind, app);
+  // Another view: Niko goes to its place there.
+  const view = pathname + (big ? '?big' : ''), was = useRef(view);
+  useEffect(() => { if (was.current !== view) { const moved = was.current.split('?')[0] !== pathname; was.current = view; orbit?.view(moved && at.current.jump); } }, [orbit, view]);
   const said = early?.a.text ?? n.reply ?? (thinking ? '' : told || page);
 
   const a = n.me?.access;
@@ -275,7 +282,7 @@ export function Frame() {
   const shared: Shared = { apps, linked: !!data?.linked, ready: !!data, mind, mindError, reload, loadMind, open, tell: (t) => { n.dismissReply(); setAsked(''); setTold(t); } };
   const tone = app ? { '--h': hue(app.hex).toFixed(0), '--s': `${Math.max(30, Math.min(95, sat(app.hex))).toFixed(0)}%` } as CSSProperties : undefined;
   return (
-    <div className={'sn' + (flat ? ' sn-flat' : '')} ref={root} data-mode={mode} style={tone}>
+    <div className={'sn' + (flat ? ' sn-flat' : at.current.jump && settled !== pathname ? ' sn-jump' : '')} ref={root} data-mode={mode} style={tone}>
       <canvas ref={canvas} className="sn-gl" aria-hidden="true" /><svg ref={wires} className="sn-wires" aria-hidden="true" />
       <header>
         <b><span className="sn-sup">SUPERIOR </span>NIKO</b>
