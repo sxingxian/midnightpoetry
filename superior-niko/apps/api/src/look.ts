@@ -10,7 +10,7 @@ import { seal, unseal } from './lib/crypto';
 import { text, type OpenableApp } from './studio';
 
 /** Something to tell the person, in words written here (never the app's own). */
-export class AppProblem extends Error { constructor(message: string, readonly ended = false) { super(message); } }
+export class AppProblem extends Error { constructor(message: string, readonly ended = false, /** Only the person can put it right, in the app. */ readonly theirs = false) { super(message); } }
 /** What an app's answer becomes: a sentence, rows, perhaps a card; and the same facts for the AI, if it may read them. */
 export interface AppAnswer { say: string; rows: [string, string][]; change?: AppChange; block?: string; more?: AppMore }
 export type Link = typeof linkedApps.$inferSelect;
@@ -89,10 +89,15 @@ export async function askLook(env: Env, l: Link, q: LookFor, tz: number): Promis
   const { name, api } = LOOK[q.slug]!;
   return cleaned(q.slug, await callApp(name, `${api}/ask`, await tokenOf(env, l), { ask: q.ask, name: q.name, tz }));
 }
-/** Draws today's card in Astro from where the person tapped (0 to 1 along the deck). Astro shuffles and seals its deck before it is told the place. */
+/** A card's picture from Astro, by the parts of its address; null when there is none. */
+export async function cardImage(deck: string, file: string): Promise<Response | null> {
+  const r = await fetch(`${new URL(LOOK.astro!.api).origin}/cards/${deck}/${file}`, { redirect: 'manual', signal: AbortSignal.timeout(8000), cf: { cacheEverything: true, cacheTtl: 86400 } } as RequestInit).catch(() => null);
+  return r?.ok && r.headers.get('content-type')?.split(';')[0] === 'image/jpeg' ? r : null;
+}
+/** Draws today's card in Astro from a place (0 to 1 along the deck): where the person tapped, or for their morning message a random one (dailyCard.ts). Astro shuffles and seals its deck before it is told the place. */
 export async function drawCard(env: Env, l: Link, spot: number): Promise<AppAnswer> {
   const { name, api } = LOOK[l.slug]!, token = await tokenOf(env, l), deck = await callApp(name, `${api}/draw`, token, {});
-  if (deck?.first === true) throw new AppProblem('Your readings start with a guidance card, and that one is drawn in Astro. Open Astro to draw both.');
+  if (deck?.first === true) throw new AppProblem('Your readings start with a guidance card, and that one is drawn in Astro. Open Astro to draw both.', false, true);
   return cleaned(l.slug, await callApp(name, `${api}/draw`, token, { position: Math.min(Math.floor(spot * Math.max(1, Number(deck?.size) || 1)), 79) }));
 }
 function cleaned(slug: string, r: any): AppAnswer {

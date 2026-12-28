@@ -9,6 +9,7 @@ import type { AppEnv, Env } from '../env';
 import { seal, sha256 } from '../lib/crypto';
 import { audit, tooMany } from '../lib/session';
 import { cleanSub, pushKey } from '../push';
+import { lookLinks } from '../look';
 import { endTelegram, startLink, telegramState, tellTelegram } from '../telegram';
 
 const ask = (env: Env, userId: string, path: string) => env.AGENT_KEEPER.get(env.AGENT_KEEPER.idFromName(userId)).fetch(`https://agent-keeper/watch/${path}`, { method: 'POST', body: JSON.stringify({ userId }) });
@@ -21,8 +22,8 @@ export const deviceName = (ua: string) => (/iPhone/.test(ua) ? 'iPhone' : /iPad/
 
 export const alerts = new Hono<AppEnv>();
 alerts.get('/', async (c) => {
-  const u = c.get('user'), db = c.get('db'), [list, key, telegram] = await Promise.all([devicesOf(db, u.id), pushKey(c.env, db), telegramState(c.env, db, u.id)]);
-  return c.json({ key: key.pub, telegram, prefs: cleanAlertPrefs((u.permissions as Partial<Permissions>).alerts), devices: list.map((d) => ({ id: d.id, name: d.name, since: d.createdAt, here: d.sessionId === c.get('sessionId') })) });
+  const u = c.get('user'), db = c.get('db'), [list, key, telegram, links] = await Promise.all([devicesOf(db, u.id), pushKey(c.env, db), telegramState(c.env, db, u.id), lookLinks(db, u.id)]);
+  return c.json({ key: key.pub, telegram, astro: links.some((l) => l.slug === 'astro'), prefs: cleanAlertPrefs((u.permissions as Partial<Permissions>).alerts), devices: list.map((d) => ({ id: d.id, name: d.name, since: d.createdAt, here: d.sessionId === c.get('sessionId') })) });
 });
 alerts.put('/', async (c) => {
   const u = c.get('user'), b = await c.req.json<Record<string, unknown>>().catch(() => ({})), alerts = cleanAlertPrefs({ ...(u.permissions as Partial<Permissions>).alerts, ...b });
@@ -65,7 +66,7 @@ alerts.delete('/telegram', async (c) => {
 alerts.post('/telegram/test', async (c) => {
   const u = c.get('user');
   if (await tooMany(c, 'telegram-test:' + u.id, 6, 10)) return c.json({ error: 'That’s enough tests for now. Try again in ten minutes.' }, 429);
-  if (!(await tellTelegram(c.env, c.get('db'), u.id, { title: 'Updates work here', body: 'This is a test. Real ones look like this.' }))) return c.json({ error: 'The test didn’t get through. If you blocked the bot in Telegram, unblock it and link your chat again.' }, 502);
+  if (!(await tellTelegram(c.env, c.get('db'), u.id, [{ title: 'Updates work here', body: 'This is a test. Real ones look like this.' }]))) return c.json({ error: 'The test didn’t get through. If you blocked the bot in Telegram, unblock it and link your chat again.' }, 502);
   return c.json({ ok: true });
 });
 alerts.post('/test', async (c) => {

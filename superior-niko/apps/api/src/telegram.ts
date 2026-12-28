@@ -9,6 +9,8 @@ import { randomToken, safeEqual, seal, sha256, unseal } from './lib/crypto';
 
 type Bot = typeof connections.$inferSelect;
 type Secret = { token: string; hookSecret: string; chat?: string; linkHash?: string; linkUntil?: string; linkZone?: string };
+/** Telegram's own limit for the words under a picture. */
+const CAPTION_MAX = 1024;
 const MINUTES = 10, BOT = 'telegram-bot', APP = 'https://app.midnightpoetry.studio/';
 
 async function botOf(env: Env, db: Db, userId: string): Promise<{ bot: Bot; s: Secret } | null> {
@@ -50,7 +52,7 @@ export async function takeStart(env: Env, db: Db, bot: Bot, m: any): Promise<'no
     const p = u.permissions as Partial<Permissions>, alerts = cleanAlertPrefs({ at: '08:00', ...p.alerts, morning: true, ...(s.linkZone ? { zone: s.linkZone } : {}) });
     await db.update(users).set({ permissions: { ...u.permissions, alerts } }).where(eq(users.id, u.id));
   }
-  await tellTelegram(env, db, bot.userId, { title: 'This chat is linked', body: 'I’ll send your updates here. You can change or stop them in Superior Niko: Settings, Connections.' });
+  await tellTelegram(env, db, bot.userId, [{ title: 'This chat is linked', body: 'I’ll send your updates here. You can change or stop them in Superior Niko: Settings, Connections.' }]);
   return 'linked';
 }
 
@@ -59,15 +61,26 @@ export async function endTelegram(env: Env, db: Db, userId: string): Promise<boo
   return !!b && (!!b.s.chat || !!b.s.linkHash) && keep(env, db, b.bot, { token: b.s.token, hookSecret: b.s.hookSecret });
 }
 
-/** One message to the linked chat. False when there is none or it didn't get through; a chat or bot that is gone is forgotten.
- *  Plain text with no markup of its own, so nothing typed elsewhere can act as formatting or a link button. */
-export async function tellTelegram(env: Env, db: Db, userId: string, m: { title: string; body: string }): Promise<boolean> {
+export interface Part { title: string; body: string }
+/** One message to the linked chat, with a picture on top if given. False when there is none or it didn't get through; a chat or
+ *  bot that is gone is forgotten. Plain text with no markup of its own, so nothing typed elsewhere can act as formatting or a link. */
+export async function tellTelegram(env: Env, db: Db, userId: string, parts: Part[], photo?: Blob): Promise<boolean> {
   const b = await botOf(env, db, userId);
   if (!b?.s.chat) return false;
-  const r = await fetch(`https://api.telegram.org/bot${b.s.token}/sendMessage`, {
-    method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10_000), headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ chat_id: b.s.chat, text: `${m.title}\n${m.body}`, entities: [{ type: 'bold', offset: 0, length: m.title.length }], link_preview_options: { is_disabled: true }, reply_markup: { inline_keyboard: [[{ text: 'Open Niko', url: APP }]] } }),
-  }).catch(() => null); // never logged: the address holds the bot's token
+  let text = '';
+  const bold = parts.map((p) => { text += text && '\n\n'; const offset = text.length; text += `${p.title}\n${p.body}`; return { type: 'bold', offset, length: p.title.length }; });
+  const keys = { inline_keyboard: [[{ text: 'Open Niko', url: APP }]] }, chat_id = b.s.chat;
+  const send = (what: string, init: RequestInit) => fetch(`https://api.telegram.org/bot${b.s.token}/${what}`, { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(15_000), ...init }).catch(() => null); // never logged: the address holds the bot's token
+  let r: Response | null = null;
+  if (photo && text.length <= CAPTION_MAX) {
+    const form = new FormData();
+    for (const [k, v] of Object.entries({ chat_id, caption: text, caption_entities: JSON.stringify(bold), reply_markup: JSON.stringify(keys) })) form.set(k, v);
+    form.set('photo', photo, 'card.jpg');
+    r = await send('sendPhoto', { body: form });
+    if (!r) { console.warn('telegram: no answer'); return false; }
+  }
+  // Without a picture, or when Telegram wouldn't take it: the words alone.
+  if (!r || r.status === 400) r = await send('sendMessage', { headers: { 'content-type': 'application/json' }, body: JSON.stringify({ chat_id, text, entities: bold, link_preview_options: { is_disabled: true }, reply_markup: keys }) });
   if (r?.ok) return true;
   const why = String((await r?.json<{ description?: string }>().catch(() => null))?.description ?? '');
   console.warn(`telegram: ${r?.status ?? 'no answer'}`);

@@ -16,7 +16,7 @@ import { appsFor, homeLinkOn, text } from '../studio';
 import { readPass } from '../mcpTools';
 import { linkZyra, stopChanges, unlinkZyra, zyraLink, zyraOf, ZyraProblem } from '../zyra';
 import { resumeZyra, runZyra, zyraPass } from '../zyraChange';
-import { AppProblem, drawCard, linkLook, lookLinks, looksInto, unlinkLook } from '../look';
+import { AppProblem, cardImage, drawCard, linkLook, lookLinks, looksInto, unlinkLook } from '../look';
 import { linkZia, runZia, unlinkZia, ziaChanges, ziaLink, ziaOf } from '../zia';
 import { iroriOf, runIrori } from '../irori';
 import { askHome, endLine } from '../homeLine';
@@ -179,8 +179,8 @@ superior.get('/logo/:slug', async (c) => {
 // A card's picture from Astro, passed on like the logos: the page is cross-origin isolated, so it shows only what Niko serves.
 superior.get('/card/:file{astro(?:_marseille)?-[a-z0-9-]{2,42}\\.jpg}', async (c) => {
   const [, deck, file] = /^(astro(?:_marseille)?)-(.+)$/.exec(c.req.param('file'))!;
-  const r = await fetch(`${new URL(LOOK.astro!.api).origin}/cards/${deck}/${file}`, { redirect: 'manual', signal: AbortSignal.timeout(8000), cf: { cacheEverything: true, cacheTtl: 86400 } } as RequestInit).catch(() => null);
-  if (!r?.ok || r.headers.get('content-type')?.split(';')[0] !== 'image/jpeg') return c.body(null, 404);
+  const r = await cardImage(deck!, file!);
+  if (!r) return c.body(null, 404);
   return new Response(r.body, { headers: { 'content-type': 'image/jpeg', 'x-content-type-options': 'nosniff', 'cache-control': 'private, max-age=86400' } });
 });
 
@@ -330,7 +330,7 @@ superior.get('/home', async (c) => {
 
 // ---------------------------------------------------------------- Activity: this person's own entries, in plain words
 const SAID: Record<string, string> = {
-  'superior.open': 'Opened', 'superior.app_on': 'Switched on', 'superior.app_off': 'Switched off', 'superior.app_linked': 'Let Niko read', 'superior.app_unlinked': 'Stopped Niko reading', 'superior.private_on': 'Let the AI read private things from', 'superior.private_off': 'Kept from the AI: private things from', 'superior.changes_on': 'Let Niko prepare changes in', 'superior.changes_off': 'Stopped Niko changing', 'superior.shift_moved': 'You moved a shift in', 'superior.shift_added': 'You added a shift in', 'superior.changed': 'You made a change in', 'superior.card_drawn': 'You drew today’s card in', 'superior.read': 'Looked something up in', 'superior.watch': 'Checked what’s coming up in', 'superior.alerts_on': 'Turned on alerts on a device', 'superior.alerts_off': 'Turned off alerts on a device', 'superior.telegram_on': 'Linked your Telegram chat for updates', 'superior.telegram_off': 'Stopped updates on Telegram', 'superior.kept': 'Kept a note from Niko', 'superior.declined': 'Turned down a note from Niko',
+  'superior.open': 'Opened', 'superior.app_on': 'Switched on', 'superior.app_off': 'Switched off', 'superior.app_linked': 'Let Niko read', 'superior.app_unlinked': 'Stopped Niko reading', 'superior.private_on': 'Let the AI read private things from', 'superior.private_off': 'Kept from the AI: private things from', 'superior.changes_on': 'Let Niko prepare changes in', 'superior.changes_off': 'Stopped Niko changing', 'superior.shift_moved': 'You moved a shift in', 'superior.shift_added': 'You added a shift in', 'superior.changed': 'You made a change in', 'superior.card_drawn': 'You drew today’s card in', 'superior.card_for_you': 'Niko drew today’s card for you in', 'superior.read': 'Looked something up in', 'superior.watch': 'Checked what’s coming up in', 'superior.alerts_on': 'Turned on alerts on a device', 'superior.alerts_off': 'Turned off alerts on a device', 'superior.telegram_on': 'Linked your Telegram chat for updates', 'superior.telegram_off': 'Stopped updates on Telegram', 'superior.kept': 'Kept a note from Niko', 'superior.declined': 'Turned down a note from Niko',
   'superior.follows': 'Followed your Nikos again for a setting', 'superior.linked': 'Linked Niko', 'superior.unlinked': 'Ended the link with Niko', 'superior.home_linked': 'Linked Niko at home', 'superior.home_unlinked': 'Ended the link with Niko at home', 'signup.joined': 'Joined Superior Niko', 'invite.accepted': 'Joined from an invite',
 };
 superior.get('/activity', async (c) => {
