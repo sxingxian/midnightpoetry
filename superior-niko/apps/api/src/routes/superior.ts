@@ -1,12 +1,12 @@
 // Superior Niko's own screens: Apps, Mind, Access and Activity. Mounted under /api/superior, after sign-in and the plan check.
 import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
-import { auditLog, chatTurns, connections, homeNikos, linkedApps, linkedNikos, mcpDone, users } from '@niko/db';
-import { LOOK, normalizeCode, searchWords } from '@niko/shared';
+import { auditLog, chatTurns, connections, homeNikos, linkedApps, linkedNikos, mcpDone, takenSettings, users } from '@niko/db';
+import { LOOK, normalizeCode, searchWords, TAKEN, type Taken } from '@niko/shared';
 import { isSuperior, type AppEnv } from '../env';
 import { KnError } from '../knowledge';
 import { listLearned, saveNote } from '../learned';
-import { seal, unseal } from '../lib/crypto';
+import { lentKey, seal, unseal } from '../lib/crypto';
 import { audit, tooMany } from '../lib/session';
 import { offFor } from '../access';
 import { BrainFail, noAnswerMessage, think } from '../brains';
@@ -22,6 +22,7 @@ import { iroriOf, runIrori } from '../irori';
 import { askHome, endLine } from '../homeLine';
 import { alerts } from './alerts';
 import { homeCode, homeOf, homeOffers } from './home';
+import { followAgain, keepLent, lentFrom, newsSeen, takenPage, type Lent } from '../taken';
 import { notesStore, syncNotes } from './knowledge';
 
 type C = Context<AppEnv>;
@@ -36,9 +37,12 @@ const linkOf = async (c: C) => (await c.get('db').select().from(linkedNikos).whe
 
 superior.get('/', async (c) => {
   const [apps, l, h, z, zia, looks, [own]] = await Promise.all([mine(c), linkOf(c), homeOf(c), zyraLink(c.get('db'), c.get('user').id), ziaLink(c.get('db'), c.get('user').id), lookLinks(c.get('db'), c.get('user').id), c.get('db').select({ n: count() }).from(connections).where(eq(connections.userId, c.get('user').id))]);
+  // The settings of the linked Niko are looked at again every few minutes while the app is in use, without holding this up.
+  if (l && canLink(c) && Date.now() - (l.settingsAt?.getTime() ?? 0) > 3 * 60_000) c.executionCtx.waitUntil(pullSettings(c, l).catch((e) => console.warn('settings from niko:', String(e?.message ?? e))));
+  const [news] = await c.get('db').select({ n: takenSettings.news }).from(takenSettings).where(eq(takenSettings.userId, c.get('user').id)).limit(1);
   const stories = storiesOf(apps), reads = (a: { slug: string }) => (a.slug === zyraOf(apps)?.slug ? { linked: !!z, until: z?.expiresAt ?? null, changes: !!z?.changes }
     : a.slug === ziaOf(apps)?.slug ? { linked: !!zia, until: null, changes: !!zia?.changes } : a.slug === iroriOf(apps)?.slug ? { linked: !!h?.tokenHash, until: null, changes: false } : looksInto(apps, a.slug) ? { linked: looks.some((x) => x.slug === a.slug), until: null, changes: false, ...(LOOK[a.slug]!.asks.some((x) => x.private) ? { privateAi: looks.find((x) => x.slug === a.slug)?.privateAi ?? null } : {}) } : null);
-  return c.json({ apps: apps.map(({ logo, since, ...a }) => ({ ...a, logo: !!logo, fresh: Date.now() - since < 7 * 86400_000, reads: reads(a), stories: a.slug === stories?.slug })), linked: !!l, home: !!h?.tokenHash, canLink: canLink(c), connected: !!own?.n });
+  return c.json({ apps: apps.map(({ logo, since, ...a }) => ({ ...a, logo: !!logo, fresh: Date.now() - since < 7 * 86400_000, reads: reads(a), stories: a.slug === stories?.slug })), linked: !!l, home: !!h?.tokenHash, canLink: canLink(c), connected: !!own?.n, news: news?.n ?? [] });
 });
 superior.post('/apps/:slug', async (c) => {
   const b = await c.req.json<{ on?: unknown }>().catch(() => ({} as { on?: unknown })), slug = c.req.param('slug');
@@ -193,6 +197,17 @@ async function askNiko(c: C, path: string, init: { method?: string; token?: stri
   if (!r || r.status === 429 || r.status >= 500) throw new LinkProblem('Niko didn’t answer. Try again in a moment.');
   return { status: r.status, json: await r.json().catch(() => ({})) };
 }
+const linkGone = async (c: C, userId: string) => { await c.get('db').delete(linkedNikos).where(eq(linkedNikos.userId, userId)); await keepLent(c.env, c.get('db'), userId, 'niko', null); };
+/** Looks whether the linked Niko's settings changed, and follows them. A link made before settings were shared has none. */
+async function pullSettings(c: C, l: { userId: string; token: string; settingsV: string | null }) {
+  const db = c.get('db'), token = (await unseal<string>(c.env.ENCRYPTION_KEY, l.token)) ?? '';
+  const r = await askNiko(c, `/settings?v=${encodeURIComponent(l.settingsV ?? '')}`, { token });
+  if (r.status === 401) return linkGone(c, l.userId);
+  const lent = r.status === 200 && r.json.sealed ? await unseal<Lent>(await lentKey(c.env.LINK_SECRET!, token), r.json.sealed).catch(() => null) : null;
+  // Only while this is still the link they came through.
+  const [still] = await db.update(linkedNikos).set({ settingsAt: new Date(), ...(lent ? { settingsV: String(r.json.v) } : {}) }).where(and(eq(linkedNikos.userId, l.userId), eq(linkedNikos.token, l.token))).returning({ u: linkedNikos.userId });
+  if (still && lent) await keepLent(c.env, db, l.userId, 'niko', lentFrom(lent));
+}
 /** The notes the linked Niko has that this person hasn't answered yet. Read fresh each time; nothing is kept until they say so. */
 async function offers(c: C): Promise<{ linked: boolean; mode: 'learn' | 'ask'; problem: string | null; items: Offer[] }> {
   const l = await linkOf(c);
@@ -200,7 +215,7 @@ async function offers(c: C): Promise<{ linked: boolean; mode: 'learn' | 'ask'; p
   const mode = l.mode === 'ask' ? 'ask' as const : 'learn' as const;
   try {
     const r = await askNiko(c, '/notes', { token: (await unseal<string>(c.env.ENCRYPTION_KEY, l.token)) ?? '' });
-    if (r.status === 401) { await c.get('db').delete(linkedNikos).where(eq(linkedNikos.userId, l.userId)); return { linked: false, mode, problem: 'The link was ended in Niko.', items: [] }; }
+    if (r.status === 401) { await linkGone(c, l.userId); return { linked: false, mode, problem: 'The link was ended in Niko.', items: [] }; }
     if (r.status !== 200) throw new LinkProblem('Niko didn’t answer. Try again in a moment.');
     const problem = r.json.place === 'device' ? 'Your Niko keeps its notes on your device, so they can’t be read here.' : r.json.place === 'paused' ? 'Your Niko has no time left, so its notes can’t be read right now.' : null;
     return { linked: true, mode, problem, items: (Array.isArray(r.json.items) ? r.json.items as Offer[] : []).filter((o) => !l.answered.includes(o.id)) };
@@ -256,7 +271,9 @@ superior.post('/link', async (c) => {
     if (r.status !== 200 || typeof r.json.token !== 'string') return c.json({ error: r.status === 400 ? String(r.json.error) : 'Niko didn’t accept the link.' }, 400);
     const token = await seal(c.env.ENCRYPTION_KEY, r.json.token);
     // Linking again keeps what was already answered.
-    await c.get('db').insert(linkedNikos).values({ userId: u.id, token }).onConflictDoUpdate({ target: linkedNikos.userId, set: { token, linkedAt: new Date() } });
+    await c.get('db').insert(linkedNikos).values({ userId: u.id, token }).onConflictDoUpdate({ target: linkedNikos.userId, set: { token, linkedAt: new Date(), settingsV: null, settingsAt: null } });
+    // Followed right away; if Niko is slow just now, the next visit does it.
+    await pullSettings(c, { userId: u.id, token, settingsV: null }).catch((e) => console.warn('settings from niko:', String(e?.message ?? e)));
   } catch (e) { if (e instanceof LinkProblem) return c.json({ error: e.message }, 503); throw e; }
   await audit(c, 'superior.linked', {}, u.id);
   return c.json({ ok: true });
@@ -273,10 +290,24 @@ superior.delete('/link', async (c) => {
     const token = await unseal<string>(c.env.ENCRYPTION_KEY, l.token).catch(() => null);
     // Ended here whatever Niko answers; the token is gone, so nothing can read with it again.
     if (token) await askNiko(c, '/end', { method: 'POST', token }).catch((e) => console.warn('link end:', String(e?.message ?? e)));
-    await c.get('db').delete(linkedNikos).where(eq(linkedNikos.userId, u.id));
+    await linkGone(c, u.id);
     await audit(c, 'superior.unlinked', {}, u.id);
   }
   return c.json({ ok: true });
+});
+
+// The settings that follow the linked Nikos, where each comes from, and going back to following after changing one here.
+superior.get('/settings', async (c) => {
+  const page = await takenPage(c.env, c.get('db'), c.get('user').id);
+  if (page.news.length) await newsSeen(c.get('db'), c.get('user').id);
+  return c.json(page, 200, { 'cache-control': 'no-store' });
+});
+superior.put('/settings', async (c) => {
+  const b = await c.req.json<{ follow?: unknown }>().catch(() => ({} as { follow?: unknown })), u = c.get('user');
+  if (!TAKEN.includes(b.follow as Taken)) return c.json({ error: 'Choose a setting.' }, 400);
+  await followAgain(c.env, c.get('db'), u.id, b.follow as Taken);
+  await audit(c, 'superior.follows', { setting: b.follow as string }, u.id);
+  return c.json(await takenPage(c.env, c.get('db'), u.id), 200, { 'cache-control': 'no-store' });
 });
 
 // Niko at home: a code to type into irori, and the end of the link (its hub's next call is refused, so it stops too).
@@ -285,6 +316,7 @@ superior.delete('/home', async (c) => {
   const u = c.get('user');
   const gone = await c.get('db').delete(homeNikos).where(eq(homeNikos.userId, u.id)).returning({ t: homeNikos.tokenHash });
   await endLine(c.env, u.id);
+  await keepLent(c.env, c.get('db'), u.id, 'home', null);
   if (gone[0]?.t) { await c.get('db').delete(chatTurns).where(eq(chatTurns.userId, u.id)); await audit(c, 'superior.home_unlinked', {}, u.id); }
   return c.json({ ok: true });
 });
@@ -299,7 +331,7 @@ superior.get('/home', async (c) => {
 // ---------------------------------------------------------------- Activity: this person's own entries, in plain words
 const SAID: Record<string, string> = {
   'superior.open': 'Opened', 'superior.app_on': 'Switched on', 'superior.app_off': 'Switched off', 'superior.app_linked': 'Let Niko read', 'superior.app_unlinked': 'Stopped Niko reading', 'superior.private_on': 'Let the AI read private things from', 'superior.private_off': 'Kept from the AI: private things from', 'superior.changes_on': 'Let Niko prepare changes in', 'superior.changes_off': 'Stopped Niko changing', 'superior.shift_moved': 'You moved a shift in', 'superior.shift_added': 'You added a shift in', 'superior.changed': 'You made a change in', 'superior.card_drawn': 'You drew today’s card in', 'superior.card_for_you': 'Niko drew today’s card for you in', 'superior.read': 'Looked something up in', 'superior.watch': 'Checked what’s coming up in', 'superior.alerts_on': 'Turned on alerts on a device', 'superior.alerts_off': 'Turned off alerts on a device', 'superior.telegram_on': 'Linked your Telegram chat for updates', 'superior.telegram_off': 'Stopped updates on Telegram', 'superior.kept': 'Kept a note from Niko', 'superior.declined': 'Turned down a note from Niko',
-  'superior.linked': 'Linked Niko', 'superior.unlinked': 'Ended the link with Niko', 'superior.home_linked': 'Linked Niko at home', 'superior.home_unlinked': 'Ended the link with Niko at home', 'signup.joined': 'Joined Superior Niko', 'invite.accepted': 'Joined from an invite',
+  'superior.follows': 'Followed your Nikos again for a setting', 'superior.linked': 'Linked Niko', 'superior.unlinked': 'Ended the link with Niko', 'superior.home_linked': 'Linked Niko at home', 'superior.home_unlinked': 'Ended the link with Niko at home', 'signup.joined': 'Joined Superior Niko', 'invite.accepted': 'Joined from an invite',
 };
 superior.get('/activity', async (c) => {
   const [rows, apps] = await Promise.all([

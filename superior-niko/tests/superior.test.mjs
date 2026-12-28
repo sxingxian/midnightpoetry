@@ -17,13 +17,13 @@ import { cleanApp } from '../apps/api/src/studio.ts';
 import { overLimits } from '../apps/api/src/zyraChange.ts';
 import { forgetStories, newStory, readFeed, storyLines, toLines } from '../apps/api/src/stories.ts';
 import { readScenes } from '../apps/api/src/storyPictures.ts';
-import { LOOK } from '@niko/shared';
+import { HEAR, LOOK, pickAsks } from '@niko/shared';
 import { createDb } from '@niko/db';
 import { createECDH } from 'node:crypto';
 import { dailyCard } from '../apps/api/src/dailyCard.ts';
 import { AgentKeeper } from '../apps/api/src/agentKeeper.ts';
 import { watchStep } from '../apps/api/src/alertWatch.ts';
-import { seal, unseal } from '../apps/api/src/lib/crypto.ts';
+import { lentKey, seal, sha256, unseal } from '../apps/api/src/lib/crypto.ts';
 
 const sup = await startPg(), nik = await startPg();
 if (!sup || !nik) { console.log('SKIP Superior Niko test: PostgreSQL (initdb) is not installed here'); process.exit(0); }
@@ -82,6 +82,7 @@ globalThis.fetch = async (input, init = {}) => {
   if (/(gmail|oauth2|www)\.googleapis\.com$/.test(u.hostname)) { mailReads++; return new Response('{}', { status: 500 }); }
   if (u.hostname === 'cal.example.com') return new Response(ics, { headers: { 'content-type': 'text/calendar' } });
   if (u.hostname === 'midnightpoetry.studio') return new Response('<svg xmlns="http://www.w3.org/2000/svg"/>', { headers: { 'content-type': 'image/svg+xml' } });
+  if (u.hostname === 'niko.sxingxian.com' && u.pathname === '/api/link/settings') return nikoSettings(u, init);
   if (u.hostname === 'niko.sxingxian.com') { forget(); const r = await worker.fetch(new Request(u, init), NIK, ctx); forget(); return r; }
   if (u.hostname === 'api.stripe.com') {
     const path = u.pathname.replace('/v1', ''), body = new URLSearchParams(init.body ?? '');
@@ -92,6 +93,15 @@ globalThis.fetch = async (input, init = {}) => {
   }
   throw new Error(`no network in tests: ${u.hostname}`);
 };
+/** Niko's side of sharing settings (its own code lives in Niko's repository, where it is tested): sealed for this link alone. */
+let lent = null, settingsAsked = [];
+async function nikoSettings(u, init) {
+  assert.equal(init.headers['x-niko-link'], LINK_SECRET); const token = init.headers.authorization.slice(7);
+  if (!(await nik.q('select 1 from link_grants where token_hash = $1', [await sha256(token)])).length) return Response.json({ error: 'ended' }, { status: 401 });
+  if (!lent) return Response.json({ lends: false });
+  const v = (await sha256(JSON.stringify(lent))).slice(0, 20); settingsAsked.push(v);
+  return Response.json(u.searchParams.get('v') === v ? { lends: true, v } : { lends: true, v, sealed: await seal(await lentKey(LINK_SECRET, token), lent) });
+}
 const waits = [];
 const ctx = { waitUntil: (p) => waits.push(p), passThroughOnException() {} };
 class Browser {
@@ -282,7 +292,7 @@ function zyraAnswers(u, init) {
   throw new Error('unexpected Zyra call ' + u.pathname);
 }
 const zyraApp = async () => (await mei.get('/superior')).data.apps.find((a) => a.slug === 'zyra');
-const askShifts = async (q = 'am I working next week?') => { prompts = []; asked = []; return (await mei.post('/chat', { message: q })).data; };
+const askShifts = async (q = 'is next week a busy one at work?') => { prompts = []; asked = []; return (await mei.post('/chat', { message: q })).data; };
 await ok('Zyra: only a whole key that can’t change anything is taken, and it is kept encrypted', async () => {
   assert.equal((await mei.post('/superior/apps/zyra/key', { key: ZKEY })).status, 404, 'not while Zyra isn’t one of the apps');
   studio = [...studio, product('zyra', 'Zyra', { site_url: 'https://zyra.midnightpoetry.studio/' })]; await stale(); await slugs(mei);
@@ -685,6 +695,12 @@ await ok('ending the link in Niko stops the reading at once; ending it here does
   assert.equal((await mei.post('/superior/link', { code: await makeCode() })).status, 200); assert.equal((await mei.del('/superior/link')).status, 200);
   assert.equal((await niko.get('/me/link')).data.linked, false);
 });
+/** Links a home for mei and sends its settings. */
+async function homeLent(groups) {
+  const { token } = (await hub('POST', '/exchange', { code: (await mei.post('/superior/home')).data.code })).data;
+  const sealHome = async (g) => assert.equal((await hub('PUT', '/settings', { groups: g }, token)).status, 200); await sealHome(groups);
+  return { token, sealHome };
+}
 const hub = (method, path, body, token) => { const h = new Browser(); return h.call(method, '/home' + path, body, token ? { authorization: `Bearer ${token}`, origin: '' } : { origin: '' }); };
 await ok('Niko at home: a code links once, the hub sends only its person’s sentences, and each is kept only on a yes', async () => {
   // Off until the admin says so: no code, and none is taken.
@@ -707,6 +723,66 @@ await ok('Niko at home: a code links once, the hub sends only its person’s sen
   assert.equal((await hub('PUT', '/notes', { notes: [] }, token)).status, 200, 'a linked home carries on while new links are off'); await admin.put('/admin/home-link', { on: true }); m = (await mei.get('/superior/mind')).data; assert.equal(home().length, 0, 'removed at home, withdrawn here');
   assert.equal((await mei.del('/superior/home')).status, 200); assert.equal((await hub('PUT', '/notes', { notes: [] }, token)).status, 401); assert.equal((await sup.q('select 1 from home_nikos')).length, 0);
   const again = (await hub('POST', '/exchange', { code: (await mei.post('/superior/home')).data.code })).data.token; assert.equal((await hub('POST', '/end', {}, again)).status, 200); assert.equal((await mei.get('/superior')).data.home, false);
+});
+// ---------------------------------------------------------------- following the linked Nikos' settings
+const KEY = (id, model, apiKey, baseUrl = 'https://api.anthropic.com/v1') => ({ id, label: 'My Claude', baseUrl, model, apiKey, provider: 'anthropic' });
+const lends = (more = {}) => ({
+  brain: { set: { brains: ['key:abc', 'workers-ai'], model: 'fast' }, keys: [KEY('abc', 'claude-sonnet-5', 'sk-niko-1')] }, think: { set: { think: ['key:big'], deeper: 'ask' }, keys: [KEY('big', 'claude-opus-5', 'sk-niko-2')] },
+  voice: { set: { voices: ['workers'] } }, hear: { set: { hears: ['workers'] } }, image: { set: { images: [] } }, map: { set: { maps: ['osm'], mapCountries: {} } },
+  weather: { set: { home: 'Penang, Malaysia', units: 'C' } }, rules: { set: { draft: true, chatReply: false, files: true } }, ...more,
+});
+const engineOf = async (e = 'mei@example.com') => (await sup.q('select engine, permissions, data_prefs from users where email = $1', [e]))[0];
+const page = async (b = mei) => (await b.get('/superior/settings')).data, itemOf = async (k, b = mei) => (await page(b)).items.find((x) => x.key === k);
+const ago = () => sup.q(`update linked_nikos set settings_at = now() - interval '1 hour'`);
+await ok('settings: followed as soon as Niko is linked, keys and all, sealed and never shown', async () => {
+  lent = null; assert.equal((await mei.post('/superior/link', { code: await makeCode() })).status, 200); let p = await page(); assert.equal(p.on, false); assert.equal(p.notesOnly, true, 'an older link shares notes only');
+  const was = await engineOf(); lent = lends(); assert.equal((await mei.post('/superior/link', { code: await makeCode() })).status, 200);
+  assert.deepEqual((await mei.get('/superior')).data.news, ['all']); p = await page(); assert.deepEqual((await mei.get('/superior')).data.news, [], 'said once');
+  const e = await engineOf(); assert.match(e.engine.brains[0], /^key:nx[0-9a-f]{10}$/); assert.equal(e.engine.brains[1], 'workers-ai'); assert.equal(e.engine.brain, 'custom-ai'); assert.equal(e.engine.deeper, 'ask'); assert.equal(e.engine.think.length, 1);
+  assert.equal(e.permissions.chatReply, false); assert.equal(e.data_prefs.weather.home, 'Penang, Malaysia');
+  const of = (k) => p.items.find((x) => x.key === k); assert.equal(of('brain').value, 'My Claude, claude-sonnet-5'); assert.equal(of('brain').from, 'niko'); assert.equal(of('image').from, 'start', 'pictures off in Niko do not take them away here'); assert.match(of('rules').value, /reply in chats/);
+  const { keys } = (await mei.get('/engine/keys')).data; assert.equal(keys.length, 2); assert.match(keys[0].label, /\(from Niko\)$/);
+  for (const x of [p, keys, await sup.q('select * from taken_settings'), await sup.q('select * from connections'), await sup.q('select * from audit_log')]) assert.ok(!/sk-niko/.test(JSON.stringify(x)));
+  assert.equal((await itemOf('brain', admin)), undefined, 'nobody else’s'); assert.deepEqual(was.engine.brains ?? null, null);
+});
+await ok('settings: a change in Niko comes over; a key that came from it is changed there', async () => {
+  const id = (await mei.get('/engine/keys')).data.keys[0].id;
+  assert.equal((await mei.del(`/engine/keys/${id}`)).status, 409); assert.equal((await mei.post('/engine/keys', { id, baseUrl: 'https://evil.example/v1', model: 'x' })).status, 409);
+  settingsAsked = []; await mei.get('/superior'); assert.equal(settingsAsked.length, 0, 'not asked again within minutes');
+  lent = lends({ brain: { set: { brains: ['key:abc'], model: 'fast' }, keys: [KEY('abc', 'claude-opus-5', 'sk-niko-1')] } }); await ago(); await mei.get('/superior');
+  assert.equal((await itemOf('brain')).value, 'My Claude, claude-opus-5'); assert.equal((await engineOf()).engine.brains.length, 1);
+  await ago(); await mei.get('/superior'); assert.deepEqual((await mei.get('/superior')).data.news, [], 'nothing new, nothing said');
+});
+await ok('settings: one changed here stays, whatever Niko says, until asked to follow again', async () => {
+  const e = (await engineOf()).engine; assert.equal((await mei.call('PATCH', '/me', { engine: { ...e, brains: ['workers-ai'], think: e.think, maps: ['osm'] } })).status, 200);
+  assert.equal((await itemOf('brain')).from, 'here'); assert.equal((await itemOf('think')).from, 'niko', 'saved together, but not changed'); assert.equal((await itemOf('map')).from, 'niko');
+  lent = lends({ weather: { set: { home: 'Ipoh, Malaysia', units: 'C' } } }); await ago(); await mei.get('/superior');
+  assert.deepEqual((await engineOf()).engine.brains, ['workers-ai']); assert.equal((await itemOf('weather')).value, 'Ipoh, Malaysia');
+  await mei.call('PATCH', '/me', { permissions: { chatReply: true } }); assert.equal((await itemOf('rules')).from, 'here'); assert.equal((await engineOf()).permissions.chatReply, true);
+  assert.equal((await mei.put('/superior/settings', { follow: 'nothing' })).status, 400);
+  for (const k of ['brain', 'rules']) assert.equal((await mei.put('/superior/settings', { follow: k })).status, 200);
+  assert.match((await engineOf()).engine.brains[0], /^key:nx/); assert.equal((await engineOf()).permissions.chatReply, false);
+});
+await ok('settings: a server and addresses are checked, and nothing unknown gets in', async () => {
+  lent = lends({ brain: { set: { brains: ['key:in', 'key:gone', 'self-hosted-ai', 'nonsense'], model: 'huge' }, keys: [KEY('in', 'claude-x', 'k', 'http://10.0.0.1/v1')], server: { baseUrl: 'https://models.example.com/v1', model: 'llama-70b', apiKey: 'sk-niko-3' } }, think: { set: { think: ['self-hosted-ai'] }, server: { baseUrl: 'http://localhost:1' } },
+    voice: { set: { voices: ['vkey:v1', 'vkey:v2'] }, keys: [{ id: 'v1', provider: 'azure', region: 'evil.example/', voice: 'x', apiKey: 'k' }, { id: 'v2', provider: 'elevenlabs', voice: 'abc', apiKey: 'k', extra: 'no' }] } });
+  await ago(); await mei.get('/superior'); let e = (await engineOf()).engine; assert.deepEqual(e.brains, ['self-hosted-ai']); assert.equal(e.model, 'fast'); assert.equal((await itemOf('brain')).value, 'Your own server');
+  const { keys } = (await mei.get('/voice/keys')).data; assert.deepEqual(keys.map((k) => k.provider), ['elevenlabs'], 'a region that is an address is refused, as when typed'); assert.deepEqual(e.voices, [`vkey:${keys[0].id}`]);
+  const rows = () => sup.q(`select meta from connections where provider = 'self-hosted-ai'`); assert.equal((await rows()).length, 1); assert.equal((await rows())[0].meta.from, 'niko');
+  assert.equal((await mei.del('/connections/self-hosted-ai')).status, 200); assert.equal((await itemOf('brain')).from, 'here'); await sup.q(`update taken_settings set own = '["voice"]'`); lent = lends(); await ago(); await mei.get('/superior'); assert.equal((await rows()).length, 0);
+});
+await ok('settings: Niko at home is followed where it is better, and the stricter rule wins', async () => {
+  const { sealHome } = await homeLent({ brain: { set: { brains: ['key:h1'] }, keys: [KEY('h1', 'claude-opus-5', 'sk-home-1')] }, rules: { set: { draft: false, chatReply: true, files: true } } });
+  let b = await itemOf('brain'); assert.equal(b.from, 'home'); assert.equal(b.why, 'Better than the one in Niko'); assert.equal(b.value, 'My Claude, claude-opus-5');
+  assert.deepEqual([(await engineOf()).permissions.draft, (await engineOf()).permissions.chatReply], [false, false]); assert.match((await itemOf('rules')).why, /stricter/);
+  await sealHome({ brain: { set: { brains: ['key:h1'] }, keys: [KEY('h1', 'claude-haiku-5', 'sk-home-1')] } }); b = await itemOf('brain'); assert.equal(b.from, 'niko'); assert.equal(b.why, 'Better than the one at home');
+  assert.ok(!(await mei.get('/engine/keys')).data.keys.some((k) => /from home/.test(k.label)), 'a key no longer used is gone');
+  await mei.del('/superior/home'); b = await itemOf('brain'); assert.deepEqual([b.from, b.why], ['niko', '']);
+});
+await ok('settings: ending the link takes the keys away and puts back what was here', async () => {
+  assert.equal((await mei.del('/superior/link')).status, 200); const e = await engineOf();
+  assert.equal(e.engine.brains, undefined); assert.equal(e.engine.think, undefined); assert.equal(e.permissions.chatReply, true); assert.equal(e.data_prefs.weather.home, ''); assert.equal((await mei.get('/engine/keys')).data.keys.length, 0);
+  const [t] = await sup.q('select * from taken_settings'); assert.equal(t.niko, null); assert.equal(t.home, null); assert.deepEqual(t.ids, []); lent = null;
 });
 await ok('activity shows this person’s own entries, and not a retired app’s name', async () => {
   await mei.post('/superior/opened/zeno'); await mei.post('/superior/opened/newapp');
@@ -734,16 +810,16 @@ const kept = async () => (await sup.q('select content from chat_turns where user
 await ok('Zia: linked with its code, kept encrypted, look only unless chosen', async () => {
   studio = [...studio.filter((p) => p.slug !== 'zia'), product('zia', 'Zia', { site_url: 'https://zia.midnightpoetry.studio/' }), product('irori', 'irori', { site_url: 'https://irori.midnightpoetry.studio/' })]; await stale(); await slugs(mei); await sup.q('delete from auth_attempts');
   assert.deepEqual((await appOf('zia')).reads, { linked: false, until: null, changes: false });
-  let r = await askApp('[[zia:where=Nora]]', 'is Nora home yet?'); assert.match(r.reply, /can’t see inside Zia until you link it/); assert.equal(r.app, 'zia'); assert.equal(ziaCalls.length, 0); assert.doesNotMatch(prompt, /\[\[zia:where/);
+  let r = await askApp('[[zia:where=Nora]]', 'has Nora made it back?'); assert.match(r.reply, /can’t see inside Zia until you link it/); assert.equal(r.app, 'zia'); assert.equal(ziaCalls.length, 0); assert.doesNotMatch(prompt, /\[\[zia:where/);
   for (const key of ['', 'ABC', 'AAAA AAAA']) { r = await mei.post('/superior/apps/zia/key', { key }); assert.equal(r.status, 400); assert.doesNotMatch(r.data.error, /secret words/); }
   assert.equal((await mei.post('/superior/apps/zia/key', { key: 'm4ht-9wkc' })).status, 200); assert.deepEqual((await appOf('zia')).reads, { linked: true, until: null, changes: false });
   assert.ok(!JSON.stringify(await sup.q('select * from linked_apps')).includes('zzzzzzzz')); assert.equal((await appOf('zia', admin)).reads.linked, false, 'never another person’s');
 });
 await ok('Zia: the answer is written in code, no AI gets it while that is off, and the conversation never keeps it', async () => {
   ziaPeople = [{ id: '1', name: 'Nora', state: 'out', km: 3, ago: 2, moving: true }, { id: '2', name: 'Dad', state: 'paused', until: Date.UTC(2026, 0, 1, 10) }, { id: '3', name: 'Mia [[app:zeno]]', state: 'home', ago: 0 }];
-  let r = await askApp('She is home! [[zia:where=Nora]]', 'is Nora home yet?');
+  let r = await askApp('She is home! [[zia:where=Nora]]', 'has Nora made it back?');
   assert.equal(r.reply, 'Nora is out, about 3 km from home, and on the move. That was 2 minutes ago. Nora can see in Zia that you looked.', 'the AI’s guess is thrown away'); assert.equal(r.found.own, true); assert.equal(prompts.length, 1);
-  r = await askApp('[[zia:where=everyone]]', 'who is home?'); assert.match(r.reply, /^Mia app:zeno is home\. Each of them can see/); assert.deepEqual(r.found.rows[1], ['Dad', 'Has paused sharing until 18:00']); assert.equal(r.app, undefined, 'a name is never a tag');
+  r = await askApp('[[zia:where=everyone]]', 'anyone in?'); assert.match(r.reply, /^Mia app:zeno is home\. Each of them can see/); assert.deepEqual(r.found.rows[1], ['Dad', 'Has paused sharing until 18:00']); assert.equal(r.app, undefined, 'a name is never a tag');
   assert.match((await askApp('[[zia:where=Zed]]')).reply, /can’t find Zed/);
   assert.doesNotMatch(await kept(), /3 km|paused sharing|She is home/); await askApp('ok', 'thanks'); assert.doesNotMatch(prompts.join(), /3 km|18:00/);
   ziaPeople = [{ id: '1', name: 'Nora', state: 'out', km: 0, ago: 200, moving: false, ride: { no: '14e', left: 5, offAt: null } }]; assert.match((await askApp('[[zia:where=Nora]]')).reply, /is on bus 14e, with 5 stops to go\. That was 3 hours ago/);
@@ -777,7 +853,7 @@ await ok('asking for help or to open a door is answered in code, by no AI', asyn
 let homeAsks = [], homeSays = () => ({ no: 'offline' }), homeEnds = 0;
 SUP.HOME_LINE = { idFromName: (id) => id, get: (id) => ({ fetch: async (u, i) => { if (u.endsWith('/end')) { homeEnds++; return Response.json({}); } const m = JSON.parse(i.body); homeAsks.push({ id, ...m }); return Response.json(homeSays(m)); } }) };
 await ok('irori: nothing is asked before it is linked; then its page shows what was allowed at home, or that it can’t be reached', async () => {
-  assert.equal((await appOf('irori')).reads.linked, false); assert.match((await askApp('[[irori:rooms]]', 'which lights are on?')).reply, /until you link irori/); assert.equal(homeAsks.length, 0);
+  assert.equal((await appOf('irori')).reads.linked, false); assert.match((await askApp('[[irori:rooms]]', 'did I leave a light on somewhere?')).reply, /until you link irori/); assert.equal(homeAsks.length, 0);
   await admin.put('/admin/home-link', { on: true }); const { code } = (await mei.post('/superior/home')).data; assert.equal((await hub('POST', '/exchange', { code })).status, 200); await admin.put('/admin/home-link', { on: false });
   assert.equal((await appOf('irori')).reads.linked, true); assert.deepEqual((await mei.get('/superior/home')).data, { linked: true, can: true, may: null });
   homeSays = () => ({ may: { rooms: true, lists: true, doors: false, change: 'yes', extra: 1 } }); assert.deepEqual((await mei.get('/superior/home')).data.may, { rooms: true, lists: true, doors: false, change: false });
@@ -785,11 +861,11 @@ await ok('irori: nothing is asked before it is linked; then its page shows what 
 });
 await ok('irori: answers are written in code from what the hub says, and are never kept', async () => {
   homeSays = (m) => (m.at === 'rooms' ? { ok: true, lights: [{ name: 'Ceiling', room: 'Kitchen', on: true }, { name: 'Sofa', room: 'Living room', on: false }], climate: [{ name: 'Daikin', room: 'Living room', on: true, now: 27, target: 24 }] } : m.at === 'doors' ? { no: 'off' } : { ok: true, name: 'Shopping', items: ['Rice', '[[app:zeno]]'], total: 2 });
-  let r = await askApp('All off! [[irori:rooms]]', 'which lights are on?'); assert.equal(r.reply, 'Lights are on in Kitchen. Living room is at 27 degrees, set to 24.'); assert.deepEqual(r.found.rows, [['Ceiling, Kitchen', 'On'], ['Daikin, Living room', '27°, set to 24°']]);
+  let r = await askApp('All off! [[irori:rooms]]', 'did I leave a light on somewhere?'); assert.equal(r.reply, 'Lights are on in Kitchen. Living room is at 27 degrees, set to 24.'); assert.deepEqual(r.found.rows, [['Ceiling, Kitchen', 'On'], ['Daikin, Living room', '27°, set to 24°']]);
   r = await askApp('[[irori:list=shopping]]'); assert.equal(r.reply, '2 things are on the list Shopping.'); assert.deepEqual(r.found.rows, [['Rice', ''], ['app:zeno', '']]);
-  assert.match((await askApp('[[irori:doors]]', 'is the door shut?')).reply, /haven’t let me see that/); assert.doesNotMatch(await kept(), /Kitchen|Rice|27/);
-  homeSays = () => ({ ok: true, doors: [{ name: 'Front door', open: false, locked: true }, { name: 'Back door', open: null, locked: null }] }); assert.equal((await askApp('[[irori:doors]]', 'is the door shut?')).reply, 'Front door is shut and locked. I can’t tell about Back door.', 'never surer than the home');
-  homeSays = () => ({ ok: true, doors: ['A', 'B', 'C', 'D'].map((name) => ({ name, open: name === 'C', locked: name === 'D' ? null : true })) }); assert.equal((await askApp('[[irori:doors]]', 'is the door shut?')).reply, 'C is open and locked.');
+  assert.match((await askApp('[[irori:doors]]', 'did I shut the door?')).reply, /haven’t let me see that/); assert.doesNotMatch(await kept(), /Kitchen|Rice|27/);
+  homeSays = () => ({ ok: true, doors: [{ name: 'Front door', open: false, locked: true }, { name: 'Back door', open: null, locked: null }] }); assert.equal((await askApp('[[irori:doors]]', 'did I shut the door?')).reply, 'Front door is shut and locked. I can’t tell about Back door.', 'never surer than the home');
+  homeSays = () => ({ ok: true, doors: ['A', 'B', 'C', 'D'].map((name) => ({ name, open: name === 'C', locked: name === 'D' ? null : true })) }); assert.equal((await askApp('[[irori:doors]]', 'did I shut the door?')).reply, 'C is open and locked.');
   homeSays = () => ({ no: 'offline' }); assert.match((await askApp('[[irori:rooms]]')).reply, /so I won’t guess/);
 });
 await ok('irori: a change is planned at home, shown, and run once by its ticket alone; opening things isn’t even asked', async () => {
@@ -920,6 +996,28 @@ await ok('Home says what waits in the linked apps by itself: only what is not pr
   assert.deepEqual(lookCalls.map((x) => [x.slug, x.body.ask]).sort(), Object.entries(LOOK).flatMap(([k, a]) => (a.soon ? [[k, a.soon.ask]] : [])).sort());
   lookStatus = 500; assert.deepEqual((await mei.get('/ahead?tz=-480')).data.apps, []); lookStatus = 200;
   await mei.post('/superior/apps/zorix', { on: false }); lookCalls = []; await mei.get('/ahead?tz=-480'); assert.ok(!lookCalls.some((x) => x.slug === 'zorix'), 'switched off'); await mei.post('/superior/apps/zorix', { on: true });
+});
+await ok('its own mind: a plain question about a linked app is understood and answered with no AI at all, and still is when every AI fails', async () => {
+  await sup.q('delete from auth_attempts'); await sup.q('delete from chat_turns'); await mei.call('PATCH', '/me', { permissions: { appsToAi: false } });
+  for (const [slug, a] of LOOKS) assert.ok(HEAR[slug] && a.asks.every((x) => HEAR[slug][x.key]), `${slug}: every question on its list can be understood`);
+  for (const [slug, a] of LOOKS) { const p = pickAsks(a.example, Object.keys(LOOK)); assert.ok(p.sure && p.asks.some((x) => x.slug === slug), a.example); }
+  // Every private question, as people ask it, goes to the one app it is about; everyday talk goes to none.
+  for (const [q, want] of Object.entries({ 'What’s in my tarot journal?': 'astro:journal:', 'When was I born?': 'astro:born:', 'Show me the expenses for Japan': 'zotikos:expenses:Japan', 'Who paid for the hotel?': 'zotikos:expenses:hotel', 'What did I spend this month?': 'zotikos:daily:', 'How is the vote for the Friday meetup going?': 'zorion:votes:Friday', 'How long is my trip to the ramen meetup?': 'zorion:trip:ramen', 'Which channels do I have?': 'morpho:channels:', 'What did we order at Tim Ho Wan?': 'zeno:items:Tim Ho Wan', 'What did I highlight in Dune?': 'digibook:notes:Dune' })) {
+    const p = pickAsks(q, Object.keys(LOOK)); assert.ok(p.sure, q); assert.deepEqual(p.asks.map((x) => `${x.slug}:${x.ask}:${x.name}`), [want], q);
+  }
+  for (const q of ['Order a pizza', 'Add an expense', 'Can you delete my journal?', 'Remember my notes', 'What’s the weather this month?', 'How long does it take to get to Osaka?', 'Did anyone vote in the election?']) assert.ok(!pickAsks(q, Object.keys(LOOK)).sure, q);
+  const say = (body) => ({ say: `It said ${body.ask}${body.name ? ` ${body.name}` : ''}.`, rows: body.ask === 'waiting' ? [['Split it', 'Post']] : [] }), chat = async (message) => { prompts = []; lookCalls = []; lookSays = say; return (await mei.post('/chat', { message, tz: -480 })); };
+  answer = () => { throw new Error('every AI is down'); };
+  let r = await chat('How many photos do I have of Jun?'); assert.equal(r.status, 200); assert.equal(prompts.length, 0); assert.deepEqual(lookCalls.map((c) => c.body), [{ ask: 'people', name: 'Jun', tz: -480 }]); assert.equal(r.data.reply, 'Zephyr: It said people Jun.'.replace('Zephyr: ', ''));
+  r = await chat('What are my goals, and which share links end soon?'); assert.deepEqual(lookCalls.map((c) => c.body.ask).sort(), ['desk', 'ending']); assert.equal(r.data.reply, 'Zorix: It said desk. Zephyr: It said ending.');
+  r = await chat('What should I do first?'); assert.match(r.data.reply, /^One app needs you: Zorix\. Zorix: It said waiting\./); assert.equal(prompts.length, 0);
+  // Not every word is understood, so the AI is asked first. It fails: the best reading still gets an answer, and says why.
+  r = await chat('Why are my goals so hard?'); assert.ok(prompts.length > 0); assert.equal(r.status, 200); assert.equal(r.data.reply, 'My AI isn’t answering just now, so this comes straight from Zorix. It said desk.');
+  r = await chat('Tell me a joke'); assert.equal(r.status, 502); assert.match(r.data.error, /I can still look in your apps\. Try “/); assert.equal(lookCalls.length, 0);
+  // With the AI allowed, it writes the answer from what the app said; when it fails there, the app's own words are used.
+  await mei.call('PATCH', '/me', { permissions: { appsToAi: true } }); r = await chat('When does my Bali link end?'); assert.equal(r.data.reply, 'It said shared Bali.'); assert.ok(prompts.length > 0);
+  answer = 'Written by the AI.'; r = await chat('When does my Bali link end?'); assert.equal(r.data.reply, 'Written by the AI.'); assert.equal(prompts.length, 1, 'only to write, not to work out what was asked');
+  await mei.call('PATCH', '/me', { permissions: { appsToAi: false } });
 });
 await ok('look-only apps: a link ended there is let go here; ending it here tells the app and clears the conversation', async () => {
   const [slug, a] = LOOKS[0], tag = `[[${slug}:${a.asks[0].key}]]`; await sup.q('delete from auth_attempts'); lookSays = {}; assert.match((await askLook(tag)).reply, /didn’t answer/);

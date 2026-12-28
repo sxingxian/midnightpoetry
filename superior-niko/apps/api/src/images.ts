@@ -13,7 +13,7 @@ import { and, eq } from 'drizzle-orm';
 import { connections, users, type Db } from '@niko/db';
 import { aiAllowed, imageOption, imageOrder, MAX_IMAGE_KEYS, type BrainRest, type EnginePrefs, type ImageKeyInfo, type ImageProvider, type ImageShape, type ImageSource } from '@niko/shared';
 import type { Env } from './env';
-import { BrainFail, providerMessage } from './brains';
+import { BrainFail, providerMessage, keyText } from './brains';
 import { RestBook, waitFrom } from './rest';
 import { seal } from './lib/crypto';
 import { credentials, publicHttpsUrl } from './providers';
@@ -66,6 +66,10 @@ export function defaultImageLabel(k: { provider: ImageProvider; baseUrl: string 
     const h = new URL(k.baseUrl).hostname.replace(/^(api|external\.api)\./, '');
     return ({ 'openai.com': 'OpenAI', 'x.ai': 'xAI', 'together.xyz': 'Together AI', 'together.ai': 'Together AI', 'recraft.ai': 'Recraft' } as Record<string, string>)[h] ?? h;
   } catch { return 'OpenAI-compatible'; }
+}
+export function imageKeyFrom(b: any): Omit<ImageKey, 'id'> {
+  const provider = IMAGE_PROVIDERS_LIST.find((p) => p === b?.provider) ?? 'openai';
+  return { provider, label: keyText(b?.label, 40), model: keyText(b?.model, 120), baseUrl: provider === 'openai' ? keyText(b?.baseUrl, 500) : '', apiKey: keyText(b?.apiKey, 4000) };
 }
 /** Checks a key's settings before it is saved or used. Returns a message for the person, or null. */
 export function imageKeyProblem(k: Pick<ImageKey, 'provider' | 'model' | 'baseUrl'>): string | null {

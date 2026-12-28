@@ -76,6 +76,14 @@ export const waitsIn = async (env: Env, db: Db, links: Link[], tz: number) => (a
   catch (e) { if (!(e instanceof AppProblem)) throw e; if (e.ended) await unlinkLook(env, db, l, false); return []; }
 }))).flat();
 
+/** Several apps' answers as one, in Niko's own words. `first`: the question was what needs them, so it says how many and where to begin. */
+export function together(all: { name: string; say: string; rows: [string, string][] }[], first = false): string {
+  const said = all.map((x) => (!x.name || x.say.toLowerCase().includes(x.name.toLowerCase()) || all.length === 1 ? x.say : `${x.name}: ${x.say}`)), on = all.filter((x) => x.rows.length);
+  if (!first) return said.join(' ');
+  if (!on.length) return 'Nothing in your apps is waiting for you.';
+  return `${on.length === 1 ? `One app needs you: ${on[0]!.name}` : `${on.length} of your apps need you. Start with ${on[0]!.name}`}. ${said.filter((_, i) => all[i]!.rows.length).join(' ')}`;
+}
+
 /** The app's answer. Its words are cleaned: people type names, and no name may pass as one of Niko's tags or as an instruction. */
 export async function askLook(env: Env, l: Link, q: LookFor, tz: number): Promise<AppAnswer> {
   const { name, api } = LOOK[q.slug]!;

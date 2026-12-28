@@ -9,7 +9,7 @@
  * DELETE -> the link ends. `next` is a key of the app's own `next` list below, sent when the answer is "nothing yet".
  */
 export interface LookAsk { key: string; label: string; note: string; /** When Niko should ask it. */ when: string; /** What the name in it is, if it takes one. */ name?: string; /** Private: the AI reads it only if the person said so for this app. */ private?: true }
-export interface LookApp { name: string; api: string; /** The app's page where the code is made. It shows its Superior Niko section only when opened from here. */ open: string; /** Anything to know before opening it. */ tip?: string; example: string; asks: LookAsk[]; never: string[]; /** What to offer when there is nothing yet: a screen of the app (screens.ts; else its front page), or Astro's `draw`. */ next?: Record<string, string>; /** The question Niko asks by itself while Home is open (its rows are what waits), and how the person would ask it. */ soon?: { ask: string; say: string } }
+export interface LookApp { name: string; api: string; /** The app's page where the code is made. It shows its Superior Niko section only when opened from here. */ open: string; /** Anything to know before opening it. */ tip?: string; example: string; asks: LookAsk[]; never: string[]; /** What to offer when there is nothing yet: a screen of the app (screens.ts; else its front page), or Astro's `draw`. */ next?: Record<string, string>; /** The question Niko asks by itself while Home is open (its rows are what waits), and how the person would ask it. */ soon?: { ask: string; say: string; /** What is most pressing comes first: 1, a deadline; 2, someone is waiting; 3, the rest. */ rank: number } }
 
 export const LOOK: Record<string, LookApp> = {
   astro: {
@@ -17,8 +17,10 @@ export const LOOK: Record<string, LookApp> = {
     asks: [
       { key: 'today', label: 'Today’s cards', note: 'Their names and three words', when: 'what card they drew today, what it means, or drawing today’s card (they then pick one on screen)' },
       { key: 'recent', label: 'Your latest readings', note: 'The day and the names of the cards', when: 'their last or recent readings or cards' },
+      { key: 'journal', label: 'Your whole journal', note: 'Your notes and questions, and readings you marked private or paid for', when: 'their tarot journal, or what they noted or asked in a reading', private: true },
+      { key: 'born', label: 'Your birth details', note: 'And your chart and numbers', when: 'when or where they were born, their birth chart or life path number', private: true },
     ],
-    never: ['Your notes and your questions', 'Paid readings, and anything you marked private', 'Your birth details, chart and numbers'],
+    never: ['Your sign-in and payment details'],
     next: { draw: 'Pick a card' },
   },
   zotikos: {
@@ -27,8 +29,10 @@ export const LOOK: Record<string, LookApp> = {
       { key: 'trips', label: 'Your trips', note: 'Their dates and what they have cost', when: 'which trips they have, are on, or have coming' },
       { key: 'spent', label: 'What a trip has cost', note: 'In all, your share, and by kind', when: 'how much a trip has cost, or how much they spent on one', name: 'the trip' },
       { key: 'owed', label: 'Who owes whom', note: 'What is left to settle on a trip', when: 'who owes whom, or what they owe or are owed, for a trip or travel', name: 'the trip' },
+      { key: 'expenses', label: 'Single expenses', note: 'Who paid, and what a receipt says', when: 'the expenses on a trip, one of them, who paid for it, or what is on its receipt', name: 'the trip, or the expense', private: true },
+      { key: 'daily', label: 'Daily spending', note: 'This month, and what is left of your budget', when: 'their everyday spending this month, or what is left of their Daily budget', private: true },
     ],
-    never: ['Receipts, notes and single expenses', 'Payment details', 'Daily spending'],
+    never: ['Payment details'],
     next: { 'new-trip': 'Start a trip', receipt: 'Scan the first receipt' },
   },
   zorion: {
@@ -36,8 +40,10 @@ export const LOOK: Record<string, LookApp> = {
     asks: [
       { key: 'coming', label: 'Your meetups', note: 'When, where, and how many are going', when: 'which meetups they have coming, or when or where one is' },
       { key: 'who', label: 'Who is coming', note: 'Names only for meetups you host', when: 'who is coming to a meetup, or who hasn’t replied', name: 'the meetup' },
+      { key: 'votes', label: 'What people voted for', note: 'The date and the place, as you see them', when: 'how the vote for a meetup’s date or place is going', name: 'the meetup', private: true },
+      { key: 'trip', label: 'How everyone gets there', note: 'Your trip, and for meetups you host how far each person is', when: 'how long their trip to a meetup is, or how far everyone has to come', name: 'the meetup', private: true },
     ],
-    never: ['Anyone’s starting point or trip time', 'Emails', 'Your meetup links'],
+    never: ['Where a guest starts from: Zorion keeps that from you too', 'Emails and meetup links'],
     next: { new: 'Plan a meetup' },
   },
   morpho: {
@@ -45,8 +51,9 @@ export const LOOK: Record<string, LookApp> = {
     asks: [
       { key: 'scheduled', label: 'What is scheduled', note: 'The titles and when they go out', when: 'which polls or posts are scheduled, or what goes out next' },
       { key: 'results', label: 'How a poll went', note: 'The votes for each choice', when: 'how a poll went or is going', name: 'the poll’s title or question' },
+      { key: 'channels', label: 'Your channels', note: 'Their names, and what last went to each', when: 'which channels they have connected, or whether a post failed to go out', private: true },
     ],
-    never: ['Your channels’ names and keys', 'Who voted', 'Your API keys'],
+    never: ['Your channels’ keys and your API keys', 'Who voted: Morpho doesn’t show it'],
     next: { compose: 'Make a poll' },
   },
   zeno: {
@@ -54,15 +61,18 @@ export const LOOK: Record<string, LookApp> = {
     asks: [
       { key: 'open', label: 'Your open bills', note: 'What is still to come, and what you owe', when: 'which split bills are still open, or what they owe or are owed for bills' },
       { key: 'unpaid', label: 'Who hasn’t paid', note: 'Each person, and what for', when: 'who hasn’t paid them back for a bill', name: 'the person or the bill’s place' },
+      { key: 'items', label: 'What was ordered', note: 'And who had it, on one bill', when: 'what was ordered or who had what on a bill', name: 'the bill’s place', private: true },
     ],
-    never: ['What was ordered', 'Payment details', 'Emails and usernames'],
+    never: ['Payment details', 'Emails and usernames'],
+    soon: { ask: 'unpaid', say: 'Who hasn’t paid me yet?', rank: 3 },
   },
   digibook: {
     name: 'digibook', api: 'https://digibookapp.midnightpoetry.studio/api/niko', open: '/settings', example: 'How far am I in my book?',
     asks: [
       { key: 'reading', label: 'What you’re reading', note: 'The titles and how far you are', when: 'which book they are reading, or how far they are in one', name: 'the book' },
+      { key: 'notes', label: 'Your highlights and notes', note: 'The latest, in one book or all', when: 'what they highlighted or noted in a book', name: 'the book', private: true },
     ],
-    never: ['The text of your books', 'Your highlights and notes', 'Where your files are kept'],
+    never: ['The rest of a book’s text', 'Where your files are kept'],
     next: { library: 'Choose a book' },
   },
   zorix: {
@@ -75,7 +85,7 @@ export const LOOK: Record<string, LookApp> = {
     ],
     never: ['Your keys and sign-ins'],
     next: { channels: 'Plan a post', desk: 'Open My desk' },
-    soon: { ask: 'waiting', say: 'What is waiting for me in Zorix?' },
+    soon: { ask: 'waiting', say: 'What is waiting for me in Zorix?', rank: 2 },
   },
   zephyr: {
     name: 'Zephyr', api: 'https://zephyrapp.midnightpoetry.studio/api/v1/niko', open: '/settings/security', tip: 'Zephyr may ask you to sign in again first.', example: 'When does my Bali link end?',
@@ -89,6 +99,6 @@ export const LOOK: Record<string, LookApp> = {
     ],
     never: ['Passcodes and the links themselves', 'The pictures: those open in Zephyr'],
     next: { albums: 'Make an album', shared: 'Share some photos', people: 'Name someone', library: 'Add photos' },
-    soon: { ask: 'ending', say: 'Which of my share links end soon?' },
+    soon: { ask: 'ending', say: 'Which of my share links end soon?', rank: 1 },
   },
 };

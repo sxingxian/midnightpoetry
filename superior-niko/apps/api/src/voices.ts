@@ -5,7 +5,7 @@ import { and, eq } from 'drizzle-orm';
 import { connections, users, type Db } from '@niko/db';
 import { MAX_VOICE_KEYS, type BrainRest, type EnginePrefs, type VoiceKeyInfo, type VoiceProvider } from '@niko/shared';
 import type { Env } from './env';
-import { BrainFail, providerMessage } from './brains';
+import { BrainFail, providerMessage, keyText } from './brains';
 import { RestBook, waitFrom } from './rest';
 import { seal } from './lib/crypto';
 import { credentials, publicHttpsUrl } from './providers';
@@ -54,6 +54,11 @@ export function defaultVoiceLabel(k: { provider: VoiceProvider; baseUrl: string 
   try { const h = new URL(k.baseUrl).hostname.replace(/^api\./, ''); return h === 'openai.com' ? 'OpenAI' : h === 'groq.com' ? 'Groq' : h; } catch { return 'OpenAI-compatible'; }
 }
 
+/** A voice key from the screen: its settings, checked and trimmed. */
+export function voiceKeyFrom(b: any): Omit<VoiceKey, 'id' | 'apiKey' | 'label'> & { label: string; apiKey: string } {
+  const provider = (['openai', 'elevenlabs', 'google', 'azure', 'deepgram', 'cartesia', 'fishaudio'] as const).find((p) => p === b?.provider) ?? 'openai';
+  return { provider, label: keyText(b?.label, 40), voice: keyText(b?.voice, 120), model: keyText(b?.model, 100), baseUrl: provider === 'openai' ? keyText(b?.baseUrl, 500) : '', region: provider === 'azure' ? keyText(b?.region, 30).toLowerCase() : '', apiKey: keyText(b?.apiKey, 4000) };
+}
 /** Checks a key's settings before it is saved or used. Returns a message for the person, or null. */
 export function voiceKeyProblem(k: Pick<VoiceKey, 'provider' | 'voice' | 'baseUrl' | 'region'>): string | null {
   if (!PROVIDERS.includes(k.provider)) return 'Choose a voice service.';
