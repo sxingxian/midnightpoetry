@@ -15,6 +15,10 @@ It lives in this folder of the studio repository but is a separate service: its 
 
 **Screens.** `apps/api/src/screens.ts` lists where each app really runs and the screens a link can open there ("add an expense" opens Zotikos on a new expense). A new app works without an entry: it opens at the address the studio gives. When an app renames a screen, change it there.
 
+**On a phone.** A page lies straight on the dark, without a card: its title stands beside Niko, then one row of buttons, then what matters now. What is
+looked up now and then (what Niko may see, about the app) is folded under its name, but open while an app isn't linked yet, so people read it first. Suggestions
+show on Home only. A long note about the microphone is one line, with the rest behind "Why?". The page's end is measured from the ask bar (`--bar`), so nothing stays behind it.
+
 **How Niko moves.** Opening the app, a galaxy of light falls in and becomes Niko. On every page and in settings Niko keeps to the top right corner. It
 goes to and from Home at light speed, and between pages it bursts and closes up again in the app's colour. `apps/app/src/superior/orbit.js` decides where
 Niko is and when; `fx.js` draws the light over the page, only while something moves. With reduced motion on, or without WebGL, Niko is simply in its place.

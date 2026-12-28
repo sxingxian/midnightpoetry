@@ -18,7 +18,7 @@ header{position:relative;z-index:3;display:flex;align-items:center;gap:4px;paddi
 header b{font-weight:500;letter-spacing:.42em;font-size:15px}
 header .sn-note{margin-left:18px;flex:1;font-size:14px;color:var(--mut)}
 header .sn-b{border-color:transparent;background:none;padding:0 15px;font-weight:400;color:var(--mut)}header .sn-b.active{color:var(--ink);background:rgba(206,222,255,.1)}
-main{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 392px;gap:34px;max-width:1340px;margin:auto;padding:4px max(16px,3vw) 190px;align-items:start}
+main{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 392px;gap:34px;max-width:1340px;margin:auto;padding:4px max(16px,3vw) max(190px,calc(var(--bar,0px) + 16px));align-items:start}
 .sn-well{height:calc(100vh - 292px);height:calc(100dvh - 292px);min-height:380px}.sn-slot{height:222px}
 main.sn-home:not(.sn-talk){display:block;padding-bottom:0}main.sn-home:not(.sn-talk) .sn-side{text-align:center;padding-bottom:180px}main.sn-home.sn-talk .sn-well{position:sticky;top:0;height:calc(100vh - 250px)}
 .sn-ico{width:44px;height:44px;border-radius:13px;overflow:hidden;display:grid;place-items:center;background:#0b0d14;box-shadow:0 0 0 1px var(--line);flex:none}.sn-ico img{width:100%;height:100%;object-fit:contain;display:block}.sn-ico.sn-t{background:#f4f1ec!important}.sn-ico.sn-t img{width:76%;height:76%}.sn-ico.sn-nk{border-radius:50%;background:radial-gradient(circle at 32% 26%,#fff,transparent 20%),conic-gradient(from 200deg,#86d9f2,#5b8dff,#c5f3ff,#86d9f2);box-shadow:inset 0 0 10px 3px rgba(6,10,22,.8)}.sn-ico.sn-nkh{background:radial-gradient(circle at 32% 26%,#fff,transparent 20%),conic-gradient(from 200deg,#ffcf70,#ff9a5c,#fff0c4,#ffcf70)}.sn-ico span{font-size:20px;font-weight:500}
@@ -96,6 +96,10 @@ main.sn-home.sn-talk{display:block;padding-bottom:0}main.sn-home.sn-talk .sn-wel
   .sn-view .sn-big { font-size: clamp(38px, 4.6vw, 64px); line-height: 1.05; margin: 0 0 18px; text-wrap: balance; }
   .sn-acc > div:first-child { flex: 1 1 210px; } .sn-acc .sn-row { margin: 0; } .sn-lv button { min-width: 52px; }
   .sn-code { font-size: 26px; font-weight: 500; letter-spacing: .14em; } .sn-link { display: flex; gap: 8px; } .sn-link input { width: 170px; height: 44px; border-radius: 99px; border: 1px solid var(--line); background: rgba(0,0,0,.34); padding: 0 18px; } .sn-b:disabled { opacity: .45; cursor: default; }
+  .sn-holds { margin-top: 14px; }
+  .sn-fold { border-top: 1px solid var(--line); > div { padding: 2px 0 20px; }
+    summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; font-size: 17px; cursor: pointer; list-style: none; &::-webkit-details-marker { display: none; } &::after { content: ""; flex: none; width: 8px; height: 8px; margin: -4px 6px 0 0; border: solid var(--mut); border-width: 0 1.6px 1.6px 0; rotate: 45deg; transition: rotate .2s var(--out); } } &[open] > summary::after { rotate: 225deg; margin-top: 4px; }
+    .sn-rows li:first-child { border-top: 0; } }
   .sn-reads { margin: 0 0 26px; } .sn-how { list-style: decimal; padding-left: 1.3em; margin: 8px 0 14px; display: grid; gap: 4px; } .sn-nev { list-style: disc; } .sn-reads a { color: inherit; } .sn-reads .sn-link { margin: 12px 0; } .sn-reads .sn-link input { flex: 1; min-width: 0; max-width: 340px; } .sn-reads .sn-row { margin: 12px 0; align-items: center; } .sn-reads .sn-lv { width: fit-content; max-width: 100%; margin: 10px 0 12px; } .sn-reads .sn-lv button { padding: 8px 15px; }
   .sn-chh { font-weight: 500; font-size: 18px; } .sn-chg { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: 8px; align-items: center; margin: 14px 0; }
   .sn-chg > div { display: grid; gap: 1px; padding: 13px 14px; border-radius: 16px; background: var(--fill, rgba(206,222,255,.055)); } .sn-chg > div:only-child { grid-column: 1 / -1; } .sn-chg > .sn-to { background: hsl(var(--h) var(--s) 72% / .2); box-shadow: inset 0 0 0 1px hsl(var(--h) var(--s) 78% / .55); }
@@ -129,6 +133,17 @@ main.sn-home.sn-talk{display:block;padding-bottom:0}main.sn-home.sn-talk .sn-wel
     main.sn-home.sn-talk .sn-well { height: 176px; }
     .sn-drawn { gap: 18px; } .sn-flip { width: min(146px, 40vw); } .sn-panel .sn-drawn #sn-said { font-size: 18px; line-height: 1.42; }
     @media (max-height: 660px) { main.sn-home.sn-talk .sn-well { height: 112px; } }
+    /* A page lies straight on the dark, without a card around it, and ends just above the ask bar. Its title stands beside Niko; what
+       Niko has to say takes that place when there is something, and what holds on the page comes after it. */
+    main { padding-bottom: calc(var(--bar, 150px) + 8px); } main:not(.sn-home) .sn-side { display: contents; } main:not(.sn-home) .sn-slot { right: 8px; top: -4px; } main:not(.sn-home) .sn-panel { order: -1; }
+    .sn-view:not(.sn-bigview) { padding: 0; min-height: 0; border-radius: 0; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; &::before { display: none; } }
+    main.sn-plain:not(:has(> .sn-side > .sn-panel > :not(#sn-said, .sn-extras:empty))) { .sn-panel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .sn-view > :first-child { min-height: 112px; margin: 0 118px 14px 0; align-content: center; } .sn-view > h2 { display: grid; } }
+    main:not(.sn-home, .sn-alone) .sn-panel #sn-said { font-size: 19px; line-height: 1.38; }
+    .sn-vh { gap: 13px; margin-bottom: 14px; flex-wrap: nowrap; } .sn-vh .sn-ico { width: 48px; height: 48px; border-radius: 15px; } .sn-vh h2, .sn-view > h2 { font-size: 28px; line-height: 1.14; text-wrap: balance; }
+    .sn-view .sn-big { font-size: 25px; line-height: 1.25; letter-spacing: -.015em; margin-bottom: 18px; } .sn-lead { margin-top: 0; } .sn-gap { margin-top: 24px; }
+    .sn-view :is(.sn-go2, .sn-stories > .sn-row) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -22px 14px; padding: 4px 22px; .sn-b { flex: none; box-shadow: none; } .sn-b:not(.sn-p) { padding: 0 16px; font-weight: 400; } }
+    .sn-reads { margin: 0; > p { margin-bottom: 16px; } }
+    .sn-hint.sn-brief { display: flex; align-items: center; gap: 4px; margin: 0 0 6px; padding: 0 4px 0 6px; border-radius: 16px; background: none; box-shadow: none; line-height: 1.4; button { flex: none; min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; } }
     .sn-panel { gap: 20px; } .sn-panel #sn-said { font-size: 24px; line-height: 1.34; } .sn-you + .sn-you { margin-top: -14px; } .sn-card { padding: 20px; } .sn-view { padding: 22px 20px 26px; } .sn-row { gap: 10px; }
     .sn-bar { padding: 40px 22px max(22px, env(safe-area-inset-bottom)); background: linear-gradient(transparent, rgb(3,3,6) 38px); } .sn-glow { opacity: .8; inset: -30px -40px; }
     .sn-ask { padding: 5px; } .sn-ask input { height: 46px; font-size: 17px; } .sn-orb { width: 44px; height: 44px; } .sn-ib { width: 46px; height: 46px; }
