@@ -6,6 +6,7 @@ import '@niko/ui/src/styles.css';
 import './app.css';
 import { NikoProvider, useNiko } from './niko';
 import { Awake } from './awake';
+import { Mend } from './Mend';
 import { FLOW_SECONDS, FlowLayer, LEAVE_MS } from './flow';
 import { Forgot, Invite, Reset, SignIn, SignUp } from './pages/Auth';
 import { PlanGate } from './pages/Plan';
@@ -184,7 +185,7 @@ window.addEventListener('pageshow', (e) => { if (e.persisted) window.location.re
 if (SUPERIOR) { document.title = 'Superior Niko'; document.documentElement.classList.add('sup'); await import('./superior/superior.css'); }
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <BrowserRouter basename={appBase() || '/'}><App /></BrowserRouter>
+    <Mend><BrowserRouter basename={appBase() || '/'}><App /></BrowserRouter></Mend>
   </StrictMode>,
 );
 

@@ -19,6 +19,9 @@ It lives in this folder of the studio repository but is a separate service: its 
 goes to and from Home at light speed, and between pages it bursts and closes up again in the app's colour. `apps/app/src/superior/orbit.js` decides where
 Niko is and when; `fx.js` draws the light over the page, only while something moves. With reduced motion on, or without WebGL, Niko is simply in its place.
 
+**After an update.** A deploy removes the files of the version before it, so an app left open can ask for one that is gone. `apps/app/src/Mend.tsx`
+catches any screen that fails and loads the page again, once a minute at most; if that doesn't help, it says so with a Try again button.
+
 **Reading Zyra.** On Zyra's page a person can paste a key they made in Zyra (Developers, only Read ticked). Keys that can change anything are refused. Niko then looks up their own shifts and their spaces' events when a question needs them (`apps/api/src/zyra.ts`). The key is kept encrypted; what Zyra answers is not stored.
 
 **Changing shifts in Zyra.** A separate choice on the same page, with a key that can add and update (one that can delete is refused). The AI passes on what was asked and nothing more; `apps/api/src/zyraChange.ts` finds the shift, reads the person's role, groups and the space's limits from Zyra at that moment, and makes a card. The change happens only when the person taps the card: a signed pass for exactly those values, once, for 10 minutes. Zyra checks the role, times and clashes itself. A spoken or typed yes does nothing. Not here: cancelling, swaps, availability, adding shifts for others, groups and members.

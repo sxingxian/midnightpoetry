@@ -1644,3 +1644,8 @@ a.bt { text-decoration: none; display: inline-flex; align-items: center; justify
 .ml-warn b { color: #ffb4a8; }
 .ml-note { font: 400 12px/1.45 system-ui, sans-serif; color: #c3cad6; }
 .ml-filed { border-radius: 16px; padding: 12px 14px; border: 1px solid rgba(127,227,255,.4); background: rgba(127,227,255,.08); display: flex; flex-direction: column; gap: 6px; align-items: flex-start; font: 400 14px/1.45 system-ui, sans-serif; }
+
+/* A screen that couldn't be shown (Mend.tsx). */
+.mend { min-height: 100dvh; display: grid; place-items: center; padding: 20px; }
+.mend .g { width: min(100%, 400px); border-radius: 28px; padding: 28px 24px; display: grid; gap: 14px; }
+.mend h1 { font-weight: 500; font-size: 24px; letter-spacing: -.02em; }
