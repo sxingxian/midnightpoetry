@@ -3,19 +3,22 @@
 // looks is sealed: when today's and tomorrow's events start (by a scrambled id, never a title) and what it already said.
 import { and, eq, gt } from 'drizzle-orm';
 import { appSettings, createDb, pushDevices, sessions, users, type Db, type User } from '@niko/db';
-import { accessState, ALERT_LIMITS, alertDay, alertHours, alertsFor, alertUntil, cardDue, cleanAlertPrefs, cleanPayments, lastingIds, localParts, morningDue, nextCheck, type AheadFacts, type Alert, type Permissions } from '@niko/shared';
+import { accessState, ALERT_LIMITS, alertDay, alertHours, alertsFor, alertUntil, appsDue, botsDue, botsLast, cardDue, cleanAlertPrefs, cleanPayments, lastingIds, localParts, morningDue, nextCheck, type AheadFacts, type Alert, type Permissions } from '@niko/shared';
 import { isSuperior, type Env } from './env';
 import { seal, sha256, unseal } from './lib/crypto';
 import { sendPush, type PushSub } from './push';
 import { telegramState, tellTelegram } from './telegram';
+import type { AppNews, BotsToday } from './appNews';
 import type { DailyCard } from './dailyCard';
 
-export interface KeptWatch { userId: string; next: number; day?: string; sent?: number; morning?: string; card?: string; sealed?: string }
-interface Seen { at: Record<string, number>; told: string[]; moved: { h: string; from: number; at: number }[] }
+export interface KeptWatch { userId: string; next: number; day?: string; sent?: number; morning?: string; card?: string; apps?: string; bots?: string; sealed?: string }
+interface Seen { at: Record<string, number>; told: string[]; moved: { h: string; from: number; at: number }[]; /** What each app last said, scrambled. */ apps?: Record<string, string> }
 /** How the facts are read: the same as for Home (routes/app.ts gives it, at start-up). */
 export type ReadFacts = (env: Env, db: Db, u: User, tz: number) => Promise<AheadFacts>;
 /** Today's card, drawn if it hasn't been (dailyCard.ts; given the same way). */
 export type DrawToday = (env: Env, db: Db, u: User, tz: number) => Promise<DailyCard>;
+/** News from the linked apps, and what the bots in Zorix did (appNews.ts; given the same way). */
+export interface Tells { apps: (env: Env, db: Db, u: User, tz: number, names: boolean, was: Record<string, string>) => Promise<AppNews>; bots: (env: Env, db: Db, u: User, tz: number, last: boolean) => Promise<BotsToday> }
 export const scramble = async (userId: string, id: string) => (await sha256(`${userId}|${id}`)).slice(0, 24);
 /** Who sends it, as the delivery services ask. */
 const SITE = 'https://app.midnightpoetry.studio';
@@ -39,44 +42,52 @@ export async function movedOf(env: Env, w: KeptWatch | undefined, now: number): 
 }
 
 /** One look. Gives back what to keep and when to look next, or null when there is nothing to do any more. */
-export async function watchStep(env: Env, w: KeptWatch, now: number, read: ReadFacts, draw?: DrawToday): Promise<KeptWatch | null> {
+export async function watchStep(env: Env, w: KeptWatch, now: number, read: ReadFacts, draw?: DrawToday, tells?: Tells): Promise<KeptWatch | null> {
   if (!isSuperior(env)) return null;
   const db = createDb(env.DATABASE_URL), [u] = await db.select().from(users).where(eq(users.id, w.userId)).limit(1);
   const perm = (u?.permissions ?? {}) as Partial<Permissions>, wants = u?.status === 'active' && perm.speakFirst !== 'ask';
   const [devices, chat] = wants ? await Promise.all([devicesOf(db, u.id), telegramState(env, db, u.id).then((t) => t.linked)]) : [[], false];
   if (!u || (!devices.length && !chat)) return null;
-  const chosen = cleanAlertPrefs(perm.alerts), p = { ...chosen, card: chosen.card && chat && !!draw }, next = nextCheck(p, now), day = alertDay(now, p.zone), hours = alertHours(now, p.zone), summary = morningDue(p, now, w.morning), wantCard = cardDue(p, now, w.card);
+  const chosen = cleanAlertPrefs(perm.alerts), p = { ...chosen, card: chosen.card && chat && !!draw, apps: chosen.apps && chat && !!tells, bots: chosen.bots && chat && !!tells }, next = nextCheck(p, now), day = alertDay(now, p.zone), hours = alertHours(now, p.zone), summary = morningDue(p, now, w.morning), wantCard = cardDue(p, now, w.card), wantApps = appsDue(p, now, w.apps), wantBots = botsDue(p, now, w.bots);
   // No plan or free time left: nothing is read; looked at again later, in case they come back.
   const pay = (await db.select().from(appSettings).where(eq(appSettings.key, 'payments')).limit(1))[0];
   if (!accessState(u, cleanPayments(pay?.value).graceDays).has) return { ...w, next: Math.max(next, now + 6 * 3600_000) };
-  if (!hours && !summary && !wantCard) return { ...w, next };
+  if (!hours && !summary && !wantCard && !wantApps && !wantBots) return { ...w, next };
 
   const l = localParts(now, p.zone), tz = Math.floor(now / 60_000) - Date.UTC(l.y, l.mo - 1, l.d, 0, l.mins) / 60_000;
-  const [f, card] = await Promise.all([read(env, db, u, tz), wantCard ? draw!(env, db, u, tz) : null]), cardPart = card && { title: 'From Astro', body: card.say };
   const seen = (w.sealed ? await unseal<Seen>(env.ENCRYPTION_KEY, w.sealed).catch(() => null) : null) ?? { at: {}, told: [], moved: [] };
+  const [f, card, news, bots] = await Promise.all([read(env, db, u, tz), wantCard ? draw!(env, db, u, tz) : null, wantApps ? tells!.apps(env, db, u, tz, p.names, seen.apps ?? {}) : null, wantBots ? tells!.bots(env, db, u, tz, botsLast(p, now)) : null]);
+  const cardPart = card && { title: 'From Astro', body: card.say };
   const lasting = lastingIds(f.events), hash = new Map(await Promise.all([...new Set(lasting.values())].map(async (id) => [id, await scramble(u.id, id)] as const)));
   const found = alertsFor(f, (id) => seen.at[hash.get(id)!], now, hours ? p : { ...p, moved: false, overlap: false, rain: false }, summary);
 
-  let sent = w.day === day ? w.sent ?? 0 : 0, morning = w.morning, missed = false, cardTold = false, cardTried = false;
+  let sent = w.day === day ? w.sent ?? 0 : 0, morning = w.morning, missed = false, cardTold = false, cardTried = false, newsTold = false, newsTried = false;
   const told = [...seen.told], moved = seen.moved.filter((m) => now - m.at < 3 * 3600_000);
   for (const a of found) {
     const key = await scramble(u.id, a.key);
     if (told.includes(key) || (a.kind !== 'morning' && sent >= ALERT_LIMITS.day)) continue;
     // Not taken anywhere just now: it is said at the next look instead.
-    const took = await Promise.all([deliver(env, db, devices, { title: a.title, body: a.body, tag: a.kind }), chat && tellTelegram(env, db, u.id, a.kind === 'morning' && cardPart ? [cardPart, a] : [a], a.kind === 'morning' ? card?.photo : undefined)]);
+    const took = await Promise.all([deliver(env, db, devices, { title: a.title, body: a.body, tag: a.kind }), chat && tellTelegram(env, db, u.id, a.kind === 'morning' ? [...(cardPart ? [cardPart] : []), a, ...(news?.parts ?? [])] : [a], a.kind === 'morning' ? card?.photo : undefined, a.kind === 'morning' ? news?.open : undefined)]);
     if (a.kind === 'morning' && card) { cardTried = true; cardTold = took[1] === true; }
+    if (a.kind === 'morning' && news) { newsTried = true; newsTold = took[1] === true; }
     if (!took.some(Boolean)) { missed = true; continue; }
     told.push(key);
     if (a.kind === 'morning') morning = day; else sent++;
     const m = a.kind === 'moved' ? f.events.find((e) => a.key === movedKey(e)) : undefined;
     if (m) { const h = hash.get(lasting.get(m.id)!)!; moved.push({ h, from: seen.at[h]!, at: now }); }
   }
-  // No summary to go with it (off, said already, or the calendar couldn't be read): the card comes by itself.
-  if (card?.done && cardPart && !cardTried) cardTold = await tellTelegram(env, db, u.id, [cardPart], card.photo);
-  const cardDay = card?.done && cardTold ? day : w.card;
+  // No summary to go with it (off, said already, or the calendar couldn't be read): the card and the news come by themselves.
+  const cardAlone = card?.done && !cardTried ? cardPart : null, newsAlone = news && !newsTried ? news : null;
+  if (cardAlone || newsAlone?.parts.length) {
+    const took = await tellTelegram(env, db, u.id, [...(cardAlone ? [cardAlone] : []), ...(newsAlone?.parts ?? [])], cardAlone ? card!.photo : undefined, newsAlone?.open);
+    if (cardAlone) cardTold = took;
+    if (newsAlone) newsTold = took;
+  } else if (newsAlone) newsTold = true; // nothing to say today
+  const botsTold = !!bots?.done && (!bots.part || await tellTelegram(env, db, u.id, [bots.part], undefined, bots.open));
+  const cardDay = card?.done && cardTold ? day : w.card, appsDay = newsTold ? day : w.apps, botsDay = botsTold ? day : w.bots;
   // When the calendar couldn't be read, or an alert didn't get through, the last known times stay to compare with.
   const until = alertUntil(now, p.zone), at = f.calendar === 'ok' && !missed ? Object.fromEntries(f.events.filter((e) => !e.allDay && e.start < until).slice(0, 60).map((e) => [hash.get(lasting.get(e.id)!)!, e.start])) : seen.at;
-  const keep: Seen = { at, told: told.slice(-60), moved: moved.slice(-6) };
-  return { userId: u.id, next, day, sent, ...(morning ? { morning } : {}), ...(cardDay ? { card: cardDay } : {}), sealed: await seal(env.ENCRYPTION_KEY, keep) };
+  const keep: Seen = { at, told: told.slice(-60), moved: moved.slice(-6), apps: newsTold ? { ...seen.apps, ...news!.said } : seen.apps ?? {} };
+  return { userId: u.id, next, day, sent, ...(morning ? { morning } : {}), ...(cardDay ? { card: cardDay } : {}), ...(appsDay ? { apps: appsDay } : {}), ...(botsDay ? { bots: botsDay } : {}), sealed: await seal(env.ENCRYPTION_KEY, keep) };
 }
 const movedKey = (e: { id: string; start: number }): Alert['key'] => `moved${e.id}|${e.start}`;

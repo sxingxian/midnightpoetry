@@ -3,7 +3,7 @@
 import { and, eq, or } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { pushDevices, users } from '@niko/db';
-import { ALERT_LIMITS, cleanAlertPrefs, zoneOk, type Permissions } from '@niko/shared';
+import { ALERT_LIMITS, cleanAlertPrefs, LOOK, zoneOk, type Permissions } from '@niko/shared';
 import { deliver, devicesOf } from '../alertWatch';
 import type { AppEnv, Env } from '../env';
 import { seal, sha256 } from '../lib/crypto';
@@ -23,7 +23,7 @@ export const deviceName = (ua: string) => (/iPhone/.test(ua) ? 'iPhone' : /iPad/
 export const alerts = new Hono<AppEnv>();
 alerts.get('/', async (c) => {
   const u = c.get('user'), db = c.get('db'), [list, key, telegram, links] = await Promise.all([devicesOf(db, u.id), pushKey(c.env, db), telegramState(c.env, db, u.id), lookLinks(db, u.id)]);
-  return c.json({ key: key.pub, telegram, astro: links.some((l) => l.slug === 'astro'), prefs: cleanAlertPrefs((u.permissions as Partial<Permissions>).alerts), devices: list.map((d) => ({ id: d.id, name: d.name, since: d.createdAt, here: d.sessionId === c.get('sessionId') })) });
+  return c.json({ key: key.pub, telegram, astro: links.some((l) => l.slug === 'astro'), zorix: links.some((l) => l.slug === 'zorix'), apps: links.some((l) => LOOK[l.slug]?.tell), prefs: cleanAlertPrefs((u.permissions as Partial<Permissions>).alerts), devices: list.map((d) => ({ id: d.id, name: d.name, since: d.createdAt, here: d.sessionId === c.get('sessionId') })) });
 });
 alerts.put('/', async (c) => {
   const u = c.get('user'), b = await c.req.json<Record<string, unknown>>().catch(() => ({})), alerts = cleanAlertPrefs({ ...(u.permissions as Partial<Permissions>).alerts, ...b });

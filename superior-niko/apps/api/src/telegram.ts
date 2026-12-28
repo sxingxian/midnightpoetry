@@ -64,12 +64,12 @@ export async function endTelegram(env: Env, db: Db, userId: string): Promise<boo
 export interface Part { title: string; body: string }
 /** One message to the linked chat, with a picture on top if given. False when there is none or it didn't get through; a chat or
  *  bot that is gone is forgotten. Plain text with no markup of its own, so nothing typed elsewhere can act as formatting or a link. */
-export async function tellTelegram(env: Env, db: Db, userId: string, parts: Part[], photo?: Blob): Promise<boolean> {
+export async function tellTelegram(env: Env, db: Db, userId: string, parts: Part[], photo?: Blob, /** One more button: the front page of an app. */ also?: { text: string; url: string }): Promise<boolean> {
   const b = await botOf(env, db, userId);
   if (!b?.s.chat) return false;
   let text = '';
   const bold = parts.map((p) => { text += text && '\n\n'; const offset = text.length; text += `${p.title}\n${p.body}`; return { type: 'bold', offset, length: p.title.length }; });
-  const keys = { inline_keyboard: [[{ text: 'Open Niko', url: APP }]] }, chat_id = b.s.chat;
+  const keys = { inline_keyboard: [[{ text: 'Open Niko', url: APP }, ...(also ? [also] : [])]] }, chat_id = b.s.chat;
   const send = (what: string, init: RequestInit) => fetch(`https://api.telegram.org/bot${b.s.token}/${what}`, { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(15_000), ...init }).catch(() => null); // never logged: the address holds the bot's token
   let r: Response | null = null;
   if (photo && text.length <= CAPTION_MAX) {
