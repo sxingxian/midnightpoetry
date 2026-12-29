@@ -1154,7 +1154,7 @@ await ok('its own mind: a plain question about a linked app is understood and an
   r = await chat('Why are my goals so hard?'); assert.ok(prompts.length > 0); assert.equal(r.status, 200); assert.equal(r.data.reply, 'My AI isn’t answering just now, so this comes straight from Zorix. It said desk.');
   r = await chat('Tell me a joke'); assert.equal(r.status, 502); assert.match(r.data.error, /I can still look in your apps\. Try “/); assert.equal(lookCalls.length, 0);
   // With the AI allowed, it writes the answer from what the app said; when it fails there, the app's own words are used.
-  await mei.call('PATCH', '/me', { permissions: { appsToAi: true } }); r = await chat('When does my Bali link end?'); assert.equal(r.data.reply, 'It said shared Bali.'); assert.ok(prompts.length > 0);
+  await mei.call('PATCH', '/me', { permissions: { appsToAi: true } }); r = await chat('When does my Bali link end?'); assert.match(r.data.reply, /^My AI isn’t answering just now, so this comes straight from \w+\. It said shared Bali\.$/, 'the AI may read it but failed: said, not passed over'); assert.ok(prompts.length > 0);
   answer = 'Written by the AI.'; r = await chat('When does my Bali link end?'); assert.equal(r.data.reply, 'Written by the AI.'); assert.equal(prompts.length, 1, 'only to write, not to work out what was asked');
   await mei.call('PATCH', '/me', { permissions: { appsToAi: false } });
 });

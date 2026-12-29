@@ -142,29 +142,33 @@ async function workersTurn(env: Env, msgs: AgentMsg[], size: 'fast' | 'large' = 
 export async function customAi(secret: { baseUrl?: string; apiKey?: string; model?: string }, msgs: Msg[]): Promise<string> {
   return (await customTurn(secret, msgs)).text;
 }
+/** Models that think before they answer count the thinking as part of the answer. One that used up a short answer's room that
+ *  way is asked once more with this much, and from then on (while this Worker runs) gets it at once. */
+const ROOMY = 4000, roomy = new Set<string>();
 async function customTurn(secret: { baseUrl?: string; apiKey?: string; model?: string }, msgs: AgentMsg[], tools?: ToolDef[], long = false): Promise<Turn> {
   const base = publicHttpsUrl(secret.baseUrl);
   if (!base) throw new BrainFail('address not valid', 'refused', 6 * HOUR);
   const root = base.toString().replace(/\/+$/, '');
   const anthropic = base.hostname.endsWith('anthropic.com');
-  const withTools = !!tools?.length, maxTokens = long ? 1600 : withTools ? 800 : 400, shaped = withTools || msgs.some((m) => m.image);
+  const model = `${root} ${secret.model ?? ''}`, room = roomy.has(model);
+  const withTools = !!tools?.length, maxTokens = room ? ROOMY : long ? 1600 : withTools ? 800 : 400, wait = AbortSignal.timeout(room ? 60_000 : 30_000), shaped = withTools || msgs.some((m) => m.image);
   let res: Response;
   try {
     res = anthropic
       ? await fetch(`${root.replace(/\/v1$/, '')}/v1/messages`, {
-        method: 'POST', signal: AbortSignal.timeout(30_000),
+        method: 'POST', signal: wait,
         headers: { 'x-api-key': secret.apiKey ?? '', 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
         body: JSON.stringify({ model: secret.model, max_tokens: maxTokens, system: msgs[0]!.content, messages: shaped ? anthropicMsgs(msgs) : msgs.slice(1),
           ...(withTools ? { tools: tools!.map((t) => ({ name: t.name, description: t.description, input_schema: t.parameters })) } : {}) }),
       })
       : await fetch(`${root}/chat/completions`, {
-        method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(30_000),
+        method: 'POST', redirect: 'manual', signal: wait,
         headers: { ...(secret.apiKey ? { authorization: `Bearer ${secret.apiKey}` } : {}), 'content-type': 'application/json' },
         body: JSON.stringify({ ...(secret.model ? { model: secret.model } : {}), max_tokens: maxTokens, messages: shaped ? openaiMsgs(msgs) : msgs, ...(withTools ? { tools: openaiTools(tools!) } : {}) }),
       });
   } catch (e) {
     const timeout = (e as Error)?.name === 'TimeoutError';
-    throw new BrainFail(`unreachable: ${String((e as Error)?.message ?? e).slice(0, 120)}`, 'down', MIN, timeout ? 'It took longer than 30 seconds to answer.' : 'Its address could not be reached.');
+    throw new BrainFail(`unreachable: ${String((e as Error)?.message ?? e).slice(0, 120)}`, 'down', MIN, timeout ? `It took longer than ${room ? 60 : 30} seconds to answer.` : 'Its address could not be reached.');
   }
   // A key is only sent to the address it was saved with, as for voices and pictures.
   if (res.status >= 300 && res.status < 400) throw new BrainFail('redirect', 'refused', 30 * MIN, 'It tried to redirect the request. Use its final https address.');
@@ -175,6 +179,9 @@ async function customTurn(secret: { baseUrl?: string; apiKey?: string; model?: s
   const blocks: any[] = anthropic && Array.isArray(j?.content) ? j.content : [];
   const text = String((anthropic ? blocks.filter((b) => b?.type === 'text' || (b?.text && !b?.type)).map((b) => b.text).join('\n') : j?.choices?.[0]?.message?.content) ?? '').trim();
   const calls = !withTools ? [] : anthropic ? callsOf(blocks.filter((b) => b?.type === 'tool_use').map((b) => ({ id: b.id, name: b.name, arguments: b.input }))) : callsOf(j?.choices?.[0]?.message?.tool_calls);
+  // Cut off before its first word: the room went on thinking.
+  const cut = (anthropic ? j?.stop_reason === 'max_tokens' : j?.choices?.[0]?.finish_reason === 'length') || !!(j?.choices?.[0]?.message?.reasoning_content || j?.choices?.[0]?.message?.reasoning);
+  if (!text && !calls.length && cut && !room) { roomy.add(model); return customTurn(secret, msgs, tools, long); }
   if (!text && !calls.length) throw new BrainFail('empty answer', 'down', MIN, 'It answered with nothing. Check that the model is a chat model.');
   return { text, calls };
 }

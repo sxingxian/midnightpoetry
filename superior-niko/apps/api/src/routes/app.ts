@@ -1350,6 +1350,8 @@ async function chat(c: import('hono').Context<AppEnv>, b: ChatBody, onStep: (lab
   const minds = isSuperior(c.env) && !oneOff && !picture ? { picked: pickLinked(text, looks.map((l) => l.slug), apps.map((a) => a.slug).filter((x) => looksInto(apps, x))), home: pickHome(text, { zia: !!zia, irori, zyra: !!zyra }, new Date(Date.now() - clampNum(b.tz, -840, 840, 0) * 60_000)) } : null;
   const known = !minds ? '' : minds.home ?? (minds.picked.sure ? tagsOf(minds.picked) : ''), needs = !!known && !minds?.home && !!minds?.picked.needs;
   let noAi = false;
+  // Said whenever the AI was to answer and didn't: the same words from the app again would look as if nothing happened.
+  const noAiSays = (from: string) => `My AI isn’t answering just now, so this comes straight from ${from}.`;
   // For "what needs me?": the rest of the day, in Niko's own words. Only what was already looked up for this question.
   const dayToo = () => { const now = Date.now(), e = brief.events.find((x) => x.start > now && x.start < now + 16 * 3600_000 && !x.allDay), n = brief.mail.length; return [e && `Next in your calendar is ${e.title}, ${e.time}.`, n && (n === 1 ? `One email is waiting, from ${brief.mail[0]!.from}.` : `${n} emails are waiting.`)].filter(Boolean).join(' '); };
   // A bare yes after a card never does the change, and no AI gets to say that it did.  Both turns: they share a time.
@@ -1462,7 +1464,7 @@ async function chat(c: import('hono').Context<AppEnv>, b: ChatBody, onStep: (lab
           if (appsToAi) {
             const again = [{ ...msgs[0]!, content: `${msgs[0]!.content}\n${zyraBlock(look)}` }, ...msgs.slice(1)];
             try { ({ reply, used, first } = await think(c.env, db, u, again, off, { deep: thought })); } catch (e) { if (!minds) throw e; reply = ''; }
-            reply = stripZyra(reply) || sayZyra(look);
+            reply = stripZyra(reply) || `${noAiSays('Zyra')} ${sayZyra(look)}`;
           } else own = sayZyra(look);
         } catch (e) { if (!(e instanceof ZyraProblem)) throw e; own = e.message; }
       }
@@ -1499,10 +1501,11 @@ async function chat(c: import('hono').Context<AppEnv>, b: ChatBody, onStep: (lab
         if (read.length) {
           const again = [{ ...msgs[0]!, content: `${msgs[0]!.content}\n${read.map((x) => x.r.block).join('\n')}${rest.length ? '\nNiko itself shows the user the rest under your answer. You may not read it: don’t guess at it or mention it.' : ''}` }, ...msgs.slice(1)];
           try { if (!noAi) ({ reply, used, first } = await think(c.env, db, u, again, off, { deep: thought })); } catch (e) { if (!minds) throw e; reply = ''; }
-          reply = stripApps(reply) || together(read.map((x) => ({ name: nameOf(x.slug), say: x.r.say, rows: x.r.rows })), needs && !rest.length);
+          reply = stripApps(reply);
+          if (!reply) { noAi = true; reply = together(read.map((x) => ({ name: nameOf(x.slug), say: x.r.say, rows: x.r.rows })), needs && !rest.length); }
         }
         if (needs && !read.length) own = `${own} ${dayToo()}`.trim();
-        if (noAi) own = `My AI isn’t answering just now, so this comes straight from ${several ? 'your apps' : nameOf(slug)}. ${own}`.trim();
+        if (noAi) { const why = noAiSays(several ? 'your apps' : nameOf(slug)); if (reply) reply = `${why} ${reply}`; else own = `${why} ${own}`.trim(); }
       }
     }
     // Notes the AI asked to save are kept only when their words come from the person's own messages.
