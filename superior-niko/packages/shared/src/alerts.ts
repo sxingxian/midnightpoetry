@@ -4,8 +4,8 @@ import { chance, items, moves, overlaps, wetFor, type AheadFacts, type Item } fr
 import { localParts, zonedTime, zoneOk } from './study';
 
 export type AlertKind = 'moved' | 'overlap' | 'rain' | 'morning';
-export interface AlertPrefs { moved: boolean; overlap: boolean; rain: boolean; morning: boolean; /** Niko draws today's card in Astro and sends it with the morning message on Telegram. */ card: boolean; /** What waits or changed in the linked apps, with the morning message on Telegram. */ apps: boolean; /** What the bots in Zorix did today, on Telegram in the evening. */ bots: boolean; /** Names on the lock screen, or times only. */ names: boolean; /** The morning message's time, "07:30". */ at: string; /** The evening message's time. */ late: string; zone: string }
-export const ALERT_DEFAULTS: AlertPrefs = { moved: true, overlap: true, rain: true, morning: false, card: false, apps: false, bots: false, names: false, at: '07:30', late: '21:00', zone: 'UTC' };
+export interface AlertPrefs { moved: boolean; overlap: boolean; rain: boolean; morning: boolean; /** Niko draws today's card in Astro and sends it with the morning message on Telegram. */ card: boolean; /** What waits or changed in the linked apps, with the morning message on Telegram. */ apps: boolean; /** What the bots in Zorix did today, on Telegram in the evening. */ bots: boolean; /** Niko's AI looks over the day a few times and speaks up when something deserves it. */ notice: boolean; /** Names on the lock screen, or times only. */ names: boolean; /** The morning message's time, "07:30". */ at: string; /** The evening message's time. */ late: string; zone: string }
+export const ALERT_DEFAULTS: AlertPrefs = { moved: true, overlap: true, rain: true, morning: false, card: false, apps: false, bots: false, notice: false, names: false, at: '07:30', late: '21:00', zone: 'UTC' };
 export interface Alert { kind: AlertKind; key: string; title: string; body: string }
 /** Checks run about every 15 minutes between these hours; alerts a day, the summary aside. */
 export const ALERT_LIMITS = { every: 15 * 60_000, from: 7 * 60, to: 22 * 60, day: 3, devices: 10 };
@@ -13,7 +13,7 @@ export const ALERT_LIMITS = { every: 15 * 60_000, from: 7 * 60, to: 22 * 60, day
 const MIN = 60_000;
 export function cleanAlertPrefs(v: unknown): AlertPrefs {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>, out = { ...ALERT_DEFAULTS };
-  for (const k of ['moved', 'overlap', 'rain', 'morning', 'card', 'apps', 'bots', 'names'] as const) if (typeof o[k] === 'boolean') out[k] = o[k];
+  for (const k of ['moved', 'overlap', 'rain', 'morning', 'card', 'apps', 'bots', 'notice', 'names'] as const) if (typeof o[k] === 'boolean') out[k] = o[k];
   for (const k of ['at', 'late'] as const) if (typeof o[k] === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(o[k])) out[k] = o[k];
   if (zoneOk(o.zone)) out.zone = o.zone;
   return out;
@@ -32,6 +32,9 @@ export const cardDue = (p: AlertPrefs, now: number, done: string | undefined) =>
 export const appsDue = (p: AlertPrefs, now: number, done: string | undefined) => morningDue({ ...p, morning: p.apps }, now, done);
 /** The evening message is due from its own time. `last`: no use waiting longer for an answer. */
 export const botsDue = (p: AlertPrefs, now: number, done: string | undefined) => morningDue({ ...p, morning: p.bots, at: p.late }, now, done);
+/** Niko's own looks over the day start at these times, and are due for two hours. Gives which one is due, or ''. */
+export const NOTICE_AT = [9 * 60, 13 * 60, 17 * 60];
+export const noticeDue = (p: AlertPrefs, now: number, done: string | undefined): string => { const m = localParts(now, p.zone).mins, i = NOTICE_AT.findIndex((t) => m >= t && m < t + 120), key = `${alertDay(now, p.zone)}#${i}`; return p.notice && i >= 0 && done !== key ? key : ''; };
 /** Whether today's evening message is still to come. */
 export const lateAhead = (p: AlertPrefs, now: number) => localParts(now, p.zone).mins < minutes(p.late);
 export const botsLast = (p: AlertPrefs, now: number) => localParts(now, p.zone).mins - minutes(p.late) >= 30 || !alertHours(now + ALERT_LIMITS.every, p.zone);

@@ -21,7 +21,7 @@ import { lentNotes, superior } from './superior';
 import { appIn, APPS_RULE, appsBlock, appsFor } from '../studio';
 import { storiesOf, STORIES_RULE } from '../stories';
 import { scramble } from '../alertWatch';
-import { alertsMoved, armAlerts } from './alerts';
+import { alertsSaid, armAlerts } from './alerts';
 import { AHEAD_DAYS, aheadDays, asksZyra, lookZyra, sayZyra, stripZyra, unlinkZyra, ZYRA_KEPT, zyraBlock, zyraDays, zyraLink, zyraOf, ZyraProblem, zyraRule, type ZyraLook } from '../zyra';
 import { forgetTalk, keepTalk, readTalk, shortenTalk, TALK, type From } from '../talk';
 import { changeRule, prepareZyra, shiftAsk, ZYRA_CARD, type Prepared } from '../zyraChange';
@@ -780,11 +780,11 @@ async function recentChats(c: import('hono').Context<AppEnv>): Promise<Brief['ch
 
 app.get('/brief', async (c) => c.json(await buildBrief(c, clampNum(Number(c.req.query('tz')), -840, 840, 0), briefParts(c.req.query('parts')))));
 // What Home needs to see one step ahead, and to answer before a question is finished: only looked up, never changed, never
-// kept here, and never given to an AI. The app works out the next step from it by fixed rules.
-export async function aheadFacts(env: Env, db: Db, u: import('@niko/db').User, tz: number, c?: import('hono').Context<AppEnv>): Promise<AheadFacts> {
+// kept here, and given to an AI only for what Niko notices (notice.ts), when that is on. The app works out the next step from it by fixed rules.
+export async function aheadFacts(env: Env, db: Db, u: import('@niko/db').User, tz: number, c?: import('hono').Context<AppEnv>, mail = !!c): Promise<AheadFacts> {
   const now = Date.now(), later = (p: Promise<unknown>) => { try { c?.executionCtx.waitUntil(p); } catch { /* not on a request */ } };
-  // Without a request it is the background look for alerts: it never opens the person's mail.
-  const parts: BriefPart[] = c ? ['mail', 'events'] : ['events'], ctx = c ?? ({ env, req: { header: () => undefined }, get: (k: string) => (k === 'db' ? db : k === 'user' ? u : undefined) } as unknown as import('hono').Context<AppEnv>);
+  // Without a request it is the background look for alerts: it opens the person's mail only for what Niko notices, when that is on.
+  const parts: BriefPart[] = mail ? ['mail', 'events'] : ['events'], ctx = c ?? ({ env, req: { header: () => undefined }, get: (k: string) => (k === 'db' ? db : k === 'user' ? u : undefined) } as unknown as import('hono').Context<AppEnv>);
   const [linked, link, wx] = await Promise.all([
     db.select({ provider: connections.provider }).from(connections).where(eq(connections.userId, u.id)),
     appsFor(env, db, u, 'app.midnightpoetry.studio', later).then((apps) => (zyraOf(apps) ? zyraLink(db, u.id) : undefined)),
@@ -820,8 +820,11 @@ app.get('/ahead', async (c) => {
   facts.apps = waits;
   // An alert that said something moved: Home, opened from it, says the same.
   if ((u.permissions as Partial<Permissions>).alerts) {
-    const said = await alertsMoved(c.env, u.id), ids = lastingIds(facts.events);
+    const { moved: said, noticed: x } = await alertsSaid(c.env, u.id), ids = lastingIds(facts.events);
     if (said.length) facts.moved = (await Promise.all(facts.events.slice(0, 60).map(async (e) => { const h = await scramble(u.id, ids.get(e.id)!), m = said.find((x) => x.h === h); return m && m.from !== e.start ? [{ id: e.id, from: m.from }] : []; }))).flat();
+    // What Niko noticed: gone once the mail it was about is answered, or the AI may no longer read the apps it rests on.
+    const p = u.permissions as Partial<Permissions>, open = !x?.mail.length || facts.mailbox !== 'ok' || x.mail.some((id) => facts.mail.some((m) => m.id === id));
+    if (x && p.alerts?.notice && open && (!x.own || p.appsToAi)) facts.noticed = { key: x.key, text: x.text, why: x.why, draft: x.draft, go: x.go, own: x.own };
   }
   return c.json(facts, 200, { 'cache-control': 'no-store' });
 });

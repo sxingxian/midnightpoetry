@@ -16,7 +16,11 @@ export interface AheadFacts {
   apps?: { slug: string; text: string }[];
   /** Events an alert has said moved in the last few hours, with the time they were at. */
   moved?: { id: string; from: number }[];
+  /** What Niko noticed by itself, while it still holds. */
+  noticed?: Noticed;
 }
+/** Something Niko's AI found worth saying unasked (apps/api/src/notice.ts). `own`: it rests on what an app said. */
+export interface Noticed { key: string; text: string; why: string; /** A reply it has ready. */ draft?: string; go: { label: string; do: AheadGo }; own: boolean }
 export type AheadGo = { to: 'inbox' | 'calendar'; title: string } | { ask: string };
 export interface AheadStep { key: string; text: string; about?: string; why: string; go: { label: string; do: AheadGo }; own: boolean }
 export interface Ahead { hi: string; next: AheadStep | null; then: { at: string; title: string; sub: string }[]; own: boolean }

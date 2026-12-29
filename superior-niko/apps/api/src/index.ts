@@ -2,6 +2,7 @@ import { setLook } from './agentKeeper';
 import { watchStep } from './alertWatch';
 import { appNews, botsToday } from './appNews';
 import { dailyCard } from './dailyCard';
+import { notice } from './notice';
 import { Hono } from 'hono';
 import { createDb } from '@niko/db';
 import { isSuperior, siteFor, type AppEnv, type Site } from './env';
@@ -20,7 +21,7 @@ import { handleEmail } from './nikoMail';
 export { BrowserKeeper } from './browserKeeper';
 export { AgentKeeper } from './agentKeeper';
 export { HomeLine } from './homeLine';
-setLook((env, w, now) => watchStep(env, w, now, aheadFacts, dailyCard, { apps: appNews, bots: botsToday }));
+setLook((env, w, now) => watchStep(env, w, now, (e, db, u, tz, mail) => aheadFacts(e, db, u, tz, undefined, !!mail), dailyCard, { apps: appNews, bots: botsToday, notice }));
 
 const api = new Hono<AppEnv>().basePath('/api');
 

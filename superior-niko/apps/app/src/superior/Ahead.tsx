@@ -1,5 +1,6 @@
 // One step ahead on Home: what's happening, the one best next step with its reason, and what is waiting. The facts are
-// looked up while the app is open and stay in this tab; the step itself is worked out here by fixed rules, not by AI.
+// looked up while the app is open and stay in this tab. The step is worked out here by fixed rules, unless Niko's AI
+// noticed something by itself while the app was closed (switched on in Settings): that comes first.
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { api } from '@niko/ui';
 import { lookAhead, movedEvent, type AheadFacts, type AheadGo } from '@niko/shared';
@@ -43,7 +44,8 @@ export interface Step { key: string; text: string; about?: string; why: string; 
 /** Home's words: the rules' next step, or else the first thing waiting. */
 export function stepsFor(f: Facts, later: ReadonlySet<string>, stories: boolean, waiting: Waiting[], act: (d: AheadGo) => void, greeting: string) {
   const a = f.facts && lookAhead(f.facts, f.now, later, stories), first = waiting.find((w) => !later.has(w.key));
-  const step: Step | null = a?.next ? { key: a.next.key, text: a.next.text, about: a.next.about, why: a.next.why, label: a.next.go.label, go: () => act(a.next!.go.do), own: a.next.own } : first ? { key: first.key, text: `${first.title}.`, why: `${first.sub}.`, label: 'Show me', go: first.go, own: !!first.own } : null;
+  const x = f.facts?.noticed, saw = x && !later.has(x.key) ? x : undefined;
+  const step: Step | null = saw ? { key: saw.key, text: saw.text, about: saw.draft && `You could write: “${saw.draft}”`, why: saw.why, label: saw.go.label, go: () => act(saw.go.do), own: saw.own } : a?.next ? { key: a.next.key, text: a.next.text, about: a.next.about, why: a.next.why, label: a.next.go.label, go: () => act(a.next!.go.do), own: a.next.own } : first ? { key: first.key, text: `${first.title}.`, why: `${first.sub}.`, label: 'Show me', go: first.go, own: !!first.own } : null;
   return { hi: f.moved?.text ?? a?.hi ?? greeting, then: a?.then ?? [], own: !!a?.own, step, also: waiting.filter((w) => w.key !== step?.key).slice(0, 3) };
 }
 
