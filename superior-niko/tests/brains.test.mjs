@@ -34,6 +34,16 @@ await ok('the first brain answers when it works', async () => {
   const r = await think(workersOk, fakeDb, user({ brains: ['key:aaaa', 'key:bbbb', 'workers-ai'] }), msgs);
   assert.equal(r.reply, 'from A'); assert.equal(r.used, 'key:aaaa'); assert.deepEqual(calls, ['Bearer sk-A']);
 });
+await ok('a model that thinks its short answer away is asked once more with room, and gets it at once after that', async () => {
+  const real = globalThis.fetch, room = []; const thinks = { baseUrl: 'https://thinks.example.com/v1', model: 'r1', apiKey: 'k' };
+  globalThis.fetch = async (_u, init) => { const n = JSON.parse(init.body).max_tokens; room.push(n); return new Response(JSON.stringify({ choices: [n < 1000 ? { finish_reason: 'length', message: { content: null } } : { finish_reason: 'stop', message: { content: 'thought it through' } }] })); };
+  try {
+    assert.equal(await customAi(thinks, msgs), 'thought it through'); assert.deepEqual(room, [400, 4000]);
+    assert.equal(await customAi(thinks, msgs), 'thought it through'); assert.deepEqual(room, [400, 4000, 4000]);
+    globalThis.fetch = async (_u, init) => { room.push(JSON.parse(init.body).max_tokens); return new Response(JSON.stringify({ choices: [{ finish_reason: 'length', message: { content: '' } }] })); };
+    room.length = 0; await assert.rejects(customAi({ ...thinks, model: 'r2' }, msgs), /empty answer/); assert.deepEqual(room, [400, 4000], 'once more, not for ever');
+  } finally { globalThis.fetch = real; }
+});
 await ok('a key out of quota hands over to the next, and rests about an hour', async () => {
   calls = []; behaviour = { 'sk-A': 'quota' }; store.engineWrites = [];
   const t0 = Date.now();
