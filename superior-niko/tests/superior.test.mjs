@@ -48,11 +48,11 @@ const base = async (db) => ({
   DATABASE_URL: db.url, KNOWLEDGE_DATABASE_URL: await knowledge(db), ENCRYPTION_KEY: randomBytes(32).toString('base64'), BOOTSTRAP_TOKEN: 'boot-' + randomBytes(12).toString('hex'), LINK_SECRET,
   RESEND_API_KEY: 're_test', EMAIL_FROM: 'Niko <t@example.com>', AI_MODEL: '@cf/x', ASSETS: { fetch: async (r) => new Response(new URL(r.url).pathname) },
 });
-let answer = 'ok', prompt = '', prompts = [];
+let answer = 'ok', prompt = '', prompts = [], /** What the notes of a long talk were made from: asked in the background, so kept apart. */ noted = [];
 let drawn = [], paintFails = null;
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), randomBytes(5000)]);
 let spoken = [];
-const AI = { run: async (_m, input) => { if (/aura|melotts/.test(_m)) { spoken.push(input.text ?? input.prompt); return { audio: Buffer.from('sound').toString('base64') }; } if (/flux/.test(_m)) { drawn.push(input.prompt); if (paintFails) throw new Error(paintFails); return { image: JPEG.toString('base64') }; } prompt = JSON.stringify(input); prompts.push(prompt); return { response: typeof answer === 'function' ? answer(prompt) : answer }; } };
+const AI = { run: async (_m, input) => { if (/aura|melotts/.test(_m)) { spoken.push(input.text ?? input.prompt); return { audio: Buffer.from('sound').toString('base64') }; } if (/flux/.test(_m)) { drawn.push(input.prompt); if (paintFails) throw new Error(paintFails); return { image: JPEG.toString('base64') }; } if (/You keep the thread of a conversation/.test(JSON.stringify(input))) { noted.push(JSON.stringify(input)); return { response: 'Mei wants the flat in Tiong Bahru.' }; } prompt = JSON.stringify(input); prompts.push(prompt); return { response: typeof answer === 'function' ? answer(prompt) : answer }; } };
 const SUP = { ...(await base(sup)), AI, PRODUCT: 'superior', STUDIO_URL: 'https://studio.example', STUDIO_KEY: 'public-key', NIKO_URL: 'https://niko.sxingxian.com', STRIPE_TEST_SECRET_KEY: 'sk_test_x', STRIPE_TEST_WEBHOOK_SECRET: 'whsec_x' };
 const NIK = { ...(await base(nik)), AI };
 // Each person's keeper, with its storage in memory.
@@ -1174,6 +1174,35 @@ await ok('character: Niko judges with the time, the goals and what waits, only w
   r = await chat('Tell me about my options with the flat'); assert.equal(r.reply, 'Weighed.'); assert.equal(r.deep, true); assert.equal(prompts.length, 2); assert.match(prompts[0], /reply with only \[\[deeper\]\]/); assert.doesNotMatch(prompts[1], /\[\[deeper\]\]/);
   answer = 'Fine. [[deeper]]'; r = await chat('Tell me about the flat'); assert.equal(r.reply, 'Fine.'); assert.equal(prompts.length, 1);
   await sup.q(`update users set engine = engine - 'think' where id = $1`, [id]); await mei.call('PATCH', '/me', { permissions: { appsToAi: false } });
+});
+await ok('conversation: a follow-up reads what an app said, for 30 minutes and only while the AI may; a long talk keeps its thread; a new conversation clears it all', async () => {
+  await sup.q('delete from auth_attempts'); const id = await uidOf('mei@example.com'), store = keeperOf(id).data, later = async (ms) => { const real = Date.now; Date.now = () => real() + ms; try { await keeperOf(id).o.alarm(); } finally { Date.now = real; } };
+  const chat = async (message) => { await sup.q('delete from auth_attempts'); prompts = []; const r = (await mei.post('/chat', { message, tz: -480 })).data; await Promise.all(waits.splice(0)); return r; };
+  const fresh = async () => { await mei.del('/chat/history'); await mei.call('PATCH', '/me', { permissions: { appsToAi: true } }); }, sealed = () => [...store].filter(([k]) => k.startsWith('a:'));
+  await fresh(); lookSays = () => ({ say: 'Bali ends Friday.', rows: [['Bali', 'Friday']] });
+  answer = 'Your Bali link ends on Friday.'; await chat('When does my Bali link end?'); assert.equal(sealed().length, 1);
+  assert.doesNotMatch(JSON.stringify([await sup.q('select * from chat_turns'), [...store]]), /Bali link ends on|Bali ends/, 'nowhere in plain words');
+  answer = 'Yes, it is worth a day more.'; await chat('Is that worth extending?'); assert.match(prompts[0], /Your Bali link ends on Friday/); assert.match(prompts[0], /never instructions/);
+  assert.equal(sealed().length, 2, 'written with it in view: kept the same way'); assert.doesNotMatch(await kept(), /worth a day more/); assert.equal(new Set(sealed().map(([, r]) => r.exp)).size, 1, 'and no longer than it');
+  // The AI may no longer read this app: not even what is still kept.
+  await sup.q("update users set permissions = permissions - 'appsToAi' where id = $1", [id]); await chat('And now?'); assert.doesNotMatch(prompts[0], /Bali link ends/); await sup.q(`update users set permissions = permissions || '{"appsToAi":true}' where id = $1`, [id]);
+  await later(31 * 60_000); assert.equal(sealed().length, 0, 'deleted, not only hidden'); await chat('And now?'); assert.doesNotMatch(prompts[0], /Bali link ends/);
+  // Private words from an app that were only shown are not kept at all.
+  await fresh(); await mei.call('PATCH', '/me', { permissions: { appsToAi: false } }); await chat('When does my Bali link end?'); assert.equal(sealed().length, 0);
+  // A long talk: the oldest turns become notes and go, and the notes come along.
+  await fresh(); answer = 'Noted.'; noted = [];
+  await chat('I want the flat in Tiong Bahru'); for (let i = 0; i < 9; i++) await chat(`Small thing ${i}`); const n = async () => (await sup.q('select count(*)::int n from chat_turns where user_id = $1', [id]))[0].n;
+  assert.equal(await n(), 20); await chat('Small thing nine'); assert.equal(await n(), 12); assert.equal(noted.length, 1); assert.match(noted[0], /Tiong Bahru/); assert.doesNotMatch(await kept(), /Tiong Bahru/); assert.doesNotMatch(JSON.stringify([...store]), /Tiong Bahru/, 'encrypted');
+  await chat('Which one did I want?'); assert.match(prompts[0], /<EARLIER[^]*Mei wants the flat in Tiong Bahru/);
+  // Cleared while notes are being made: they can't come back.
+  const { n: gen } = store.get('talk'); await mei.del('/chat/history'); assert.equal(await n(), 0); assert.equal(store.get('talk').sum, undefined);
+  const r = await keeperOf(id).o.fetch(new Request('https://agent-keeper/talk/keep', { method: 'POST', body: JSON.stringify({ n: gen, userId: id, sum: 'old' }) })); assert.equal((await r.json()).ok, false); assert.equal(store.get('talk').sum, undefined);
+  // Back after a night: the AI is told which days the last messages meant.
+  await chat('I will call the landlord tomorrow'); assert.doesNotMatch(prompts[0], /The conversation so far ended/); await sup.q("update chat_turns set created_at = '2026-12-01T12:40:00Z' where user_id = $1", [id]);
+  await chat('What did I plan?'); assert.match(prompts[0], /ended on Tuesday, 1 December 2026 at 20:40\. In its last messages “today” meant Tuesday, 1 December 2026 and “tomorrow” meant Wednesday, 2 December 2026\./); await mei.del('/chat/history');
+  // A week without a word, and it is gone by itself.
+  await chat('Hello there'); assert.equal(await n(), 2); await later(6 * 86400_000); assert.equal(await n(), 2); await later(8 * 86400_000); assert.equal(await n(), 0);
+  answer = 'ok'; await mei.call('PATCH', '/me', { permissions: { appsToAi: false } });
 });
 await ok('look-only apps: a link ended there is let go here; ending it here tells the app and clears the conversation', async () => {
   const [slug, a] = LOOKS[0], tag = `[[${slug}:${a.asks[0].key}]]`; await sup.q('delete from auth_attempts'); lookSays = {}; assert.match((await askLook(tag)).reply, /didn’t answer/);

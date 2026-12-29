@@ -1,7 +1,8 @@
 // Superior Niko's own screens: Apps, Mind, Access and Activity. Mounted under /api/superior, after sign-in and the plan check.
+import { forgetTalk } from '../talk';
 import { and, count, desc, eq, inArray, sql } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
-import { auditLog, chatTurns, connections, homeNikos, linkedApps, linkedNikos, mcpDone, takenSettings, users } from '@niko/db';
+import { auditLog, connections, homeNikos, linkedApps, linkedNikos, mcpDone, takenSettings, users } from '@niko/db';
 import { LOOK, normalizeCode, searchWords, TAKEN, type Taken } from '@niko/shared';
 import { isSuperior, type AppEnv } from '../env';
 import { KnError } from '../knowledge';
@@ -141,7 +142,7 @@ superior.delete('/apps/:slug/key', async (c) => {
   const slug = c.req.param('slug'), zia = slug === 'zia' ? await ziaLink(db, u.id) : undefined, look = (await lookLinks(db, u.id)).find((x) => x.slug === slug);
   if (slug !== 'zyra' && !zia && !look) return c.json({ error: 'Niko can’t read that app.' }, 404);
   if (zia) await unlinkZia(c.env, db, zia); else if (look) await unlinkLook(c.env, db, look); else await unlinkZyra(db, u.id);
-  await db.delete(chatTurns).where(eq(chatTurns.userId, u.id));
+  await forgetTalk(c.env, db, u.id);
   await audit(c, 'superior.app_unlinked', { slug }, u.id);
   return c.json({ ok: true });
 });
@@ -319,7 +320,7 @@ superior.delete('/home', async (c) => {
   const gone = await c.get('db').delete(homeNikos).where(eq(homeNikos.userId, u.id)).returning({ t: homeNikos.tokenHash });
   await endLine(c.env, u.id);
   await keepLent(c.env, c.get('db'), u.id, 'home', null);
-  if (gone[0]?.t) { await c.get('db').delete(chatTurns).where(eq(chatTurns.userId, u.id)); await audit(c, 'superior.home_unlinked', {}, u.id); }
+  if (gone[0]?.t) { await forgetTalk(c.env, c.get('db'), u.id); await audit(c, 'superior.home_unlinked', {}, u.id); }
   return c.json({ ok: true });
 });
 // What irori lets Niko see and ask for. Chosen there, asked now, and not kept: with the hub away it isn't known here.
