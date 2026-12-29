@@ -3,7 +3,7 @@
 // outside calls (50 on the Workers free plan) and its own time. No cron schedules are used. Tasks only read and draft,
 // like answers: drafted replies wait on the task's card for the person's OK.
 // The same keeper runs their learning-while-away sessions (studyKeeper.ts) and, on Superior Niko, the looks at their day
-// for alerts (alertWatch.ts). A Durable Object has one alarm, so it is always set to whichever comes first.
+// for alerts (alertWatch.ts), and it holds what the conversation remembers (talk.ts). A Durable Object has one alarm, so it is always set to whichever comes first.
 import { eq } from 'drizzle-orm';
 import { createDb, users, type Db, type User } from '@niko/db';
 import { aiAllowed, alertDay, cleanAlertPrefs, type Brief, type Permissions, type TaskInfo } from '@niko/shared';
@@ -17,6 +17,7 @@ import { movedOf, type KeptWatch } from './alertWatch';
 import { answerBot, botStep, BOT_LIMITS, giveWork, stopWork, tellAway, userOf, zorixLink, type BotWork } from './bots';
 import { Goals } from './goalKeeper';
 import { AppProblem } from './look';
+import { TalkKeeper } from './talk';
 import { armedState, shownState, studyStep, type KeptStudy } from './studyKeeper';
 
 export const TASK_LIMITS = { rounds: 12, running: 2, kept: 10, resultChars: 3000, convoChars: 60_000, steps: 40 };
@@ -42,7 +43,8 @@ export const setLook = (f: NonNullable<typeof look>) => { look = f; };
 
 export class AgentKeeper {
   private readonly goals: Goals;
-  constructor(private readonly ctx: DurableObjectState, private readonly env: Env) { this.goals = new Goals(ctx.storage, env); }
+  private readonly talk: TalkKeeper;
+  constructor(private readonly ctx: DurableObjectState, private readonly env: Env) { this.goals = new Goals(ctx.storage, env); this.talk = new TalkKeeper(ctx.storage, env); }
 
   private async all(): Promise<Task[]> {
     return [...(await this.ctx.storage.list<Task>({ prefix: 't:' })).values()].sort((a, b) => b.created - a.created);
@@ -51,7 +53,7 @@ export class AgentKeeper {
   /** Sets the one alarm to whichever comes first: a running task's next round, the next study step or the next look. */
   private async book(): Promise<void> {
     const study = await this.ctx.storage.get<KeptStudy>('study');
-    const taskAt = Math.max(Date.now() + 500, Math.min(...(await this.all()).map(dueAt), await this.goals.due()));
+    const taskAt = Math.max(Date.now() + 500, Math.min(...(await this.all()).map(dueAt), await this.goals.due(), await this.talk.due()));
     const at = Math.min(taskAt, study?.next ?? Infinity, (await this.ctx.storage.get<KeptWatch>('watch'))?.next ?? Infinity);
     if (Number.isFinite(at)) await this.ctx.storage.setAlarm(at); else await this.ctx.storage.deleteAlarm();
   }
@@ -61,6 +63,7 @@ export class AgentKeeper {
     const body = (await req.json().catch(() => ({}))) as Record<string, any>;
     if (path.startsWith('/study/')) return this.study(path, body);
     if (path.startsWith('/watch/')) return this.watch(path, body);
+    if (path.startsWith('/talk/')) { const r = await this.talk.fetch(path, body); if (path !== '/talk/get') await this.book(); return r; }
     const tasks = await this.all();
     if (path.startsWith('/goals/')) {
       // "Stop everything" is for all the bots do for Niko, so single tasks too.
@@ -198,6 +201,7 @@ export class AgentKeeper {
   }
 
   async alarm(): Promise<void> {
+    await this.talk.tidy(Date.now()).catch((e) => console.warn(`talk: ${String((e as Error)?.message ?? e).slice(0, 200)}`));
     // The task that waited longest gets this round; the next alarm takes the next one.
     const t = (await this.all()).filter((x) => dueAt(x) <= Date.now()).sort((a, b) => a.updated - b.updated)[0];
     const startedAt = Date.now(), was = t?.status;

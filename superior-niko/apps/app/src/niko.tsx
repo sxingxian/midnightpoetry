@@ -241,6 +241,8 @@ const ASK_CODE = 'Enter your code. Niko will answer once you’re in.';
 /** Questions about the page in Niko's browser: answered from the page (or done on it) rather than by the usual chat. */
 const PAGE_QUESTION = /\b(this|the) (page|site|website|form|article|list)\b|\bon (the )?(screen|page)\b|\bhere\b|\bsummari[sz]e\b|\bfill (it|this|that|in|out)\b|\bsign me (up|in)\b|\blog me in\b|\bclick\b|\bwhich (one|plan|option|is)\b|\bwhat does it say\b|\bread (it|this) (out|to me)\b/;
 /** "Niko, lock", "lock the screen", "lock up". */
+/** Asks for a new conversation. Only the whole sentence: “forget that” is about something in it, and “start over” reads the answer again. */
+const NEW_TALK = /^(please )?(let['’]?s )?(start (afresh|fresh)|(start |have )?(a )?(new|fresh) (conversation|chat)|(forget|clear|delete|wipe) (this|our|the|the whole) (conversation|chat))( please)?$/;
 const LOCK_COMMAND = /^(please )?lock( (it|now|up|niko|the screen|the app|yourself|this))*( now)?( please)?$/;
 
 const Ctx = createContext<NikoState>(null as never);
@@ -447,6 +449,7 @@ export function NikoProvider({ children }: { children: ReactNode }) {
   const vmNext = useRef<{ learned: boolean } | null>(null);
   const vmTimer = useRef<number | undefined>(undefined);
   const stopRef = useRef<() => void>(() => undefined);
+  const freshRef = useRef<() => void>(() => undefined);
   // Speech in through a service (Voice → Listening): one request is recorded and sent, instead of the device's own recognition.
   const capture = useRef<Capture | null>(null);
   const askRef = useRef<(t: string) => void>(() => undefined);
@@ -878,9 +881,15 @@ export function NikoProvider({ children }: { children: ReactNode }) {
     }
     // Ending the conversation.
     if (/^(that'?s all|that is all|thanks?( you)?|thank you niko|stop|never ?mind|cancel that|bye)\b[.!]?$/.test(lower)) { active.current = false; driverRef.current?.stop(); stopSpeech(); idle(); return; }
+    if (NEW_TALK.test(lower)) {
+      stopSpeech(); freshRef.current();
+      const said = (l: string) => { setReply(l); say(l); };
+      void api('/chat/history', { method: 'DELETE' }).then(() => said('Done. That conversation is gone.'), () => said('I couldn’t clear it just now. Try again in a moment.'));
+      return;
+    }
     // After a stop: "continue" carries on the answer, "try again" asks the question again, "repeat" says it again.
     const intent = resumeIntent(text);
-    // Nothing to carry on (a new conversation, after opening Inbox, Calendar or Notes): said plainly, not sent to the AI.
+    // Nothing to carry on (a new conversation): said plainly, not sent to the AI.
     if (intent && !last.current) {
       setMode('speaking'); setLabel('Heard'); setLine('There’s nothing to carry on yet. Ask me something.');
       window.setTimeout(() => (wantRec.current ? listenForFollowUp() : idle()), 1800);
@@ -1417,8 +1426,13 @@ export function NikoProvider({ children }: { children: ReactNode }) {
     if (s === 'on') { if (!speaking.current || progress.current) stop(); speaking.current = true; muteMic(); setMode('speaking'); setLabel('Reading'); setLine('Reading you a story.'); } else setMode('idle');
   }, [idle, stop]);
 
-  // ---------------------------------------------------------------- a fresh start on Inbox, Calendar and Notes
-  // Each of them starts a new conversation: nothing said before carries on, is continued, or is remembered by the AI.
+  // ---------------------------------------------------------------- a clear screen on Inbox, Calendar and Notes
+  // The answer and its cards make room for the page. The conversation itself carries on: "continue" and a follow-up still work.
+  const clearCards = useCallback(() => {
+    setResumable(null); setReply(null); setWeather(null); setKnowledge(null); setDataUsed(null); setHeld(null); setActions(null); setWbPlan(null); setNextStep(null);
+    mapCtl.current?.abort(); mapRef.current = null; setMap(null); setPictureId(null);
+  }, []);
+  freshRef.current = () => { askId.current++; inFlight.current = 0; failStreak.current = 0; last.current = null; clearCards(); };
   const lastPath = useRef(path);
   useEffect(() => {
     const was = lastPath.current;
@@ -1427,13 +1441,11 @@ export function NikoProvider({ children }: { children: ReactNode }) {
     if (was === path || !/^\/(inbox|calendar|notes)$/.test(p) || !meRef.current) return;
     const mine = Date.now() - selfNav.current < 2000; // Niko opened it and may be saying so: that line finishes
     askId.current++; inFlight.current = 0; failStreak.current = 0;
-    last.current = null; setResumable(null); setReply(null); setWeather(null); setKnowledge(null); setDataUsed(null); setHeld(null); setActions(null); setWbPlan(null); setNextStep(null);
-    mapCtl.current?.abort(); mapRef.current = null; setMap(null); setPictureId(null);
+    clearCards();
     if (!mine) {
       stopSpeech(); endFollowUp(); capture.current?.cancel(); capture.current = null; hearing.current++; active.current = false; unmuteMic(); setTalking(false); sendNow.current = null;
       if (!lockedRef.current) idle();
     }
-    void api('/chat/history', { method: 'DELETE' }).catch(() => undefined);
   }, [path]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------------------------------------------------------------- teaching Niko

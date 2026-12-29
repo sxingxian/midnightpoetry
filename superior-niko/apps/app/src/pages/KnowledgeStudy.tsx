@@ -195,7 +195,7 @@ export function StudyAside() {
       <span className="k">Where it’s kept</span>
       <p>In the same place as What Niko learned, with the same copy in your own app.</p>
       <span className="k">Never</span>
-      <p>Your conversations. Opening Inbox, Calendar or Notes still clears them.</p>
+      <p>Your conversations.</p>
       <p>Passwords, codes, card or account numbers, or judgements about people.</p>
     </aside>
   );
