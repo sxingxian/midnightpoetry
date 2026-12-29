@@ -1,6 +1,7 @@
 // One step ahead: what is happening, the one best next step, and answers ready before a question is finished. All of it
 // is worked out here from times and names, never by AI, so it is instant, costs nothing, and only ever looks things up.
 import type { EventItem, MailItem } from './index';
+import type { Begin } from './look';
 
 export interface AheadShift { title: string; start: number; end: number; allDay?: boolean; /** An event in one of their spaces, not a shift. */ space?: boolean }
 /** 'none': not connected. 'failed': it couldn't be read just now, so nothing is claimed from it. */
@@ -12,8 +13,8 @@ export interface AheadFacts {
   rain: { place: string; hours: { at: number; rain: number }[] } | null;
   /** Everything before this moment is known; days after it are left to a full look-up. */
   until: number;
-  /** What waits in the linked apps, in each app's own words. */
-  apps?: { slug: string; text: string }[];
+  /** What waits in the linked apps, in each app's own words, and the one to begin with. The most pressing app comes first. */
+  apps?: { slug: string; text: string; pick?: Begin }[];
   /** Events an alert has said moved in the last few hours, with the time they were at. */
   moved?: { id: string; from: number }[];
   /** What Niko noticed by itself, while it still holds. */

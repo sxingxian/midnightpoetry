@@ -3,6 +3,7 @@
 process.env.TZ = 'Asia/Singapore';
 import assert from 'node:assert/strict';
 import { asksToday, firstPart, guess, lookAhead, movedEvent, settleMs } from '../packages/shared/src/ahead.ts';
+import { LOOK, pickOf } from '../packages/shared/src/look.ts';
 const ok = async (name, fn) => { try { await fn(); console.log('PASS', name); } catch (e) { console.log('FAIL', name, e?.stack ?? e?.message); process.exitCode = 1; } };
 const at = (d, t) => Date.parse(`2026-12-${d}T${t}:00+08:00`); // the 23rd is a Wednesday
 const ev = (id, title, d, a, b, more = {}) => ({ id, provider: 'google-calendar', time: '', title, source: 'Work', start: at(d, a), end: at(d, b), ...more });
@@ -72,4 +73,12 @@ await ok('several things today are for the AI to judge; one thing, another day o
   assert.equal(guess('what’s on today', facts({ events: two.events.slice(0, 1) }), now).answer.judge, undefined); assert.equal(guess('what’s on today', two, at(23, '18:00')).answer.judge, undefined, 'all of it is over');
   assert.equal(guess('what’s on today', { ...two, zyra: 'ok', shifts: [{ title: 'Shift', start: at(23, '18:00'), end: at(23, '20:00') }] }, now).answer.judge, undefined, 'the AI may not know the shift');
   assert.ok(asksToday('What’s on?')); assert.ok(!asksToday('what is on tomorrow'));
+});
+await ok('what waits in an app comes as one thing to do, with a reason that is more than its name', () => {
+  const say = 'Waiting for you in Zorix: 1 post, 1 campaign and 1 engineering item.', post = ['Split the bill', 'Post for Zephyr on Instagram'], line = ['Spring', 'Marketing line'], ask = ['Which login?', 'Engineering has a question'];
+  let p = pickOf('zorix', say, [post, line, ask]); assert.equal(p.text, 'Answer Engineering’s question.'); assert.equal(p.about, '“Which login?”'); assert.equal(p.why, `Engineering has stopped on this until you answer. That’s why I’d begin here. In all, 1 post, 1 campaign and 1 engineering item are waiting.`);
+  p = pickOf('zorix', say, [line, post]); assert.equal(p.text, 'Decide on the post for Zephyr on Instagram.');
+  p = pickOf('zorix', say, [line]); assert.equal(p.why, 'Marketing can’t go on with it without you.');
+  assert.deepEqual(pickOf('zorix', say, [['x', 'Something new']]), { text: say, why: LOOK.zorix.soon.why });
+  for (const [slug, a] of Object.entries(LOOK)) if (a.soon) assert.doesNotMatch(pickOf(slug, 'Two.', [['a', 'b']]).why, /^From /);
 });

@@ -1155,8 +1155,8 @@ await ok('goals: NIKO plans, waits for a yes, judges each step, sends back, asks
   } finally { globalThis.fetch = real; answer = was; await fresh(); }
 });
 await ok('Home says what waits in the linked apps by itself: only what is not private, never to the AI, and nothing when nothing waits', async () => {
-  await sup.q('delete from auth_attempts'); prompts = []; lookCalls = []; lookSays = (body) => (body.ask === 'waiting' ? { say: 'Waiting for you in Zorix: 1 post.', rows: [['Split it', 'Post']] } : { say: 'No share link ends.', rows: [] });
-  assert.deepEqual((await mei.get('/ahead?tz=-480')).data.apps, [{ slug: 'zorix', text: 'Waiting for you in Zorix: 1 post.' }]); assert.equal(prompts.length, 0);
+  await sup.q('delete from auth_attempts'); prompts = []; lookCalls = []; lookSays = (body) => (body.ask === 'waiting' ? { say: 'Waiting for you in Zorix: 1 post.', rows: [['Split it', 'Post for Zephyr on Instagram']] } : { say: 'No share link ends.', rows: [] });
+  assert.deepEqual((await mei.get('/ahead?tz=-480')).data.apps, [{ slug: 'zorix', text: 'Waiting for you in Zorix: 1 post.', pick: { text: 'Decide on the post for Zephyr on Instagram.', about: '“Split it”', why: 'It can’t go out until you say yes.' } }]); assert.equal(prompts.length, 0);
   assert.deepEqual(lookCalls.map((x) => [x.slug, x.body.ask]).sort(), Object.entries(LOOK).flatMap(([k, a]) => (a.soon ? [[k, a.soon.ask]] : [])).sort());
   lookStatus = 500; assert.deepEqual((await mei.get('/ahead?tz=-480')).data.apps, []); lookStatus = 200;
   await mei.post('/superior/apps/zorix', { on: false }); lookCalls = []; await mei.get('/ahead?tz=-480'); assert.ok(!lookCalls.some((x) => x.slug === 'zorix'), 'switched off'); await mei.post('/superior/apps/zorix', { on: true });

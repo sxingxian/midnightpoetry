@@ -39,13 +39,13 @@ export function useFacts(can: boolean, on: boolean) {
 export type Facts = ReturnType<typeof useFacts>;
 
 /** Something waiting that isn't from the calendar or mail: a plan ending, a note offered, an app to link. */
-export interface Waiting { key: string; icon: ReactNode; title: string; sub: string; go: () => void; /** Said by one of the person's apps: read aloud only by a voice that may have it. */ own?: boolean }
+export interface Waiting { key: string; icon: ReactNode; title: string; sub: string; /** Which one, said under the title when it is the next step. */ about?: string; /** Why Niko puts it here: a real reason, never where it came from. */ why: string; go: () => void; /** Said by one of the person's apps: read aloud only by a voice that may have it. */ own?: boolean }
 export interface Step { key: string; text: string; about?: string; why: string; label: string; go: () => void; own: boolean }
 /** Home's words: the rules' next step, or else the first thing waiting. */
 export function stepsFor(f: Facts, later: ReadonlySet<string>, stories: boolean, waiting: Waiting[], act: (d: AheadGo) => void, greeting: string) {
   const a = f.facts && lookAhead(f.facts, f.now, later, stories), first = waiting.find((w) => !later.has(w.key));
   const x = f.facts?.noticed, saw = x && !later.has(x.key) ? x : undefined;
-  const step: Step | null = saw ? { key: saw.key, text: saw.text, about: saw.draft && `You could write: “${saw.draft}”`, why: saw.why, label: saw.go.label, go: () => act(saw.go.do), own: saw.own } : a?.next ? { key: a.next.key, text: a.next.text, about: a.next.about, why: a.next.why, label: a.next.go.label, go: () => act(a.next!.go.do), own: a.next.own } : first ? { key: first.key, text: `${first.title}.`, why: `${first.sub}.`, label: 'Show me', go: first.go, own: !!first.own } : null;
+  const step: Step | null = saw ? { key: saw.key, text: saw.text, about: saw.draft && `You could write: “${saw.draft}”`, why: saw.why, label: saw.go.label, go: () => act(saw.go.do), own: saw.own } : a?.next ? { key: a.next.key, text: a.next.text, about: a.next.about, why: a.next.why, label: a.next.go.label, go: () => act(a.next!.go.do), own: a.next.own } : first ? { key: first.key, text: `${first.title}.`, about: first.about, why: first.why, label: 'Show me', go: first.go, own: !!first.own } : null;
   return { hi: f.moved?.text ?? a?.hi ?? greeting, then: a?.then ?? [], own: !!a?.own, step, also: waiting.filter((w) => w.key !== step?.key).slice(0, 3) };
 }
 
