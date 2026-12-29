@@ -9,7 +9,7 @@
  * DELETE -> the link ends. `next` is a key of the app's own `next` list below, sent when the answer is "nothing yet".
  */
 export interface LookAsk { key: string; label: string; note: string; /** When Niko should ask it. */ when: string; /** What the name in it is, if it takes one. */ name?: string; /** Private: the AI reads it only if the person said so for this app. */ private?: true }
-export interface LookApp { name: string; api: string; /** The app's page where the code is made. It shows its Superior Niko section only when opened from here. */ open: string; /** Anything to know before opening it. */ tip?: string; example: string; asks: LookAsk[]; never: string[]; /** What to offer when there is nothing yet: a screen of the app (screens.ts; else its front page), or Astro's `draw`. */ next?: Record<string, string>; /** The question Niko asks by itself while Home is open (its rows are what waits), and how the person would ask it. */ soon?: { ask: string; say: string; /** What is most pressing comes first: 1, a deadline; 2, someone is waiting; 3, the rest. */ rank: number }; /** What Niko sends of it to the person's Telegram, if they switched that on: always while something is there, or only when the answer changed. `plain` is said instead while names are off; `totals`: the answer never holds a name. */ tell?: { ask: string; on: 'always' | 'change'; plain: string; totals?: true } }
+export interface LookApp { name: string; api: string; /** The app's page where the code is made. It shows its Superior Niko section only when opened from here. */ open: string; /** Anything to know before opening it. */ tip?: string; example: string; asks: LookAsk[]; never: string[]; /** What to offer when there is nothing yet: a screen of the app (screens.ts; else its front page), or Astro's `draw`. */ next?: Record<string, string>; /** The question Niko asks by itself while Home is open (its rows are what waits), and how the person would ask it. */ soon?: { ask: string; say: string; /** What is most pressing comes first: 1, a deadline; 2, someone is waiting; 3, the rest. */ rank: number; /** Why it is worth doing now, said when the person asks. */ why: string }; /** What Niko sends of it to the person's Telegram, if they switched that on: always while something is there, or only when the answer changed. `plain` is said instead while names are off; `totals`: the answer never holds a name. */ tell?: { ask: string; on: 'always' | 'change'; plain: string; totals?: true } }
 
 export const LOOK: Record<string, LookApp> = {
   astro: {
@@ -68,7 +68,7 @@ export const LOOK: Record<string, LookApp> = {
     ],
     never: ['Payment details', 'Emails and usernames'],
     tell: { ask: 'unpaid', on: 'change', plain: 'Something changed in who still has to pay you.' },
-    soon: { ask: 'unpaid', say: 'Who hasn’t paid me yet?', rank: 3 },
+    soon: { ask: 'unpaid', say: 'Who hasn’t paid me yet?', rank: 3, why: 'This is money you’re still owed.' },
   },
   digibook: {
     name: 'digibook', api: 'https://digibookapp.midnightpoetry.studio/api/niko', open: '/settings', example: 'How far am I in my book?',
@@ -91,7 +91,7 @@ export const LOOK: Record<string, LookApp> = {
     never: ['Your keys and sign-ins', 'Approving, posting or paying: that stays with you, in Zorix'],
     next: { channels: 'Plan a post', desk: 'Open My desk' },
     tell: { ask: 'waiting', on: 'always', plain: 'Something is waiting for you.', totals: true },
-    soon: { ask: 'waiting', say: 'What is waiting for me in Zorix?', rank: 2 },
+    soon: { ask: 'waiting', say: 'What is waiting for me in Zorix?', rank: 2, why: 'Your bots have left this for you to decide.' },
   },
   zephyr: {
     name: 'Zephyr', api: 'https://zephyrapp.midnightpoetry.studio/api/v1/niko', open: '/settings/security', tip: 'Zephyr may ask you to sign in again first.', example: 'When does my Bali link end?',
@@ -106,6 +106,29 @@ export const LOOK: Record<string, LookApp> = {
     never: ['Passcodes and the links themselves', 'The pictures: those open in Zephyr'],
     next: { albums: 'Make an album', shared: 'Share some photos', people: 'Name someone', library: 'Add photos' },
     tell: { ask: 'ending', on: 'always', plain: 'A share link ends in the next three days.' },
-    soon: { ask: 'ending', say: 'Which of my share links end soon?', rank: 1 },
+    soon: { ask: 'ending', say: 'Which of my share links end soon?', rank: 1, why: 'After that, the people you shared with can’t open it any more.' },
   },
 };
+
+/** What waits in an app, as one thing to do and the reason for it. `about`: which one, in its own words. */
+export interface Begin { text: string; about?: string; why: string }
+/** Zorix's own names for what waits (its worker/src/niko.ts), the most pressing first: a bot that has stopped, then what can't go out. */
+const ZORIX_FIRST: [RegExp, string, string][] = [
+  [/^Engineering has a question$/, 'Answer Engineering’s question.', 'Engineering has stopped on this until you answer.'],
+  [/^Post for (.+)$/, 'Decide on the post for $1.', 'It can’t go out until you say yes.'],
+  [/^Reply to (.+)$/, 'Decide on the reply to $1.', 'Someone wrote to you, and the answer is held until you say yes.'],
+  [/^Forum draft$/, 'Decide on a forum draft.', 'It’s held until you say yes.'],
+  [/^Engineering$/, 'Decide on an engineering item.', 'Engineering can’t go on with it without you.'],
+  [/^Marketing line$/, 'Decide on a campaign.', 'Marketing can’t go on with it without you.'],
+  [/^Publishing$/, 'Decide on a publication.', 'Publishing can’t go on with it without you.'],
+  [/^Team talk$/, 'Read a note from your team.', 'Your team left it open for you.'],
+];
+/** The one thing to begin with. Worked out from the app's own rows, never by AI; anything unknown keeps the app's words. */
+export function pickOf(slug: string, say: string, rows: [string, string][]): Begin {
+  const why = LOOK[slug]!.soon!.why;
+  if (slug === 'zorix') for (const [is, text, because] of ZORIX_FIRST) {
+    const row = rows.find((r) => is.test(r[1])); if (!row) continue;
+    return { text: row[1].replace(is, text), about: `“${row[0]}”`, why: rows.length > 1 ? `${because} That’s why I’d begin here. ${say.replace(/^Waiting for you in Zorix: (.+)\.$/, 'In all, $1 are waiting.')}` : because };
+  }
+  return { text: say, why };
+}

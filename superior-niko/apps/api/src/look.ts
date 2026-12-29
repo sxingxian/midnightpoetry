@@ -4,7 +4,7 @@
 // allows that, and never kept.
 import { and, eq, inArray } from 'drizzle-orm';
 import { linkedApps, type Db } from '@niko/db';
-import { LOOK, normalizeCode, type AppAsk, type AppChange, type AppMore } from '@niko/shared';
+import { LOOK, normalizeCode, pickOf, type AppAsk, type AppChange, type AppMore } from '@niko/shared';
 import type { Env } from './env';
 import { seal, unseal } from './lib/crypto';
 import { text, type OpenableApp } from './studio';
@@ -70,9 +70,9 @@ export const mayAi = (q: LookFor, l: Link, apps: boolean | undefined): { ok: boo
   return ok || apps === false || (own && l.privateAi === false) ? { ok } : { ok, ask: { slug: q.slug, private: own } };
 };
 /** What waits in the linked apps, for Home: asked by itself while it is open, and never given to an AI. An app that doesn't answer is left out. */
-export const waitsIn = async (env: Env, db: Db, links: Link[], tz: number) => (await Promise.all(links.map(async (l) => {
+export const waitsIn = async (env: Env, db: Db, links: Link[], tz: number) => (await Promise.all([...links].sort((a, b) => (LOOK[a.slug]!.soon?.rank ?? 9) - (LOOK[b.slug]!.soon?.rank ?? 9)).map(async (l) => {
   const soon = LOOK[l.slug]!.soon; if (!soon) return [];
-  try { const r = await askLook(env, l, { slug: l.slug, ask: soon.ask, name: '' }, tz); return r.rows.length ? [{ slug: l.slug, text: r.say }] : []; }
+  try { const r = await askLook(env, l, { slug: l.slug, ask: soon.ask, name: '' }, tz); return r.rows.length ? [{ slug: l.slug, text: r.say, pick: pickOf(l.slug, r.say, r.rows) }] : []; }
   catch (e) { if (!(e instanceof AppProblem)) throw e; if (e.ended) await unlinkLook(env, db, l, false); return []; }
 }))).flat();
 
