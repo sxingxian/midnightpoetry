@@ -13,7 +13,7 @@ import { act, type AgentMsg } from './brains';
 import { runCalls } from './agent';
 import { agentTools } from './agentTools';
 import { usableFor } from './datasources';
-import { movedOf, type KeptWatch } from './alertWatch';
+import { movedOf, noticedOf, type KeptWatch } from './alertWatch';
 import { answerBot, botStep, BOT_LIMITS, giveWork, stopWork, tellAway, userOf, zorixLink, type BotWork } from './bots';
 import { Goals } from './goalKeeper';
 import { AppProblem } from './look';
@@ -190,10 +190,10 @@ export class AgentKeeper {
     return Response.json({ error: 'Unknown.' }, { status: 404 });
   }
 
-  /** /watch/arm looks again now (a device or a choice changed), /watch/moved says what an alert has said moved. */
+  /** /watch/arm looks again now (a device or a choice changed), /watch/moved says what an alert has said moved, and what Niko noticed. */
   private async watch(path: string, body: Record<string, any>): Promise<Response> {
     const kept = await this.ctx.storage.get<KeptWatch>('watch');
-    if (path === '/watch/moved') return Response.json({ moved: await movedOf(this.env, kept, Date.now()) });
+    if (path === '/watch/moved') return Response.json({ moved: await movedOf(this.env, kept, Date.now()), noticed: await noticedOf(this.env, kept, Date.now()) });
     if (path !== '/watch/arm' || typeof body.userId !== 'string') return Response.json({ error: 'Unknown.' }, { status: 404 });
     await this.ctx.storage.put('watch', { ...kept, userId: body.userId, next: Date.now() + 1000 });
     await this.book();

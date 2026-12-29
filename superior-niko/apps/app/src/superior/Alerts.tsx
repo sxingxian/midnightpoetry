@@ -62,6 +62,7 @@ export function AlertRows({ quiet }: { quiet: boolean }) {
     {telegram}
     {(on || tg.linked) && <>
       {WHAT.map(([k, t, d]) => row(k, t, d, <Switch on={p[k]} onChange={(v) => void set({ [k]: v })} label={t} />))}
+      {row('notice', 'What Niko notices', p.notice ? 'On. Up to three times a day, your AI looks at your calendar, who wrote to you and about what, and the apps it may read. It speaks up only when something deserves it.' : 'Off. Nothing goes to your AI while Niko is closed. Turn it on and Niko looks over your day by itself, up to three times.', <Switch on={p.notice} onChange={(v) => void set({ notice: v })} label="What Niko notices" />)}
       {row('morning', 'A morning summary', 'What’s on today, once', <Switch on={p.morning} onChange={(v) => void set({ morning: v })} label="A morning summary" />)}
       {tg.linked && row('card', 'Your card from Astro', s.astro ? 'Niko draws today’s card for you and sends it to Telegram in the morning. If you’ve drawn one, it sends that.' : 'Link Astro first, on its page in Apps.', s.astro || p.card ? <Switch on={p.card} onChange={(v) => void set({ card: v })} label="Your card from Astro" /> : <span className="k later">Not linked</span>)}
       {tg.linked && row('apps', 'News from your apps', s.apps ? 'What waits for you, and what changed since the last message. It goes to Telegram in the morning.' : 'Link an app first, on its page in Apps.', s.apps || p.apps ? <Switch on={p.apps} onChange={(v) => void set({ apps: v })} label="News from your apps" /> : <span className="k later">Not linked</span>)}

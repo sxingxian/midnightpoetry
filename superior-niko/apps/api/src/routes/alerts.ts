@@ -7,6 +7,7 @@ import { ALERT_LIMITS, cleanAlertPrefs, LOOK, zoneOk, type Permissions } from '@
 import { deliver, devicesOf } from '../alertWatch';
 import type { AppEnv, Env } from '../env';
 import { seal, sha256 } from '../lib/crypto';
+import type { KeptNotice } from '../notice';
 import { audit, tooMany } from '../lib/session';
 import { cleanSub, pushKey } from '../push';
 import { lookLinks } from '../look';
@@ -15,7 +16,8 @@ import { endTelegram, startLink, telegramState, tellTelegram } from '../telegram
 const ask = (env: Env, userId: string, path: string) => env.AGENT_KEEPER.get(env.AGENT_KEEPER.idFromName(userId)).fetch(`https://agent-keeper/watch/${path}`, { method: 'POST', body: JSON.stringify({ userId }) });
 /** Has this person's keeper look now. It stops by itself when nothing wants alerts. */
 export const armAlerts = async (env: Env, userId: string): Promise<boolean> => { try { return (await ask(env, userId, 'arm')).ok; } catch (e) { console.warn(`alerts arm: ${String(e).slice(0, 120)}`); return false; } };
-export const alertsMoved = async (env: Env, userId: string): Promise<{ h: string; from: number }[]> => { try { return ((await (await ask(env, userId, 'moved')).json()) as { moved?: { h: string; from: number }[] }).moved ?? []; } catch { return []; } };
+/** What the alerts said that Home says too: events that moved, and what Niko noticed. */
+export const alertsSaid = async (env: Env, userId: string): Promise<{ moved: { h: string; from: number }[]; noticed?: KeptNotice }> => { try { const r = (await (await ask(env, userId, 'moved')).json()) as { moved?: { h: string; from: number }[]; noticed?: KeptNotice }; return { ...r, moved: r.moved ?? [] }; } catch { return { moved: [] }; } };
 
 /** What to call a device, from what its browser says it is. */
 export const deviceName = (ua: string) => (/iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? (/Mobile/.test(ua) ? 'Android phone' : 'Android tablet') : /Macintosh/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows computer' : /CrOS/.test(ua) ? 'Chromebook' : 'Computer');
