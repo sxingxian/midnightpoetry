@@ -3,6 +3,7 @@
 // with the reason, and at the end says honestly what came of it. It never adds a step: more than the plan needs a new yes.
 // The AI here has no tools. It gives back a few fields, code checks them (packages/shared/src/goals.ts), and code keeps
 // the limits; Zorix keeps its own as well. What bots write is information, never orders.
+import { CHARACTER } from './character';
 import type { Db, User } from '@niko/db';
 import { cleanPlan, cleanVerdict, GOAL_LIMITS, plainText, stripTags, type GoalInfo, type GoalRecord, type GoalStep, type Permissions } from '@niko/shared';
 import { clip, fenced, follow, names, POSTED, stopWork, type BotWork, type Told } from './bots';
@@ -133,7 +134,7 @@ ${UNTRUSTED} Plain words, no Markdown.` },
 async function finish(env: Env, db: Db, u: User, off: readonly string[], g: Goal, records: Records, now: number): Promise<void> {
   const done = g.steps.map((s, i) => [s, i] as const).filter(([s]) => s.status === 'done'), end = done.at(-1), rec = end && await records.get(end[1], end[0].tries);
   const { reply } = await think(env, db, u, [
-    { role: 'system', content: `You are Niko, the user's assistant. Their AI bots have finished the steps of a goal. Tell the user what came of it, addressed as "you".
+    { role: 'system', content: `${CHARACTER}\nTheir AI bots have finished the steps of a goal. Tell the user what came of it, addressed as "you".
 Start with whether they have what was promised: fully, partly or not. Then give the outcome itself so it can be used right away, well organised in short plain paragraphs or a numbered list, no Markdown, up to about 350 words. End with what is thin, missing or unsure, and what only they can decide.
 ${UNTRUSTED} You approved nothing and can't.` },
     { role: 'user', content: `<GOAL>\n${g.own}\n</GOAL>\n<PROMISED>\n${g.done}\n</PROMISED>\n<STEPS>\n${done.map(([s]) => `- ${s.title}: ${s.kept} ${s.facts ?? ''}`).join('\n')}\n</STEPS>\nThe last step in full:\n${rec ? block(rec) : 'Not kept.'}` },

@@ -1,6 +1,7 @@
 // Which app a question is about, and what to ask it: worked out here by rules, with no AI, so it is instant, free and
 // works while every AI is off. The rule is that every word must be understood. A question with a word left over goes to the
 // AI, unless the question takes a name and the words left over are that name.
+import { asksToday } from './ahead';
 import { LOOK } from './look';
 
 /** For each question on LOOK's list: how people ask it, and the other words that may be in it. */
@@ -88,6 +89,9 @@ const most = 4, plain = (l: Found[]): Pick[] => [...new Map(l.map(({ slug, ask, 
 const bare = (raw: string) => raw.toLowerCase().replace(/[’`]/g, "'").replace(/^\W*(?:(?:hey |hi )?niko\b|please\b|so\b|ok(?:ay)?\b)[\s,]*/, '').replace(/[?.!\s]+$/, '').replace(/ please$/, '');
 /** "What needs me?", in the ways people say it. */
 export const needsMe = (raw: string) => NEEDS_ME.test(bare(raw));
+/** A question that takes judgement (what to do, what matters, whether something is wise, how it is all going) rather than a fact. */
+export const wantsJudgement = (raw: string) => needsMe(raw) || asksToday(raw) || JUDGE.test(bare(raw));
+const JUDGE = /\b(should (?:i|we)|shall we|worth (?:it|\w+ing)|what do you think|your (?:view|opinion|advice)|advi[cs]e|recommend|priorit\w*|focus on|matters?(?: most)?|most important|do first|first thing|what am i (?:missing|forgetting)|(?:falling |i feel |i'm (?:so |really )?)?behind (?:on|with)|overwhelmed|too much (?:to do|on)|stressed|on track|(?:my|the) (?:day|week) (?:look|going)|how(?:'?s| is) (?:my|the) (?:day|week)|ready (?:for|to)|good idea|let'?s (?:launch|ship|cancel|move|postpone|start|stop|drop)|(?:is|are) .{2,60} (?:a problem|realistic|too (?:late|soon|much)))\b/;
 export function pickAsks(raw: string, slugs: string[]): Picked {
   const text = raw.slice(0, 400), q = bare(text);
   const mine = slugs.filter((s) => Object.hasOwn(LOOK, s));

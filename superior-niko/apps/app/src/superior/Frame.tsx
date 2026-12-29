@@ -195,6 +195,8 @@ export function Frame() {
     setEarly(null); setHint(g ? { text: `${g.name}: I’ll show you first. Nothing happens until you ${g.tap ? 'tap' : 'say so'}.`, kind: 'stop' } : typed ? null : { text: 'Listening…' });
     return false;
   }, [see.load, see.fresh, data?.connected]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Thinking ended (answered, failed or stopped): what was shown meanwhile makes way.
+  useEffect(() => (n.mode === 'thinking' ? () => setEarly(null) : undefined), [n.mode]);
   useEffect(() => { n.setPartialHandler(listen); return () => n.setPartialHandler(null); }, [listen]); // eslint-disable-line react-hooks/exhaustive-deps
   // What was being looked up came in while they are still talking.
   useEffect(() => { if (said1.current && !earlyRef.current) listen(said1.current.words, said1.current.typed); }, [see.facts]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -204,6 +206,8 @@ export function Frame() {
       if (forBots(p) === 'clear' || forGoal(p) === 'clear') return false; // the whole of it is for their bots
       const g = guess(p, see.fresh(), Date.now(), topic.current);
       topic.current = g?.kind === 'look' ? g.topic : null; setHint(null); setGot(null);
+      // Several things today: what is known stays on screen while the AI says which one matters.
+      if (g?.kind === 'look' && g.answer.judge) { setEarly({ q: p, a: g.answer }); setFound({ for: g.answer.text, rows: g.answer.rows }); setAsked(p); setTold(''); return false; }
       if (g?.kind === 'look') {
         const { text: t, rows, own } = g.answer;
         setAsked(earlyRef.current?.q ?? p); setTold(''); setFrom(pathname); setEarly(null); setGot(g.answer); setFound({ for: t, rows });

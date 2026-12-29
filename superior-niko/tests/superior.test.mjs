@@ -1149,7 +1149,7 @@ await ok('its own mind: a plain question about a linked app is understood and an
   answer = () => { throw new Error('every AI is down'); };
   let r = await chat('How many photos do I have of Jun?'); assert.equal(r.status, 200); assert.equal(prompts.length, 0); assert.deepEqual(lookCalls.map((c) => c.body), [{ ask: 'people', name: 'Jun', tz: -480 }]); assert.equal(r.data.reply, 'Zephyr: It said people Jun.'.replace('Zephyr: ', ''));
   r = await chat('What are my goals, and which share links end soon?'); assert.deepEqual(lookCalls.map((c) => c.body.ask).sort(), ['desk', 'ending']); assert.equal(r.data.reply, 'Zorix: It said desk. Zephyr: It said ending.');
-  r = await chat('What should I do first?'); assert.match(r.data.reply, /^One app needs you: Zorix\. Zorix: It said waiting\./); assert.equal(prompts.length, 0);
+  r = await chat('What should I do first?'); assert.match(r.data.reply, /^One app needs you: Zorix\. Zorix: It said waiting\./); assert.ok(prompts.length > 0, 'the AI is asked to judge the day'); assert.doesNotMatch(prompts.join(), /It said waiting/, 'but not shown the app');
   // Not every word is understood, so the AI is asked first. It fails: the best reading still gets an answer, and says why.
   r = await chat('Why are my goals so hard?'); assert.ok(prompts.length > 0); assert.equal(r.status, 200); assert.equal(r.data.reply, 'My AI isn’t answering just now, so this comes straight from Zorix. It said desk.');
   r = await chat('Tell me a joke'); assert.equal(r.status, 502); assert.match(r.data.error, /I can still look in your apps\. Try “/); assert.equal(lookCalls.length, 0);
@@ -1157,6 +1157,23 @@ await ok('its own mind: a plain question about a linked app is understood and an
   await mei.call('PATCH', '/me', { permissions: { appsToAi: true } }); r = await chat('When does my Bali link end?'); assert.match(r.data.reply, /^My AI isn’t answering just now, so this comes straight from \w+\. It said shared Bali\.$/, 'the AI may read it but failed: said, not passed over'); assert.ok(prompts.length > 0);
   answer = 'Written by the AI.'; r = await chat('When does my Bali link end?'); assert.equal(r.data.reply, 'Written by the AI.'); assert.equal(prompts.length, 1, 'only to write, not to work out what was asked');
   await mei.call('PATCH', '/me', { permissions: { appsToAi: false } });
+});
+await ok('character: Niko judges with the time, the goals and what waits, only where its AI may read those; a hard question goes to the stronger one', async () => {
+  await sup.q('delete from auth_attempts'); await sup.q('delete from chat_turns'); const id = await uidOf('mei@example.com');
+  lookSays = (body) => ({ say: `It said ${body.ask}.`, rows: [['Split it', 'Post']] });
+  const chat = async (message) => { prompts = []; lookCalls = []; return (await mei.post('/chat', { message, tz: -480 })).data; };
+  answer = 'Hold the review first.'; let r = await chat('Should we launch tomorrow?');
+  assert.match(prompts[0], /a superior mind on this person's side/); assert.doesNotMatch(prompts[0], /personal assistant/); assert.match(prompts[0], /It is now \w+day,? \d+ \w+ \d{4}/);
+  assert.equal(lookCalls.length, 0, 'not allowed: not even asked'); assert.doesNotMatch(prompts[0], /<WAITING|<GOALS/);
+  r = await chat('What should I do first?'); assert.match(r.reply, /^Hold the review first\. .*It said waiting\./, 'the AI judges the day, and Niko adds the app’s own words'); assert.doesNotMatch(prompts.join(), /It said waiting/); assert.doesNotMatch(await kept(), /It said/);
+  await mei.call('PATCH', '/me', { permissions: { appsToAi: true } }); r = await chat('Should we launch tomorrow?');
+  assert.equal(r.reply, 'Hold the review first.'); assert.match(prompts[0], /<WAITING[^]*Zorix: It said waiting\./); assert.doesNotMatch(await kept(), /Hold the review first\.$/, 'written with an app’s answer: not kept');
+  await chat('What’s the capital of Peru?'); assert.doesNotMatch(prompts[0], /<WAITING/); assert.equal(lookCalls.length, 0, 'a plain fact asks no app');
+  // The everyday brain hands a hard one on, once, and the tag is never shown.
+  await sup.q(`update users set engine = engine || '{"think":["workers-ai"]}'::jsonb where id = $1`, [id]); let turn = 0; answer = () => (turn++ ? 'Weighed.' : '[[deeper]]');
+  r = await chat('Tell me about my options with the flat'); assert.equal(r.reply, 'Weighed.'); assert.equal(r.deep, true); assert.equal(prompts.length, 2); assert.match(prompts[0], /reply with only \[\[deeper\]\]/); assert.doesNotMatch(prompts[1], /\[\[deeper\]\]/);
+  answer = 'Fine. [[deeper]]'; r = await chat('Tell me about the flat'); assert.equal(r.reply, 'Fine.'); assert.equal(prompts.length, 1);
+  await sup.q(`update users set engine = engine - 'think' where id = $1`, [id]); await mei.call('PATCH', '/me', { permissions: { appsToAi: false } });
 });
 await ok('look-only apps: a link ended there is let go here; ending it here tells the app and clears the conversation', async () => {
   const [slug, a] = LOOKS[0], tag = `[[${slug}:${a.asks[0].key}]]`; await sup.q('delete from auth_attempts'); lookSays = {}; assert.match((await askLook(tag)).reply, /didn’t answer/);

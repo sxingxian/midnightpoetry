@@ -2,7 +2,7 @@
 // same facts always give the same words; and never a claim from something that couldn't be read.
 process.env.TZ = 'Asia/Singapore';
 import assert from 'node:assert/strict';
-import { firstPart, guess, lookAhead, movedEvent, settleMs } from '../packages/shared/src/ahead.ts';
+import { asksToday, firstPart, guess, lookAhead, movedEvent, settleMs } from '../packages/shared/src/ahead.ts';
 const ok = async (name, fn) => { try { await fn(); console.log('PASS', name); } catch (e) { console.log('FAIL', name, e?.stack ?? e?.message); process.exitCode = 1; } };
 const at = (d, t) => Date.parse(`2026-12-${d}T${t}:00+08:00`); // the 23rd is a Wednesday
 const ev = (id, title, d, a, b, more = {}) => ({ id, provider: 'google-calendar', time: '', title, source: 'Work', start: at(d, a), end: at(d, b), ...more });
@@ -65,4 +65,11 @@ await ok('the first sentence is split off only when there is enough after it', (
   const [a, b] = firstPart('You have three things on today, starting at nine. The first is a call with Priya about the budget, then lunch with Mei.');
   assert.equal(a, 'You have three things on today, starting at nine.'); assert.match(b, /^The first is/); assert.equal(firstPart('You’re free on Saturday. Enjoy it.').length, 1);
   assert.equal(firstPart('It costs 3.5 dollars and then some more words that go on without ever really stopping for a breath at all').length, 1);
+});
+await ok('several things today are for the AI to judge; one thing, another day or a shift is answered at once', () => {
+  const two = facts({ events: [ev('a', 'Review', 23, '15:00', '16:00'), ev('b', 'Dentist', 23, '15:30', '16:15'), ev('c', 'Call', 24, '10:00', '11:00'), ev('d', 'Lunch', 24, '12:00', '13:00')] }), now = at(23, '09:00');
+  assert.equal(guess('what’s on today?', two, now).answer.judge, true); assert.equal(guess('what’s on tomorrow', two, now).answer.judge, undefined); assert.equal(guess('am i free today', two, now).answer.judge, undefined);
+  assert.equal(guess('what’s on today', facts({ events: two.events.slice(0, 1) }), now).answer.judge, undefined); assert.equal(guess('what’s on today', two, at(23, '18:00')).answer.judge, undefined, 'all of it is over');
+  assert.equal(guess('what’s on today', { ...two, zyra: 'ok', shifts: [{ title: 'Shift', start: at(23, '18:00'), end: at(23, '20:00') }] }, now).answer.judge, undefined, 'the AI may not know the shift');
+  assert.ok(asksToday('What’s on?')); assert.ok(!asksToday('what is on tomorrow'));
 });
