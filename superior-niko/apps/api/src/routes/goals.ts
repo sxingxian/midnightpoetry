@@ -19,6 +19,15 @@ export async function setGoal(env: Env, userId: string, text: string): Promise<s
 /** Goals that wait for the person, for Home. */
 export const goalsWaiting = async (env: Env, userId: string): Promise<number> => { try { return ((await ask(env, userId, 'list')).json.goals as GoalInfo[]).filter(needsYou).length; } catch { return 0; } };
 
+/** The open goals as short lines, for the AI. Empty when there are none, or they can't be read now. */
+export const goalLines = async (env: Env, userId: string): Promise<string> => {
+  try {
+    const open = ((await ask(env, userId, 'list')).json.goals as GoalInfo[]).filter((g) => g.status === 'plan' || g.status === 'work');
+    const clean = (s: string) => s.replace(/[<>\[\]{}]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
+    return open.map((g) => `- ${clean(g.title)}: ${g.status === 'plan' ? 'the plan waits for the user’s yes' : `${g.steps.filter((s) => s.status === 'done').length} of ${g.steps.filter((s) => s.status !== 'off').length} steps done${g.ask ? `, waits for the user: ${clean(g.ask.question)}` : ''}`}`).join('\n');
+  } catch { return ''; }
+};
+
 type C = Context<AppEnv>;
 /** Why the bots can't work for them now; null when they can. */
 const blocked = async (c: C): Promise<string | null> => {

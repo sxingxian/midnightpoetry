@@ -20,7 +20,7 @@ export interface AheadFacts {
 export type AheadGo = { to: 'inbox' | 'calendar'; title: string } | { ask: string };
 export interface AheadStep { key: string; text: string; about?: string; why: string; go: { label: string; do: AheadGo }; own: boolean }
 export interface Ahead { hi: string; next: AheadStep | null; then: { at: string; title: string; sub: string }[]; own: boolean }
-export interface AheadAnswer { text: string; rows: [string, string][]; own: boolean; next?: { label: string; do: AheadGo } }
+export interface AheadAnswer { text: string; rows: [string, string][]; own: boolean; /** Several things today: the AI says which one matters, while this shows. */ judge?: true; next?: { label: string; do: AheadGo } }
 
 const MIN = 60_000, HOUR = 60 * MIN;
 const clock = (ms: number) => new Date(ms).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -127,10 +127,13 @@ function span(words: string | undefined, now: number): { from: number; to: numbe
   const base = /tonight/.test(w) ? 'tonight' : plus === 0 && i < 0 ? (part ? 'this' : 'today') : plus === 1 && i < 0 ? 'tomorrow' : `on ${weekday(d.getTime())}`;
   return { from: Math.max(part ? at(part[0]) : d.getTime(), plus === 0 ? now : 0), to: part ? at(part[1]) : midnight(d.getTime(), 1), name: `${base}${part ? part[2] : ''}` };
 }
+const words = (raw: string) => raw.toLowerCase().replace(/[’`]/g, "'").replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+/** "What's on today?", as a whole question about today and nothing else. */
+export const asksToday = (raw: string) => { const m = ON.exec(words(raw)); return !!m && (m[1] ?? 'today') === 'today'; };
 /** What the words so far ask for. `look` comes with its answer, and only when the whole of what was said is understood and
  *  every source it needs was read; anything else is left to the full answer. `last`: what the answer before was about. */
 export function guess(raw: string, f: AheadFacts | null, now: number, last: 'free' | 'on' | null = null): Guess {
-  const q = raw.toLowerCase().replace(/[’`]/g, "'").replace(/[^a-z0-9' ]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const q = words(raw);
   if (CHANGE_SHIFT.test(q)) return { kind: 'change', name: 'Change a shift', tap: true };
   if (CHANGE.test(q)) return { kind: 'change', name: 'Something that needs your yes', tap: false };
   if (!f) return null;
@@ -145,7 +148,7 @@ export function guess(raw: string, f: AheadFacts | null, now: number, last: 'fre
     const text = !one ? `${working ? `You’re not working ${s.name}` : about === 'free' ? `You’re free ${s.name}` : `Nothing is on ${s.name}`}. I checked ${looked}.${all.length ? ` All day: ${names(all.map((x) => x.title))}.` : ''}`
       : working ? `Yes, you’re working ${s.name}: ${timed.map(when).join(', then ')}.`
       : `${about === 'free' ? `Not all of ${s.name.replace(/^on /, '')}` : `${cap(s.name)}`}: ${timed.length === 1 ? `${what}, ${when(one)}` : `${timed.length} things. First, ${what}, ${when(one)}`}.`;
-    return { kind: 'look', name: 'Your day', topic: about, answer: { text, rows: list.slice(0, 8).map((x) => [x.title, `${when(x)}, ${x.from}`]), own: f.zyra === 'ok', ...(f.calendar === 'ok' ? { next: { label: 'Open my calendar', do: { to: 'calendar', title: '' } } } : {}) } };
+    return { kind: 'look', name: 'Your day', topic: about, answer: { text, ...(asksToday(raw) && timed.length > 1 && timed.some((x) => x.start > now) && !list.some((x) => x.own) ? { judge: true as const } : {}), rows: list.slice(0, 8).map((x) => [x.title, `${when(x)}, ${x.from}`]), own: f.zyra === 'ok', ...(f.calendar === 'ok' ? { next: { label: 'Open my calendar', do: { to: 'calendar', title: '' } } } : {}) } };
   }
   const shift = /^(?:when(?:'?s| is)|what(?:'?s| is)) my next shift$/.test(q);
   if (shift || /^(?:what(?:'?s| is)|when(?:'?s| is)) (?:my )?next(?: (?:meeting|event|thing|appointment))?(?: today)?$/.test(q)) {
