@@ -21,8 +21,7 @@ export interface Told { state: 'working' | 'question' | 'done' | 'failed' | 'sto
 /** What one look changed. Without `status` it goes on. */
 export interface BotStep { status?: 'done' | 'failed' | 'stopped'; result?: string; step?: string; tell?: string; /** Zorix has no room for it yet. */ full?: boolean }
 
-// The link is ended first: ending it also ends a code that waits in Zorix.
-const NOT_ALLOWED = 'Your Zorix link only lets me look so far. End the link on Zorix’s page here, then make a new code in Zorix with “lets it give work to my bots” switched on. [[app:zorix]]';
+const NOT_ALLOWED = 'Your Zorix link only lets me look so far. On Zorix’s page here, tap “Let Niko give your bots work” and allow it with your passkey. [[app:zorix]]';
 const MUST_READ = 'To follow your bots I have to read what they answer. Turn on “Let AI read what my other apps send back” in Settings, Connections, then ask me again. [[open:connections]]';
 const at = (path: string) => `${LOOK.zorix!.api}/work${path}`;
 const zorix = async (env: Env, l: Link, path: string, body: unknown) => callApp('Zorix', at(path), await tokenOf(env, l), body);
@@ -61,6 +60,17 @@ export async function answerBot(env: Env, db: Db, userId: string, w: BotWork, te
   if (!l || !w.asked) throw new AppProblem('That question isn’t waiting any more.');
   // Answered in Zorix meanwhile (409): the next look sees how it went on.
   try { await zorix(env, l, '/answer', { question: w.asked.id, text }); } catch (e) { if (!(e instanceof AppProblem) || e.status !== 409) throw e; }
+}
+
+/** A pass for the live view on Bots: it opens only that, in the frame, for ten minutes. The link's own token stays here. */
+export async function livePass(env: Env, db: Db, u: User): Promise<string> {
+  const l = await zorixLink(env, db, u);
+  if (!l) throw new AppProblem('Link Zorix first, then you can watch your bots here.', true, true);
+  try {
+    const r = await callApp('Zorix', `${LOOK.zorix!.api}/live`, await tokenOf(env, l));
+    if (!/^\d{10}\.[\w-]{43}$/.test(String(r?.pass))) throw new AppProblem('Zorix didn’t answer. Try again in a moment.');
+    return r.pass;
+  } catch (e) { if (e instanceof AppProblem && e.ended) await unlinkLook(env, db, l, false); throw e; }
 }
 
 const AGE = [[10 * MIN, 30_000], [60 * MIN, 2 * MIN], [Infinity, 10 * MIN]] as const;

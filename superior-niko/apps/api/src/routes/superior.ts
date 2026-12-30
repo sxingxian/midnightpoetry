@@ -17,6 +17,7 @@ import { appsFor, homeLinkOn, text } from '../studio';
 import { readPass } from '../mcpTools';
 import { linkZyra, stopChanges, unlinkZyra, zyraLink, zyraOf, ZyraProblem } from '../zyra';
 import { resumeZyra, runZyra, zyraPass } from '../zyraChange';
+import { livePass } from '../bots';
 import { AppProblem, cardImage, drawCard, linkLook, lookLinks, looksInto, unlinkLook } from '../look';
 import { linkZia, runZia, unlinkZia, ziaChanges, ziaLink, ziaOf } from '../zia';
 import { iroriOf, runIrori } from '../irori';
@@ -135,6 +136,12 @@ superior.post('/change/:step{next|run}', async (c) => {
     await audit(c, p.v === 'add' ? 'superior.shift_added' : 'superior.shift_moved', { slug: 'zyra' }, u.id);
     return c.json(r);
   } catch (e) { if (!(e instanceof ZyraProblem)) throw e; if (e.ended) await unlinkZyra(db, u.id); return c.json({ error: e.message }, 409); }
+});
+// Watching their Zorix bots: a short pass for the frame on Bots. Asked for again when it runs out, so it isn't written down as an action.
+superior.post('/bots/live', async (c) => {
+  if (await tooMany(c, 'superior-live:' + c.get('user').id, 60, 15)) return c.json({ error: 'That was opened a lot just now. Try again in a few minutes.' }, 429);
+  try { return c.json({ pass: await livePass(c.env, c.get('db'), c.get('user')) }); }
+  catch (e) { if (e instanceof AppProblem) return c.json({ error: e.message }, e.ended ? 409 : 502); throw e; }
 });
 // Ending it also ends the conversation so far, so nothing the app said stays in it.
 superior.delete('/apps/:slug/key', async (c) => {

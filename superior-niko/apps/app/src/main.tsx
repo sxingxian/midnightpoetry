@@ -26,7 +26,8 @@ import { MailSettings } from './pages/MailSettings';
 const Frame = lazy(() => import('./superior/Frame').then((m) => ({ default: m.Frame })));
 const superior = (k: 'Apps' | 'AppPage' | 'MindPage' | 'Access' | 'Activity') => lazy(() => import('./superior/Pages').then((m) => ({ default: m[k] })));
 const Goals = lazy(() => import('./superior/Goals').then((m) => ({ default: m.Goals })));
-const SUPERIOR_PAGES = { '/apps': superior('Apps'), '/apps/:slug': superior('AppPage'), '/goals': Goals, '/mind': superior('MindPage'), '/access': superior('Access'), '/activity': superior('Activity') };
+const Bots = lazy(() => import('./superior/Bots').then((m) => ({ default: m.Bots })));
+const SUPERIOR_PAGES = { '/apps': superior('Apps'), '/apps/:slug': superior('AppPage'), '/goals': Goals, '/bots': Bots, '/mind': superior('MindPage'), '/access': superior('Access'), '/activity': superior('Activity') };
 
 function Private({ children }: { children: ReactNode }) {
   const { me, locked } = useNiko();

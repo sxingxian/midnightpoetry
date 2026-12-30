@@ -98,7 +98,9 @@ const SECURITY_HEADERS: Record<string, string> = {
     // blob: shows the pictures Niko makes, which are kept only in the page's memory.
     // OpenFreeMap: the map picture (style, tiles, labels and icons) only; places and routes come through Niko's server.
     // live.browser.run: the built-in browser's live picture, opened with a short-lived pass Niko's server hands out.
-    "img-src 'self' data: blob:", "media-src 'self' blob:", "connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://tiles.openfreemap.org wss://live.browser.run", "worker-src 'self'", "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self'", "object-src 'none'",
+    "img-src 'self' data: blob:", "media-src 'self' blob:", "connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://tiles.openfreemap.org wss://live.browser.run", "worker-src 'self'",
+    // Zorix: its live view on Bots and its linking page, which let only this address frame them.
+    "frame-src 'self' https://zorixapp.midnightpoetry.studio", "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self'", "object-src 'none'",
   ].join('; '),
 };
 
