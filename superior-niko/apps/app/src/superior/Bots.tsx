@@ -1,23 +1,23 @@
-// The person's Zorix bots at work, and linking Zorix, both without leaving Niko. Each is a page of Zorix's own in a frame:
-// Zorix lets only this address show them, and this app lets only Zorix in (the policy in apps/api/src/index.ts). What is
+// The person's Zorix bots at work, and linking an app, both without leaving Niko. Each is a page of the app's own in a frame:
+// the app lets only this address show it, and this app lets only those apps in (the policy in apps/api/src/index.ts). What is
 // drawn there never reaches Niko or its AI; the two only pass the few messages below, each checked for where it is from.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '@niko/ui';
-import { LOOK } from '@niko/shared';
+import { LINK } from '@niko/shared';
 import { useShared } from './Frame';
 
-const ZORIX = new URL(LOOK.zorix!.api).origin;
-type Told = { zorix?: 'ready' | 'pass' | 'code'; code?: unknown };
-/** Zorix's page in a frame, and what it says. Anything from another window or address is not heard. */
-function useZorix(on: (m: Told, say: (what: object) => void) => void) {
+const ZORIX = new URL(LINK.zorix!).origin;
+type Told = { zorix?: 'ready' | 'pass' | 'code'; niko?: 'ready' | 'size' | 'code'; code?: unknown; height?: unknown };
+/** An app's page in a frame, and what it says. Anything from another window or address is not heard. */
+function useFrame(from: string, on: (m: Told, say: (what: object) => void) => void) {
   const frame = useRef<HTMLIFrameElement>(null), heard = useRef(on); heard.current = on;
-  const say = useCallback((what: object) => frame.current?.contentWindow?.postMessage(what, ZORIX), []);
+  const say = useCallback((what: object) => frame.current?.contentWindow?.postMessage(what, from), [from]);
   useEffect(() => {
-    const f = (e: MessageEvent) => { if (e.origin === ZORIX && e.source && e.source === frame.current?.contentWindow) heard.current((e.data ?? {}) as Told, say); };
+    const f = (e: MessageEvent) => { if (e.origin === from && e.source && e.source === frame.current?.contentWindow) heard.current((e.data ?? {}) as Told, say); };
     window.addEventListener('message', f);
     return () => window.removeEventListener('message', f);
-  }, [say]);
+  }, [from, say]);
   return { frame, say };
 }
 
@@ -31,7 +31,7 @@ export function Bots() {
   const asked = q.get('view'), follow = q.get('follow') ?? undefined, view: Picture = asked === 'map' || asked === 'office' ? asked : kept();
   const [err, setErr] = useState(''), [open, setOpen] = useState(false);
   const show = useRef({ show: view, bot: follow }); show.current = { show: view, bot: follow };
-  const { frame, say } = useZorix((m, tell) => {
+  const { frame, say } = useFrame(ZORIX, (m, tell) => {
     if (m.zorix !== 'ready' && m.zorix !== 'pass') return;
     void api<{ pass: string }>('/superior/bots/live', { method: 'POST' }).then((r) => { setErr(''); setOpen(true); tell({ pass: r.pass, ...show.current }); }, (e) => setErr((e as Error).message));
   });
@@ -47,14 +47,33 @@ export function Bots() {
   );
 }
 
-/** Linking Zorix here: the person allows it on Zorix's own page, with their passkey, and the code comes back by itself. */
-export function ZorixLink({ label, first, onCode }: { label: string; first: boolean; onCode: (code: string) => void }) {
-  const [open, setOpen] = useState(false);
-  const { frame } = useZorix((m) => { if (m.zorix === 'code' && typeof m.code === 'string' && /^[2-9A-Z]{8}$/.test(m.code)) { setOpen(false); onCode(m.code); } });
-  if (!open) return <div className="sn-row"><button className={first ? 'sn-b sn-p' : 'sn-b'} onClick={() => setOpen(true)}>{label}</button></div>;
+/** How long an app's page may take before Niko says it didn't open. Zorix's page doesn't say when it is ready, so it isn't timed. */
+const PATIENCE = 8000;
+const centre = (d: HTMLElement | null) => d?.scrollIntoView({ block: 'center' });
+/** Linking an app here: the person allows it on the app's own page, and the code comes back by itself. */
+export function AppLink({ slug, name, label, first, onCode }: { slug: string; name: string; label: string; first: boolean; onCode: (code: string) => void }) {
+  const [open, setOpen] = useState(false), [seen, setSeen] = useState(false), [late, setLate] = useState(false), [high, setHigh] = useState(350);
+  const zorix = slug === 'zorix', page = LINK[slug]!;
+  const { frame } = useFrame(new URL(page).origin, (m) => {
+    const what = zorix ? m.zorix : m.niko;
+    if (what === 'ready') setSeen(true);
+    else if (what === 'size' && typeof m.height === 'number') setHigh(Math.min(560, Math.max(240, m.height)) || 350);
+    else if (what === 'code' && typeof m.code === 'string' && /^[2-9A-Z]{8}$/.test(m.code)) { setOpen(false); onCode(m.code); }
+  });
+  useEffect(() => {
+    if (!open || seen || zorix) return;
+    const t = window.setTimeout(() => { setOpen(false); setLate(true); }, PATIENCE);
+    return () => window.clearTimeout(t);
+  }, [open, seen, zorix]);
+  if (!open) return <>
+    <div className="sn-row"><button className={first ? 'sn-b sn-p' : 'sn-b'} onClick={() => { setSeen(false); setLate(false); setOpen(true); }}>{label}</button></div>
+    {late && <p className="err" role="alert">{name}’s page didn’t open here. Try again, or use a code instead, below.</p>}
+  </>;
   return (
-    <div className="sn-zlink" ref={(d) => d?.scrollIntoView({ block: 'center' })}>
-      <iframe ref={frame} src={`${ZORIX}/link`} title="Zorix asks what Niko may do" allow="publickey-credentials-get" referrerPolicy="no-referrer" sandbox="allow-scripts allow-same-origin" />
+    <div className="sn-zlink" ref={centre}>
+      <iframe ref={frame} src={page} style={{ height: high }} title={`${name} asks what Niko may do`} allow={zorix ? 'publickey-credentials-get' : undefined} referrerPolicy="no-referrer"
+        // The other apps' pages open their own sign-in in a new tab; Zorix signs in where it is.
+        sandbox={`allow-scripts allow-same-origin${zorix ? '' : ' allow-popups allow-popups-to-escape-sandbox'}`} />
       <button className="sn-b" onClick={() => setOpen(false)}>Cancel</button>
     </div>
   );

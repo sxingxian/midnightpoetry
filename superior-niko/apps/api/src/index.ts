@@ -5,6 +5,7 @@ import { dailyCard } from './dailyCard';
 import { notice } from './notice';
 import { Hono } from 'hono';
 import { createDb } from '@niko/db';
+import { LINK } from '@niko/shared';
 import { isSuperior, siteFor, type AppEnv, type Site } from './env';
 import { sameOrigin } from './lib/session';
 import { admin } from './routes/admin';
@@ -99,8 +100,8 @@ const SECURITY_HEADERS: Record<string, string> = {
     // OpenFreeMap: the map picture (style, tiles, labels and icons) only; places and routes come through Niko's server.
     // live.browser.run: the built-in browser's live picture, opened with a short-lived pass Niko's server hands out.
     "img-src 'self' data: blob:", "media-src 'self' blob:", "connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://tiles.openfreemap.org wss://live.browser.run", "worker-src 'self'",
-    // Zorix: its live view on Bots and its linking page, which let only this address frame them.
-    "frame-src 'self' https://zorixapp.midnightpoetry.studio", "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self'", "object-src 'none'",
+    // The apps' own pages for linking them, and Zorix's live view on Bots. Each lets only this address frame it.
+    `frame-src 'self' ${Object.values(LINK).map((u) => new URL(u).origin).join(' ')}`, "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self'", "object-src 'none'",
   ].join('; '),
 };
 

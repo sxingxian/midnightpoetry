@@ -11,6 +11,12 @@
 export interface LookAsk { key: string; label: string; note: string; /** When Niko should ask it. */ when: string; /** What the name in it is, if it takes one. */ name?: string; /** Private: the AI reads it only if the person said so for this app. */ private?: true }
 export interface LookApp { name: string; api: string; /** The app's page where the code is made. It shows its Superior Niko section only when opened from here. */ open: string; /** Anything to know before opening it. */ tip?: string; example: string; asks: LookAsk[]; never: string[]; /** What to offer when there is nothing yet: a screen of the app (screens.ts; else its front page), or Astro's `draw`. */ next?: Record<string, string>; /** The question Niko asks by itself while Home is open (its rows are what waits), and how the person would ask it. */ soon?: { ask: string; say: string; /** What is most pressing comes first: 1, a deadline; 2, someone is waiting; 3, the rest. */ rank: number; /** Why it is worth doing now, said when the person asks. */ why: string }; /** What Niko sends of it to the person's Telegram, if they switched that on: always while something is there, or only when the answer changed. `plain` is said instead while names are off; `totals`: the answer never holds a name. */ tell?: { ask: string; on: 'always' | 'change'; plain: string; totals?: true } }
 
+/** Each app's own page for linking, shown here in a frame. Only these may be framed (the policy in apps/api/src/index.ts), and each lets only this address frame it. */
+export const LINK: Record<string, string> = {
+  ...Object.fromEntries(['astro', 'zotikos', 'zorion', 'morpho', 'zeno', 'digibook', 'zephyr', 'zia'].map((s) => [s, `https://${s}app.midnightpoetry.studio/niko-link`])),
+  zorix: 'https://zorixapp.midnightpoetry.studio/link',
+};
+
 export const LOOK: Record<string, LookApp> = {
   astro: {
     name: 'Astro', api: 'https://astroapp.midnightpoetry.studio/api/niko', open: '/account', example: 'What’s my card today?',
