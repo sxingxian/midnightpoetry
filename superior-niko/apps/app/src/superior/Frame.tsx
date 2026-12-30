@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import { api, Icon } from '@niko/ui';
-import { botView, forBots, forGoal, aiAllowed, guess, justYes, LOOK, TAKEN_NAME, type Taken, type AheadAnswer, type AheadGo, type KnLearnedItem } from '@niko/shared';
+import { botView, forBots, forGoal, INSIDE, aiAllowed, guess, justYes, LOOK, TAKEN_NAME, type Taken, type AheadAnswer, type AheadGo, type KnLearnedItem } from '@niko/shared';
 import { useNiko } from '../niko';
 import { canShareScreen, canUseCamera } from '../sight';
 import { enterFullscreen } from '../fullscreen';
@@ -28,6 +28,8 @@ export interface Shared {
   apps: App[]; linked: boolean; ready: boolean; mind: Mind | null; mindError: string;
   reload: () => Promise<void>; loadMind: () => Promise<void>;
   open: (a: App, screen?: string) => void;
+  /** Whether the ask bar is up over an app that is open inside Niko. */
+  asking: boolean; ask: (up: boolean) => void;
   /** What Niko says beside the page, for something just done here. Shown, not spoken. */
   tell: (text: string) => void;
 }
@@ -48,8 +50,8 @@ const PAGES: [string, string, RegExp][] = [
 ];
 /** "Read me a bedtime story", "a story about trains", "what are the latest stories". */
 const STORY = /^(?:(?:can you |please )*(?:read|tell)(?: me)? )?(?:an? |the |another )?(?:new |calm |bedtime |scary |short )*story(?: (?:about|of|called) (.+?))?(?: please)?$|^(?:(?:what are|show|list|read)(?: me)? )?(?:the |your )?(?:latest|newest|new) stories$/;
-/** An app's page here, with the screen that was asked for put first. */
-const pageOf = (a: App, screen?: string) => `/apps/${a.slug}${a.screens.some((s) => s.key === screen) ? `?to=${screen}` : ''}`;
+/** The app itself, open inside Niko; else its page here, with the screen that was asked for put first. */
+const pageOf = (a: App, screen?: string) => `/${INSIDE[a.slug] ? 'open' : 'apps'}/${a.slug}${a.screens.some((s) => s.key === screen) ? `?to=${screen}` : ''}`;
 const PACE = { idle: 1, listening: 1.7, speaking: 2.1, thinking: 3.4 };
 
 // An app's own colour, as a hue for the page and a brighter one for the orbit.
@@ -136,7 +138,7 @@ export function Frame() {
   }, [locked]);
   const phone = usePhone();
   const apps = useMemo(() => data?.apps ?? [], [data]);
-  const app = pathname.startsWith('/apps/') ? apps.find((a) => a.slug === pathname.slice(6)) : undefined;
+  const app = /^\/(apps|open)\//.test(pathname) ? apps.find((a) => a.slug === pathname.slice(6)) : undefined;
 
   const reload = useCallback(async () => { if (!locked) setData(await api<Base>('/superior')); }, [locked]);
   const loadMind = useCallback(async () => { try { setMind(await api<Mind>('/superior/mind')); setMindError(''); } catch (e) { setMindError((e as Error).message); } }, []);
@@ -267,14 +269,20 @@ export function Frame() {
   const home = pathname === '/' && !big;
   const busyTasks = n.jobs.length > 0 || n.tasks.some((t) => t.status === 'running' || Date.now() - t.updated < 86_400_000);
   const talk = !home || !!early || !!n.reply || (!!told && found?.for === told) || thinking || !!n.sight || busyTasks;
-  const [page, note] = home ? ['', null] : pageLine(pathname, mind, app);
+  // An app is open inside Niko: it has the whole screen, and the ask bar and answers come up over it when they are wanted.
+  const inside = pathname.startsWith('/open/') && !big;
+  const [page, note] = home || inside ? ['', null] : pageLine(pathname, mind, app);
   // Another view: Niko goes to its place there.
   const view = pathname + (big ? '?big' : ''), was = useRef(view);
   useEffect(() => { if (was.current !== view) { const moved = was.current.split('?')[0] !== pathname; was.current = view; orbit?.view(moved && at.current.jump); } }, [orbit, view]);
   const said = early?.a.text ?? n.reply ?? (thinking ? '' : told || page);
   // Nothing said yet but the page's own line: on a phone the page's title stands beside Niko instead, and says the same.
   const stage = pathname === '/bots' && !big;
-  const plain = !home && !big && !stage && !!page && said === page;
+  const [asking, setAsking] = useState(false);
+  useEffect(() => setAsking(false), [pathname]);
+  const over = asking || !!early || !!n.reply || thinking || n.mode === 'listening' || (!!told && said === told) || !!n.voiceChip || !!n.habitAsk || !!n.fullscreenAsk;
+  const askInside = (up: boolean) => { if (up) { setAsking(true); window.setTimeout(() => input.current?.focus(), 60); } else { n.stop(); n.dismissReply(); setAsked(''); setTold(''); setText(''); setEarly(null); setHint(null); setAsking(false); } };
+  const plain = !home && !big && !inside && !stage && !!page && said === page;
 
   const a = n.me?.access;
   const days = a?.kind === 'trial' && a.until ? Math.max(1, Math.ceil((Date.parse(a.until) - Date.now()) / 86400_000)) : 0;
@@ -319,10 +327,10 @@ export function Frame() {
   const chips = pathname === '/goals' && !big ? ['What are my bots doing?', 'Home'] : home ? ['Brief me', ...(apps.some((x) => x.on && x.stories) ? ['Bedtime story'] : []), 'What can you do?', 'What have you learned?', 'What can you open?', ...more] : app ? [...more, 'Home'] : ['Brief me', 'What can you do?', 'Home'];
   // A phone keeps its suggestions for Home: on a page they would cover it, and the menu goes to the same places.
   const tries = phone && !home ? [] : chips;
-  const shared: Shared = { apps, linked: !!data?.linked, ready: !!data, mind, mindError, reload, loadMind, open, tell: (t) => { n.dismissReply(); setAsked(''); setTold(t); } };
+  const shared: Shared = { apps, linked: !!data?.linked, ready: !!data, mind, mindError, reload, loadMind, open, asking: over, ask: askInside, tell: (t) => { n.dismissReply(); setAsked(''); setTold(t); } };
   const tone = app ? { '--h': hue(app.hex).toFixed(0), '--s': `${Math.max(30, Math.min(95, sat(app.hex))).toFixed(0)}%` } as CSSProperties : undefined;
   return (
-    <div className={'sn' + (flat ? ' sn-flat' : at.current.jump && settled !== pathname ? ' sn-jump' : '')} ref={root} data-mode={mode} style={tone}>
+    <div className={'sn' + (flat ? ' sn-flat' : at.current.jump && settled !== pathname ? ' sn-jump' : '')} ref={root} data-mode={mode} data-inside={inside ? (over ? 'over' : 'app') : undefined} style={tone}>
       <canvas ref={canvas} className="sn-gl" aria-hidden="true" /><svg ref={wires} className="sn-wires" aria-hidden="true" />
       <header>
         <b><span className="sn-sup">SUPERIOR </span>NIKO</b>
@@ -332,7 +340,7 @@ export function Frame() {
           <nav id="sn-pages" aria-label="Pages">{PAGES.filter(([to]) => to !== '/bots' || zorixOn).map(([to, label], i) => <NavLink key={to} to={to} end={to !== '/apps'} className="sn-b" style={{ '--i': i } as CSSProperties} onClick={(e) => { e.preventDefault(); setMenu(false); goTo(to); }}>{to === '/mind' && offers ? `Mind (${offers})` : label}</NavLink>)}<Link to="/account" className="sn-b sn-set" style={{ '--i': PAGES.length } as CSSProperties} aria-label="Settings"><Icon name="user" size={19} /><span className="sn-setl">Settings</span></Link></nav>
         </>}
       </header>
-      <main className={(home ? 'sn-home' : '') + (talk || showNext ? ' sn-talk' : '') + (showNext ? ' sn-ahead' : '') + (alone ? ' sn-alone' : '') + (plain ? ' sn-plain' : '') + (stage ? ' sn-live' : '')}>
+      <main className={(home ? 'sn-home' : '') + (talk || showNext ? ' sn-talk' : '') + (showNext ? ' sn-ahead' : '') + (alone && !inside ? ' sn-alone' : '') + (plain ? ' sn-plain' : '') + (stage ? ' sn-live' : '') + (inside ? ' sn-inapp' + (over ? ' sn-over' : '') : '')}>
         <section className="sn-stage" aria-label={home ? 'Home' : 'Page'}>
           {home ? <div className="sn-well" /> : big ? <div className="sn-view sn-bigview">{big}</div> : <Outlet context={shared} />}
         </section>

@@ -5,7 +5,7 @@ import { dailyCard } from './dailyCard';
 import { notice } from './notice';
 import { Hono } from 'hono';
 import { createDb } from '@niko/db';
-import { LINK } from '@niko/shared';
+import { INSIDE } from '@niko/shared';
 import { isSuperior, siteFor, type AppEnv, type Site } from './env';
 import { sameOrigin } from './lib/session';
 import { admin } from './routes/admin';
@@ -91,7 +91,8 @@ const SECURITY_HEADERS: Record<string, string> = {
   'x-content-type-options': 'nosniff',
   'x-frame-options': 'DENY',
   'referrer-policy': 'strict-origin-when-cross-origin',
-  'permissions-policy': 'microphone=(self), camera=(self), display-capture=(self), geolocation=(self), fullscreen=(self), screen-wake-lock=(self)',
+  // An app open inside Niko may ask for what it would ask for in its own tab; the screen itself stays Niko's alone.
+  'permissions-policy': ['display-capture=(self)', ...['microphone', 'camera', 'geolocation', 'fullscreen', 'screen-wake-lock', 'clipboard-read', 'clipboard-write', 'web-share', 'publickey-credentials-get', 'publickey-credentials-create'].map((p) => `${p}=(self ${Object.values(INSIDE).map((o) => `"${o}"`).join(' ')})`)].join(', '),
   'content-security-policy': [
     // 'wasm-unsafe-eval' lets WebAssembly run (the on-device voice) without allowing eval() of scripts.
     "default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self' 'unsafe-inline'", "font-src 'self'",
@@ -100,8 +101,8 @@ const SECURITY_HEADERS: Record<string, string> = {
     // OpenFreeMap: the map picture (style, tiles, labels and icons) only; places and routes come through Niko's server.
     // live.browser.run: the built-in browser's live picture, opened with a short-lived pass Niko's server hands out.
     "img-src 'self' data: blob:", "media-src 'self' blob:", "connect-src 'self' https://huggingface.co https://*.huggingface.co https://*.hf.co https://tiles.openfreemap.org wss://live.browser.run", "worker-src 'self'",
-    // The apps' own pages for linking them, and Zorix's live view on Bots. Each lets only this address frame it.
-    `frame-src 'self' ${Object.values(LINK).map((u) => new URL(u).origin).join(' ')}`, "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self'", "object-src 'none'",
+    // The studio's apps, open inside Niko. Each lets only this address frame it.
+    `frame-src 'self' ${Object.values(INSIDE).join(' ')}`, "frame-ancestors 'none'", "base-uri 'self'", "form-action 'self'", "object-src 'none'",
   ].join('; '),
 };
 
@@ -153,12 +154,14 @@ export default {
     if (res.status === 404 && !isFile) res = await env.ASSETS.fetch(new Request(new URL(spa, url.origin), request));
     const out = new Response(res.body, res);
     for (const [k, v] of Object.entries(SECURITY_HEADERS)) out.headers.set(k, v);
-    // The app is cross-origin isolated: it lets the on-device voice use several processor cores (WebAssembly
+    // The app is isolated: it lets the on-device voice use several processor cores (WebAssembly
     // threads need SharedArrayBuffer), and it also stops other sites' windows and resources from reaching into it.
     // Everything the app loads is its own, except the voice files fetched with CORS from Hugging Face.
     if (path === '/app' || path.startsWith('/app/')) {
       out.headers.set('cross-origin-opener-policy', 'same-origin');
-      out.headers.set('cross-origin-embedder-policy', 'require-corp');
+      // Not Cross-Origin-Embedder-Policy: that would also bind the apps open inside, whose maps and sign-in checks come from
+      // elsewhere. A browser without this newer one (phones, today) runs the on-device voice on one core.
+      out.headers.set('document-isolation-policy', 'isolate-and-require-corp');
       out.headers.set('cross-origin-resource-policy', 'same-origin');
     }
     if (path.endsWith('/sw.js')) out.headers.set('service-worker-allowed', '/');

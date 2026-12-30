@@ -986,7 +986,7 @@ await ok('a card’s picture comes through Niko’s own address, from Astro only
   for (const bad of ['astro-..%2f..%2fapi%2fme.jpg', 'other-the-star.jpg', 'astro-the-star.svg']) assert.equal((await mei.get('/superior/card/' + bad)).status, 404, bad);
   assert.equal(cardAsked.length, 0);
   const page = await worker.fetch(new Request('https://app.midnightpoetry.studio/'), SUP, { waitUntil() {}, passThroughOnException() {} });
-  assert.equal(page.headers.get('cross-origin-embedder-policy'), 'require-corp'); assert.match(page.headers.get('content-security-policy'), /img-src 'self' data: blob:;/);
+  assert.equal(page.headers.get('document-isolation-policy'), 'isolate-and-require-corp'); assert.equal(page.headers.get('cross-origin-embedder-policy'), null, 'it would bind the apps open inside too'); assert.match(page.headers.get('permissions-policy'), /^display-capture=\(self\), microphone=\(self "https:\/\/\w+app\.midnightpoetry\.studio"/); assert.match(page.headers.get('content-security-policy'), /img-src 'self' data: blob:;/);
 });
 await ok('every app that links by code has its own page to link in here, and only those apps may be framed', async () => {
   assert.deepEqual(Object.keys(LINK).sort(), [...Object.keys(LOOK), 'zia'].sort());

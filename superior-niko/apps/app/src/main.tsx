@@ -27,7 +27,8 @@ const Frame = lazy(() => import('./superior/Frame').then((m) => ({ default: m.Fr
 const superior = (k: 'Apps' | 'AppPage' | 'MindPage' | 'Access' | 'Activity') => lazy(() => import('./superior/Pages').then((m) => ({ default: m[k] })));
 const Goals = lazy(() => import('./superior/Goals').then((m) => ({ default: m.Goals })));
 const Bots = lazy(() => import('./superior/Bots').then((m) => ({ default: m.Bots })));
-const SUPERIOR_PAGES = { '/apps': superior('Apps'), '/apps/:slug': superior('AppPage'), '/goals': Goals, '/bots': Bots, '/mind': superior('MindPage'), '/access': superior('Access'), '/activity': superior('Activity') };
+const Inside = lazy(() => import('./superior/Inside').then((m) => ({ default: m.Inside })));
+const SUPERIOR_PAGES = { '/apps': superior('Apps'), '/apps/:slug': superior('AppPage'), '/open/:slug': Inside, '/goals': Goals, '/bots': Bots, '/mind': superior('MindPage'), '/access': superior('Access'), '/activity': superior('Activity') };
 
 function Private({ children }: { children: ReactNode }) {
   const { me, locked } = useNiko();
@@ -65,7 +66,7 @@ function HudSweep({ screen, skip }: { screen: string; skip: boolean }) {
   );
 }
 
-const groupOf = (p: string) => (SETTINGS_PATHS.includes(p) ? 'settings' : SUPERIOR && (p in SUPERIOR_PAGES || p.startsWith('/apps/')) ? '/' : p);
+const groupOf = (p: string) => (SETTINGS_PATHS.includes(p) ? 'settings' : SUPERIOR && (p in SUPERIOR_PAGES || /^\/(apps|open)\//.test(p)) ? '/' : p);
 const HUD_OUT_MS = 140;
 const kindOf = (p: string) => (p === '/' ? 'home' : WORKSPACE_PATHS.includes(p) ? 'ws' : 'other');
 const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -17,6 +17,9 @@ export const LINK: Record<string, string> = {
   zorix: 'https://zorixapp.midnightpoetry.studio/link',
 };
 
+/** The apps that open inside Niko, by the address each is at. Each lets only this app show it (`frame-ancestors` there). */
+export const INSIDE: Record<string, string> = Object.fromEntries(Object.entries(LINK).map(([s, u]) => [s, new URL(u).origin]));
+
 export const LOOK: Record<string, LookApp> = {
   astro: {
     name: 'Astro', api: 'https://astroapp.midnightpoetry.studio/api/niko', open: '/account', example: 'What’s my card today?',
