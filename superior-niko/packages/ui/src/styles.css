@@ -67,6 +67,9 @@ html { -webkit-tap-highlight-color: transparent; }
 .in { height: 50px; width: 100%; border-radius: 14px; border: 1px solid rgba(255,255,255,.3); background: rgba(255,255,255,.06); color: #fff; padding: 0 16px; font-size: 16px; }
 .in::placeholder { color: var(--muted); }
 .in.locked { display: flex; align-items: center; justify-content: space-between; background: transparent; border-style: dashed; }
+select.in { text-overflow: ellipsis; } select.in option, select.in optgroup { color: #04070c; }
+/* Choosing a model: the list, or a name typed with a way back to the list. */
+.mpick { display: flex; gap: 8px; align-items: center; width: 100%; min-width: 0; } .mpick .in { flex: 1; min-width: 0; } .mpick .bt { flex: none; }
 .pw { position: relative; display: flex; }
 .pw .in { padding-right: 76px; }
 .pw button { position: absolute; right: 3px; top: 3px; height: 44px; min-width: 64px; border: 0; border-radius: 11px; background: transparent; color: #fff; font-size: 13px; cursor: pointer; }

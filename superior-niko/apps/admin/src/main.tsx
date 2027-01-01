@@ -1,11 +1,11 @@
 // Niko admin portal: sign-in with a second factor, then users and registration.
 import { StrictMode, useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { createRoot } from 'react-dom/client';
-import { leaveAccount, api, ApiError, Meter, BackgroundPreview, DesignPreview, Field, PasswordField, SUPERIOR, Switch, WORDMARK } from '@niko/ui';
+import { leaveAccount, api, ApiError, Meter, ModelPick, useModels, wasPasted, type ModelAsk, BackgroundPreview, DesignPreview, Field, PasswordField, SUPERIOR, Switch, WORDMARK } from '@niko/ui';
 import { AppsAdmin } from './apps';
 import { StoriesAdmin } from './stories';
 import { BACKGROUNDS, backgroundInfo, DESIGNS, designInfo, type BackgroundInfo, type DesignInfo } from '@niko/shared';
-import { cleanStudySettings, STUDY_DEFAULTS, STUDY_IDLE_STEPS, STUDY_JOBS, STUDY_PASS_STEPS, STUDY_SHARE_STEPS, STUDY_STOP_STEPS, studyJobKey, studyPassesText, WORKERS_FREE_NEURONS, type StudySettings, AI_OPTION_GROUPS, AI_PRESETS, aiAllowed, defaultOn, KN_DB_FREE_BYTES, KN_FILE_STEPS, KN_MB_FILE_STEPS, KN_MB_TOTAL_STEPS, type KnowledgeLimits, BUILTIN_TOKEN, hearPresetOf, imagePresetOf, presetOf, providedIds, voicePresetOf, HEAR_PROVIDERS, IMAGE_PROVIDERS, MAP_PROVIDERS, USAGE_KINDS, USAGE_NAMES, USAGE_STEPS, USAGE_UNITS, VOICE_PROVIDERS, type MapField, type ProvidedSetup, type UsageKind, aiHasBrain, aiOff, CALENDAR_LIMIT_STEPS, MAIL_SENDS_STEPS, GLANCE_PART_NAMES, GLANCE_PARTS, GLANCE_STEPS, GRACE_STEPS, lengthLabel, MAX_MONTHS, MAX_TRIAL_DAYS, money, offersLine, plansDiffer, plansOffered, showCode, toCents, unlockPlan, type AccessState, type AccountLimits, type GlanceLimits, type PaymentSettings } from '@niko/shared';
+import { cleanStudySettings, STUDY_DEFAULTS, STUDY_IDLE_STEPS, STUDY_JOBS, STUDY_PASS_STEPS, STUDY_SHARE_STEPS, STUDY_STOP_STEPS, studyJobKey, studyPassesText, WORKERS_FREE_NEURONS, type StudySettings, AI_OPTION_GROUPS, AI_PRESETS, aiAllowed, aiProviderOf, defaultOn, KN_DB_FREE_BYTES, KN_FILE_STEPS, KN_MB_FILE_STEPS, KN_MB_TOTAL_STEPS, type KnowledgeLimits, BUILTIN_TOKEN, hearPresetOf, imagePresetOf, presetOf, providedIds, voicePresetOf, HEAR_PROVIDERS, IMAGE_PROVIDERS, MAP_PROVIDERS, USAGE_KINDS, USAGE_NAMES, USAGE_STEPS, USAGE_UNITS, VOICE_PROVIDERS, type MapField, type ProvidedSetup, type UsageKind, aiHasBrain, aiOff, CALENDAR_LIMIT_STEPS, MAIL_SENDS_STEPS, GLANCE_PART_NAMES, GLANCE_PARTS, GLANCE_STEPS, GRACE_STEPS, lengthLabel, MAX_MONTHS, MAX_TRIAL_DAYS, money, offersLine, plansDiffer, plansOffered, showCode, toCents, unlockPlan, type AccessState, type AccountLimits, type GlanceLimits, type PaymentSettings } from '@niko/shared';
 import '@niko/ui/src/styles.css';
 import './admin.css';
 import { DataSourcesAdmin } from './dataSources';
@@ -1212,13 +1212,17 @@ function NewKeyFields({ kind, preset, value, onChange }: { kind: UsageKind; pres
       {opts.list?.length ? <datalist id={`kf-${kind}-${key}`}>{opts.list.map((m) => <option key={m} value={m} />)}</datalist> : null}
     </label>
   );
-  const models: string[] = p?.models ?? [];
-  return <div className="kform" onClick={(e) => e.stopPropagation()}>
+  const known: string[] = p?.models ?? [], first = known[0] ?? (kind === 'brain' ? p?.example : ''), models = useModels('/admin/setup/models');
+  const ask = (apiKey = value.apiKey ?? '', again = false) => void (kind !== 'map' && models.ask(preset, { for: kind, provider: kind === 'brain' ? aiProviderOf(p?.baseUrl ?? '') : p?.provider, baseUrl: preset === 'other' ? value.baseUrl ?? '' : p?.baseUrl ?? '', own: preset === 'other' || undefined, apiKey } satisfies ModelAsk, again));
+  const got = models.lists[preset];
+  return <div className="kform" onClick={(e) => e.stopPropagation()} onBlur={() => ask()} onInput={(e) => { const t = e.target as HTMLInputElement; if (t.type === 'password' && wasPasted(e)) ask(t.value); }}>
     {field('label', 'Name, e.g. Team key')}
     {kind === 'map' ? (p?.fields as MapField[]).map((f) => field(f.key, f.label + (f.optional ? ' (optional)' : ''), { secret: f.secret, placeholder: f.placeholder ?? (f.secret ? `Paste the ${f.label.toLowerCase()}` : f.label) }))
       : field('apiKey', 'Paste the API key', { secret: true, wide: true })}
     {kind !== 'map' && preset === 'other' && field('baseUrl', 'Base URL, https://…/v1', { wide: true })}
-    {kind !== 'map' && field('model', kind === 'image' && p?.modelLabel ? p.modelLabel : `Model${kind === 'brain' && p?.example ? `, e.g. ${p.example}` : models[0] ? `, e.g. ${models[0]}` : ''}`, { list: models })}
+    {kind !== 'map' && <label className="kf" key={'model-' + preset}><span className="sr">{p?.modelLabel ?? 'Model'}</span>
+      <ModelPick label={p?.modelLabel ?? 'Model'} value={value.model ?? ''} onChange={(v) => set('model', v)} got={got} ask={(again) => ask(undefined, again)} known={known} auto={first ? `${first} · default` : undefined} /></label>}
+    {got?.err && <p className="sub small wide" role="status">{got.err}</p>}
     {kind === 'voice' && field('voice', `Voice${p?.voices?.[0] ? `, e.g. ${p.voices[0].id}` : ''}`, { list: (p?.voices ?? []).map((v: { id: string }) => v.id) })}
     {(kind === 'voice' || kind === 'hear') && p?.provider === 'azure' && field('region', 'Region, e.g. southeastasia')}
     {p?.note && <p className="sub small wide">{p.note}</p>}

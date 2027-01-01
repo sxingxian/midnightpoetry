@@ -198,25 +198,64 @@ function plainMsgs(msgs: AgentMsg[]): AgentMsg[] {
   return out;
 }
 
-/** The chat models a key can use, from the provider's own list (safety, speech and embedding models left out). */
-export async function listModels(secret: { baseUrl?: string; apiKey?: string }): Promise<string[]> {
-  const base = publicHttpsUrl(secret.baseUrl);
-  if (!base) throw new BrainFail('address not valid', 'refused', 0, 'The base URL must be a public https address.');
-  const root = base.toString().replace(/\/+$/, '');
-  const anthropic = base.hostname.endsWith('anthropic.com');
-  let res: Response;
-  try {
-    res = await fetch(anthropic ? `${root.replace(/\/v1$/, '')}/v1/models?limit=100` : `${root}/models`, {
-      signal: AbortSignal.timeout(15_000),
-      headers: anthropic ? { 'x-api-key': secret.apiKey ?? '', 'anthropic-version': '2023-06-01' } : { ...(secret.apiKey ? { authorization: `Bearer ${secret.apiKey}` } : {}) },
-    });
-  } catch { throw new BrainFail('unreachable', 'down', 0, 'Its address could not be reached.'); }
-  if (!res.ok) throw classify(res.status, (await res.text().catch(() => '')).slice(0, 2000), null);
-  const j: any = await res.json().catch(() => null);
-  const ids: string[] = (Array.isArray(j?.data) ? j.data : Array.isArray(j?.models) ? j.models : [])
-    .map((m: any) => String(m?.id ?? m?.name ?? '').replace(/^models\//, ''))
-    .filter((id: string) => id && id.length <= 200 && !NOT_CHAT.test(id));
-  return [...new Set(ids)].sort().slice(0, 300);
+export type ModelUse = 'brain' | 'image' | 'hear' | 'voice' | 'search';
+/** Which models do what, by name: services rarely say it in their lists. */
+const MODEL_USES: Record<Exclude<ModelUse, 'brain'>, RegExp> = {
+  image: /image|imagen|dall-e|flux|stable-?diffusion|sdxl|\bsd3|recraft|ideogram|seedream/i,
+  hear: /whisper|transcri|parakeet|canary-\d|\basr\b|scribe/i,
+  voice: /tts|speech|kokoro|orpheus|playai|chatterbox|piper/i,
+  search: /embed|\bbge\b|\bgte\b|\be5\b|minilm/i,
+};
+const fits = (use: ModelUse, id: string) => (use === 'brain' ? !NOT_CHAT.test(id) && !Object.values(MODEL_USES).some((r) => r.test(id)) : MODEL_USES[use].test(id));
+const MAX_MODELS = 2000, MAX_MODEL_LIST = 12 * 1024 * 1024;
+
+/** Why a list could not be read, for the person. */
+export function listProblem(e: unknown, what = 'the key'): string {
+  const f = e instanceof BrainFail ? e : null, said = f?.detail ? `: ${f.detail}` : '.';
+  return f?.why === 'refused' ? `It refused ${what}${said}` : `The model list could not be read${said}`;
+}
+/** The models a key (or the person's own server) can use for one thing, from the service's own list. `own`: an address the person
+ *  entered, whose models may have any name, so all are given when none is known by name. Empty when the service has no list. */
+export async function listModels(s: { provider?: string; baseUrl?: string; apiKey?: string; headers?: Record<string, string> }, use: ModelUse = 'brain', own = false): Promise<string[]> {
+  const key = s.apiKey ?? '';
+  const get = async (url: string, headers: Record<string, string>): Promise<any> => {
+    let res: Response;
+    // Redirects are not followed, so an address can't bounce the key somewhere else.
+    try { res = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(15_000), headers: { ...headers, ...s.headers } }); }
+    catch { throw new BrainFail('unreachable', 'down', 0, 'Its address could not be reached.'); }
+    if (res.status >= 300 && res.status < 400) throw new BrainFail('redirect', 'down', 0, 'It tried to redirect the request. Use its final https address.');
+    if (own && (res.status === 404 || res.status === 405)) return null;
+    if (!res.ok) throw classify(res.status, (await res.text().catch(() => '')).slice(0, 2000), null);
+    const text = await res.text().catch(() => '');
+    try { return text.length <= MAX_MODEL_LIST ? JSON.parse(text) : null; } catch { return null; }
+  };
+  const tidy = (ids: string[]) => [...new Set(ids.filter((id) => id && id.length <= 200))].sort().slice(0, MAX_MODELS);
+  if (use === 'image' && s.provider === 'fal') {
+    const ids: string[] = [];
+    for (let page = 0, cursor = ''; page < 10; page++) {
+      const j = await get(`https://api.fal.ai/v1/models?category=text-to-image&status=active&limit=100${cursor && `&cursor=${encodeURIComponent(cursor)}`}`, { authorization: `Key ${key}` });
+      ids.push(...(Array.isArray(j?.models) ? j.models : []).map((m: any) => String(m?.endpoint_id ?? '')));
+      cursor = typeof j?.next_cursor === 'string' ? j.next_cursor : '';
+      if (!cursor) break;
+    }
+    return tidy(ids);
+  }
+  if (use === 'image' && s.provider === 'replicate') {
+    // Niko runs models by name, which Replicate allows for its official ones only.
+    const j = await get('https://api.replicate.com/v1/collections/text-to-image', { authorization: `Bearer ${key}` });
+    return tidy((Array.isArray(j?.models) ? j.models : []).filter((m: any) => m?.owner && m?.name && m.is_official !== false).map((m: any) => `${m.owner}/${m.name}`));
+  }
+  const base = publicHttpsUrl(use === 'image' && s.provider === 'google' ? 'https://generativelanguage.googleapis.com/v1beta/openai' : s.baseUrl);
+  if (!base) throw new BrainFail('address not valid', 'refused', 0, 'The address must be a public https address.');
+  const root = base.toString().replace(/\/+$/, '').replace(/\/audio\/speech$/, '');
+  // OpenRouter lists only chat models unless asked for others.
+  const other = use === 'search' && base.hostname === 'openrouter.ai';
+  const j = base.hostname.endsWith('anthropic.com')
+    ? await get(`${root.replace(/\/v1$/, '')}/v1/models?limit=1000`, { 'x-api-key': key, 'anthropic-version': '2023-06-01' })
+    : await get(`${root}/models${other ? '?output_modalities=embeddings' : ''}`, key ? { authorization: `Bearer ${key}` } : {});
+  const ids = tidy((Array.isArray(j) ? j : Array.isArray(j?.data) ? j.data : Array.isArray(j?.models) ? j.models : []).map((m: any) => String(m?.id ?? m?.name ?? '').replace(/^models\//, '')));
+  const good = other ? ids : ids.filter((id) => fits(use, id));
+  return good.length || !own ? good : ids;
 }
 
 // ---------------------------------------------------------------- the saved keys

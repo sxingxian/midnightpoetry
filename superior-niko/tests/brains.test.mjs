@@ -145,6 +145,24 @@ await ok('Google model names lose their "models/" prefix', async () => {
   assert.deepEqual(await listModels({ baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', apiKey: 'k' }), ['gemini-2.5-flash']);
   globalThis.fetch = saved;
 });
+await ok('every kind of model is listed for what it does; an own server with unknown names lists all; no list, redirects and home addresses are handled', async () => {
+  const saved = globalThis.fetch, asked = []; let reply = () => Response.json({ data: ['gpt-4.1-mini', 'gpt-image-1', 'whisper-1', 'gpt-4o-mini-transcribe', 'tts-1', 'text-embedding-3-small', 'bge-m3'].map((id) => ({ id })) });
+  globalThis.fetch = async (url, init) => { asked.push([String(url), init.headers.authorization, init.redirect]); return reply(String(url)); };
+  const at = { baseUrl: 'https://ai.example.com/v1', apiKey: 'k' };
+  assert.deepEqual(await listModels(at), ['gpt-4.1-mini']); assert.deepEqual(await listModels(at, 'image'), ['gpt-image-1']);
+  assert.deepEqual(await listModels(at, 'hear'), ['gpt-4o-mini-transcribe', 'whisper-1']); assert.deepEqual(await listModels(at, 'voice'), ['tts-1']);
+  assert.deepEqual(await listModels(at, 'search'), ['bge-m3', 'text-embedding-3-small']);
+  assert.ok(asked.every((a) => a[0] === 'https://ai.example.com/v1/models' && a[2] === 'manual'));
+  reply = () => Response.json([{ id: 'my-painter' }]); assert.deepEqual(await listModels(at, 'image', true), ['my-painter']); assert.deepEqual(await listModels(at, 'image'), []);
+  reply = () => new Response('no', { status: 404 }); assert.deepEqual(await listModels(at, 'hear', true), []); await assert.rejects(() => listModels(at));
+  reply = () => new Response(null, { status: 302, headers: { location: 'https://evil.example' } }); await assert.rejects(() => listModels(at), (e) => /redirect/.test(e.detail));
+  reply = () => Response.json({ data: Array.from({ length: 450 }, (_, i) => ({ id: `maker/m${i}` })) }); assert.equal((await listModels(at)).length, 450, 'none cut off');
+  reply = (u) => Response.json(u.includes('cursor=') ? { models: [{ endpoint_id: 'fal-ai/b' }], next_cursor: null } : { models: [{ endpoint_id: 'fal-ai/c' }], next_cursor: 'p 2' });
+  assert.deepEqual(await listModels({ provider: 'fal', apiKey: 'f' }, 'image'), ['fal-ai/b', 'fal-ai/c']); assert.match(asked.at(-1)[0], /^https:\/\/api\.fal\.ai\/v1\/models\?.*cursor=p%202$/); assert.equal(asked.at(-1)[1], 'Key f');
+  reply = () => Response.json({ models: [{ owner: 'a', name: 'x', is_official: true }, { owner: 'b', name: 'y', is_official: false }] }); assert.deepEqual(await listModels({ provider: 'replicate', apiKey: 'r' }, 'image'), ['a/x']);
+  const n = asked.length; await assert.rejects(() => listModels({ baseUrl: 'https://192.168.1.2/v1', apiKey: 'k' })); assert.equal(asked.length, n, 'a home address is never asked');
+  globalThis.fetch = saved;
+});
 await ok('a used-up daily quota (Gemini says “retry in 31s”) is skipped until it resets, not retried every minute', async () => {
   calls = []; behaviour = { 'sk-A': 'gemini-daily' }; store.engineWrites = [];
   const r = await think(workersOk, fakeDb, user({ brains: ['key:aaaa', 'workers-ai'] }), msgs);

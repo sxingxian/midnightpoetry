@@ -2,7 +2,7 @@
 // confident match it leads the answer. Files are read and split here in the browser, then kept by Niko.
 // Laid out as the Knowledge-Settings mockup, with the shared controls (Segmented, SettingRow, Status, Meter).
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactElement } from 'react';
-import { api, Meter, Segmented, SettingRow, Status, Switch } from '@niko/ui';
+import { api, Meter, ModelPick, Segmented, SettingRow, Status, Switch, useModels } from '@niko/ui';
 import { knLearnPlaceOf,
   isRemotePlace, knKindOf, knModeOf, knNeedsCloudflare, knPlaceOf, knSearchOf, knShownPlace, KN_COL_TYPE_NAMES, KN_COL_TYPES, KN_DEVICE_MODEL_MB, KN_PLACE_NAMES,
   type KnColType, type KnColumn, type KnMode, type KnowledgeAccess, type KnowledgeLimits, type KnowledgePrefs, type KnPlace, type KnRemotePlace,
@@ -113,6 +113,7 @@ export function Knowledge() {
   const [lMoving, setLMoving] = useState<{ done: number; total: number } | null>(null);
   const [model, setModel] = useState<{ ready: boolean; p: number | null }>({ ready: embedReady(), p: null });
   // A search service of their own picked in the list, waiting for its model name before it's saved.
+  const models = useModels();
   const [ownPick, setOwnPick] = useState<{ ref: string; model: string } | null>(null);
   const [trying, setTrying] = useState(false);
   const [missing, setMissing] = useState(0);
@@ -725,10 +726,9 @@ export function Knowledge() {
                 <option value="device">On this device · free</option>
               </select>
             </SettingRow>
-            {ownNow && <SettingRow title="Search model name" hint={ownPick ? `The embedding model on that service${ownExample ? `, for example ${ownExample}` : ''}. Niko tries it once before switching.` : `Using “${ownNow.model}”. Changing it re-reads your files.`}>
+            {ownNow && <SettingRow title="Search model" hint={ownPick ? `The embedding model on that service${ownExample ? `, for example ${ownExample}` : ''}. Niko tries it once before switching.` : `Using “${ownNow.model}”. Changing it re-reads your files.`}>
               <form className="kn-own" onSubmit={(e) => { e.preventDefault(); if (ownPick?.model.trim()) void chooseSearch('own', { ref: ownPick.ref, model: ownPick.model.trim() }); }}>
-                <input className="in" aria-label="Search model name" value={ownNow.model} maxLength={100} spellCheck={false} autoComplete="off" disabled={busy}
-                  onChange={(e) => setOwnPick({ ref: ownNow.ref, model: e.target.value })} />
+                <ModelPick key={ownNow.ref} label="Search model" value={ownNow.model} disabled={busy} got={models.lists[ownNow.ref]} ask={(again) => void models.ask(ownNow.ref, { for: 'search', id: ownNow.ref }, again)} onChange={(model) => setOwnPick({ ref: ownNow.ref, model })} />
                 {ownPick && <button type="submit" className="pri md" disabled={busy || !ownPick.model.trim() || (search === 'own' && prefs.own?.ref === ownPick.ref && prefs.own.model === ownPick.model.trim())}>Use this model</button>}
                 {ownPick && <button type="button" className="bt md" disabled={busy} onClick={() => setOwnPick(null)}>Cancel</button>}
               </form>

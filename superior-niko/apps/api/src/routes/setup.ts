@@ -7,9 +7,9 @@ import { Hono } from 'hono';
 import { invites, providedKeys, users } from '@niko/db';
 import { accountLimits, aiAllowed, aiHasBrain, aiOff, aiProviderOf, brainOption, hearOption, imageOption, mapOption, mapsOn, voiceOption, BUILTIN_TOKEN, providedIds, cleanAccountLimits, cleanAiAccess, cleanProvided, NOT_CHAT, USAGE_KINDS, type EnginePrefs, type ProvidedSetup, type UsageKind } from '@niko/shared';
 import type { AppEnv } from '../env';
-import { audit, requireAdmin } from '../lib/session';
+import { audit, requireAdmin, tooMany } from '../lib/session';
 import { publicHttpsUrl } from '../providers';
-import { customAi, defaultLabel } from '../brains';
+import { customAi, defaultLabel, listModels, listProblem } from '../brains';
 import { defaultVoiceLabel, speakWithKey, voiceKeyProblem, voiceKeyFrom } from '../voices';
 import { defaultHearLabel, hearKeyProblem, hearKeyFrom } from '../hears';
 import { defaultImageLabel, imageKeyProblem, imageKeyFrom } from '../images';
@@ -43,7 +43,7 @@ async function keyFromForm(kind: UsageKind, b: any): Promise<{ secret: Record<st
   if (kind === 'brain') {
     const baseUrl = clip(b?.baseUrl, 500), model = clip(b?.model, 200), apiKey = clip(b?.apiKey, 4000);
     if (!publicHttpsUrl(baseUrl)) return { error: 'The base URL must be a public https address.' };
-    if (!model) return { error: 'Add the model name, as the provider lists it.' };
+    if (!model) return { error: 'Choose a model for this key.' };
     if (NOT_CHAT.test(model)) return { error: `“${model}” is not a chat model, so it can’t answer as Niko.` };
     if (!apiKey) return { error: 'Paste the API key.' };
     return { secret: { baseUrl, model, apiKey }, info: { provider: aiProviderOf(baseUrl), baseUrl, model, hint: keyHint(apiKey) }, label: clip(b?.label, 40) || defaultLabel({ baseUrl, model }) };
@@ -131,6 +131,17 @@ setup.get('/keys', async (c) => {
   const pending = await db.select({ setup: invites.setup }).from(invites).where(and(isNull(invites.usedAt), isNull(invites.revokedAt), gt(invites.expiresAt, new Date())));
   const uses = (id: string, list: unknown[]) => list.filter((p) => KINDS.some((k) => cleanProvided(p).keys[k]?.includes(id))).length;
   return c.json({ keys: rows.map((r) => ({ ...r, users: uses(r.id, people.map((p) => p.provided)), invites: uses(r.id, pending.map((p) => inviteSetup(p.setup).provided)) })) });
+});
+
+// The models a key being added can use. Only the key typed in the form is used; nothing is kept.
+setup.post('/models', async (c) => {
+  if (await tooMany(c, 'models:' + c.get('user').id, 60, 15)) return c.json({ error: 'Too many lookups just now. Try again in a few minutes.' }, 429);
+  const b = await c.req.json<Record<string, unknown>>().catch(() => ({} as Record<string, unknown>));
+  if (!isKind(b.for) || b.for === 'map') return c.json({ error: 'Choose what the key is for.' }, 400);
+  const apiKey = clip(b.apiKey, 4000);
+  if (!apiKey) return c.json({ error: 'Paste the API key to list its models.' }, 400);
+  try { return c.json({ models: await listModels({ provider: clip(b.provider, 20) || 'openai', baseUrl: clip(b.baseUrl, 500), apiKey }, b.for, b.for !== 'brain' && b.own === true) }); }
+  catch (e) { return c.json({ error: listProblem(e) }, 502); }
 });
 
 setup.post('/keys', async (c) => {

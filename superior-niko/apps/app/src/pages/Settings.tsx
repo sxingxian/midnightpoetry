@@ -13,7 +13,7 @@ import { AI_OPTION_GROUPS, aiAllowed, brainOption, hearOption, imageOption, know
 import { IMAGE_PROVIDERS, imageOrder, imagePresetOf, MAX_IMAGE_KEYS, type ImageKeyInfo, type ImageProvider, type ImageSource } from '@niko/shared';
 import { HEAR_PROVIDERS, hearOrder, hearPresetOf, MAX_HEAR_KEYS, type HearKeyInfo, type HearProvider, type HearSource } from '@niko/shared';
 import { checkAppKey, COLOURS, GROUPS, KOKORO_VOICES, MAX_VOICE_KEYS, PAGE_SIZES, VOICE_NAMES, VOICE_PROVIDERS, VOICE_SOURCES, voiceName, voiceOrder, voicePresetOf, WORKERS_VOICES, type VoiceKeyInfo, type VoiceProvider, type VoiceSource, type AppDef, type Appearance as Look, type EnginePrefs, type Permissions, type ProviderDef, type ProviderField } from '@niko/shared';
-import { api, appUrl, BackgroundPreview, DesignPreview, Field, Icon, leaveAccount, PasswordField, setAppearance, SUPERIOR, Switch, WORDMARK } from '@niko/ui';
+import { api, appUrl, BackgroundPreview, DesignPreview, Field, Icon, leaveAccount, ModelPick, PasswordField, setAppearance, SUPERIOR, Switch, useModels, wasPasted, WORDMARK, type ModelAsk } from '@niko/ui';
 import { LinkCard } from '../superior/LinkCard';
 import { useNiko } from '../niko';
 import { MapSettings, type MapLists } from './MapSettings';
@@ -684,7 +684,7 @@ export function Engine() {
   const [busy, setBusy] = useState('');
   const [dirty, setDirty] = useState<Record<string, boolean>>({});
   const [confirm, setConfirm] = useState('');
-  const [models, setModels] = useState<Record<string, { list: string[]; err: string; busy: boolean }>>({});
+  const models = useModels();
   // Pictures: Cloudflare and the user's image keys, in order.
   const [iOrder, setIOrder] = useState<ImageSource[]>([]);
   const [iKeys, setIKeys] = useState<ImageDraft[]>([]);
@@ -733,15 +733,12 @@ export function Engine() {
   const isProvided = (b: BrainEntry) => !!keyOf(b)?.provided;
   const canUp = (b: BrainEntry, i: number) => i > 0 && !(fixed && (isProvided(b) || isProvided(shown[i - 1]!)));
   const canDown = (b: BrainEntry, i: number) => i < shown.length - 1 && !(fixed && isProvided(b));
-  // The provider's own list of chat models for a key: from the key being typed, or the saved one (with its saved address).
-  const listModels = async (k: KeyDraft) => {
-    if (!k.apiKey.trim() && !k.saved) return;
-    setModels((m) => ({ ...m, [k.id]: { list: m[k.id]?.list ?? [], err: '', busy: true } }));
-    try {
-      const r = await api<{ models: string[] }>('/engine/models', { body: { id: isNew(k.id) ? undefined : k.id, baseUrl: k.baseUrl, apiKey: k.apiKey || undefined } });
-      setModels((m) => ({ ...m, [k.id]: { list: r.models, err: r.models.length ? '' : 'No chat models were listed for this key.', busy: false } }));
-    } catch (x: any) { setModels((m) => ({ ...m, [k.id]: { list: [], err: x.message, busy: false } })); }
-  };
+  // The models each key and server can use, listed by the service itself (see ModelPick).
+  const keyAsk = (k: KeyDraft): ModelAsk => ({ for: 'brain', id: k.saved ? k.id : undefined, provider: k.provider, baseUrl: k.baseUrl, apiKey: k.apiKey || undefined });
+  const listKey = (k: KeyDraft, again = false) => void models.ask(k.id, keyAsk(k), again);
+  const listSelf = (again = false) => void models.ask('self', { for: 'brain', server: true, baseUrl: self.baseUrl, apiKey: self.apiKey || undefined }, again);
+  const listISelf = (again = false) => void models.ask('iself', { for: 'image', server: true, baseUrl: iSelf.baseUrl, apiKey: iSelf.apiKey || undefined }, again);
+  const listIKey = (k: ImageDraft, again = false) => void models.ask('i:' + k.id, { for: 'image', id: k.saved ? k.id : undefined, own: imageInfo(k).id === 'other' || undefined, provider: k.provider, baseUrl: k.baseUrl, apiKey: k.apiKey || undefined }, again);
   const addKey = () => {
     const id = 'new-' + Math.random().toString(36).slice(2, 8);
     const p = presets[0];
@@ -841,11 +838,12 @@ export function Engine() {
       </div>
     );
     if (b === 'self-hosted-ai') return (
-      <div className="eng-fields col">
+      <div className="eng-fields col" onBlur={() => listSelf()}>
         <div className="eng-fields">
-          <label className="fld"><span className="k">Server address</span><input className="in" type="url" placeholder="https://" value={self.baseUrl} onChange={(x) => editSelf({ baseUrl: x.target.value })} /></label>
-          <label className="fld"><span className="k">Model name · optional</span><input className="in" type="text" value={self.model} onChange={(x) => editSelf({ model: x.target.value })} /></label>
+          <label className="fld"><span className="k">Server address</span><input className="in" type="url" placeholder="https://" value={self.baseUrl} onChange={(x) => { editSelf({ baseUrl: x.target.value }); models.forget('self'); }} /></label>
+          <label className="fld"><span className="k">Model</span><ModelPick label="Model" value={self.model} onChange={(model) => editSelf({ model })} got={models.lists.self} ask={listSelf} auto="Your server’s default" /></label>
         </div>
+        {models.lists.self?.err && <p className="hint vrow-warn" role="status">{models.lists.self.err}</p>}
         <div className="eng-fields">
           <label className="fld"><span className="k">API key · optional</span><input className="in" type="password" autoComplete="off" aria-describedby="self-key-hint" placeholder={keyKept ? 'Saved · type to replace' : 'Paste key'} value={self.apiKey} onChange={(x) => editSelf({ apiKey: x.target.value })} /></label>
           {testBtn(b, !!linked['self-hosted-ai'])}
@@ -867,37 +865,32 @@ export function Engine() {
       </div>
     );
     const preset = presetOf(k.baseUrl), ex = AI_PRESETS.find((x) => x.id === preset)?.example;
-    const ml = models[k.id], notChat = !!k.model && NOT_CHAT.test(k.model);
+    const ml = models.lists[k.id], notChat = !!k.model && NOT_CHAT.test(k.model);
     return (
-      <div className="eng-fields col">
+      <div className="eng-fields col" onBlur={() => listKey(k)}>
         <div className="eng-fields">
           <label className="fld"><span className="k">Provider</span>
-            <select className="in" value={preset} onChange={(x) => { const p = AI_PRESETS.find((y) => y.id === x.target.value)!; editKey(k.id, { baseUrl: p.baseUrl || (preset === 'other' ? k.baseUrl : ''), provider: aiProviderOf(p.baseUrl), model: '' }); setModels((m) => ({ ...m, [k.id]: { list: [], err: '', busy: false } })); }}>
+            <select className="in" value={preset} onChange={(x) => { const p = AI_PRESETS.find((y) => y.id === x.target.value)!; editKey(k.id, { baseUrl: p.baseUrl || (preset === 'other' ? k.baseUrl : ''), provider: aiProviderOf(p.baseUrl), model: '' }); models.forget(k.id); }}>
               {presets.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </label>
           <label className="fld"><span className="k">Name · optional</span><input className="in" type="text" maxLength={40} placeholder="Work OpenAI, Spare Gemini…" value={k.label} onChange={(x) => editKey(k.id, { label: x.target.value })} /></label>
         </div>
         <div className="eng-fields">
-          <label className="fld"><span className="k">API key</span><input className="in" type="password" autoComplete="off" placeholder={k.saved ? 'Saved · type to replace' : 'Paste key'} value={k.apiKey} onChange={(x) => editKey(k.id, { apiKey: x.target.value })} onBlur={() => k.apiKey.trim() && listModels(k)} /></label>
-          {preset === 'other' && <label className="fld"><span className="k">Base URL</span><input className="in" type="url" placeholder="https://" value={k.baseUrl} onChange={(x) => editKey(k.id, { baseUrl: x.target.value, provider: aiProviderOf(x.target.value) })} /></label>}
+          <label className="fld"><span className="k">API key</span><input className="in" type="password" autoComplete="off" placeholder={k.saved ? 'Saved · type to replace' : 'Paste key'} value={k.apiKey} onChange={(x) => { editKey(k.id, { apiKey: x.target.value }); if (wasPasted(x)) listKey({ ...k, apiKey: x.target.value }); }} /></label>
+          {preset === 'other' && <label className="fld"><span className="k">Base URL</span><input className="in" type="url" placeholder="https://" value={k.baseUrl} onChange={(x) => { editKey(k.id, { baseUrl: x.target.value, provider: aiProviderOf(x.target.value) }); models.forget(k.id); }} /></label>}
         </div>
         <div className="eng-fields">
           <label className="fld"><span className="k">Model</span>
-            {ml?.list.length
-              ? <select className="in" value={ml.list.includes(k.model) ? k.model : ''} onChange={(x) => editKey(k.id, { model: x.target.value })}>
-                  {!ml.list.includes(k.model) && <option value="">{k.model ? `${k.model} · not in this key’s list` : 'Choose a chat model'}</option>}
-                  {ml.list.map((m) => <option key={m} value={m}>{m}</option>)}
-                </select>
-              : <input className="in" type="text" placeholder={ex ? `Such as ${ex}` : 'As listed by your provider'} value={k.model} onChange={(x) => editKey(k.id, { model: x.target.value })} />}
+            <ModelPick label="Model" value={k.model} onChange={(model) => editKey(k.id, { model })} got={ml} ask={(again) => listKey(k, again)} />
           </label>
-          <button type="button" className="bt" onClick={() => listModels(k)} disabled={!!ml?.busy || (!k.apiKey.trim() && !k.saved)} title={!k.apiKey.trim() && !k.saved ? 'Paste the key first' : undefined}>{ml?.busy ? 'Listing…' : 'List models'}</button>
+          <button type="button" className="bt" onClick={() => listKey(k, true)} disabled={!!ml?.busy || (!k.apiKey.trim() && !k.saved)} title={!k.apiKey.trim() && !k.saved ? 'Paste the key first' : undefined}>{ml?.busy ? 'Listing…' : 'List again'}</button>
           {testBtn(b, k.saved)}
           <button type="button" className={'bt' + (confirm === k.id ? ' danger' : '')} onClick={() => removeKey(k)} onBlur={() => confirm === k.id && setConfirm('')}>{confirm === k.id ? 'Tap again to remove' : 'Remove'}</button>
         </div>
         {notChat && <p className="hint vrow-warn">“{k.model}” is not a chat model (it checks or converts text rather than answering), so it can’t answer as Niko. Choose a chat model{ex ? `, such as ${ex}` : ''}.</p>}
-        {ml?.err && <p className="hint vrow-warn">{ml.err}</p>}
-        {!ml?.list.length && !ml?.err && <p className="hint">Paste the key, then List models to choose from the chat models it can use.</p>}
+        {ml?.err && <p className="hint vrow-warn" role="status">{ml.err}</p>}
+        {ml && !ml.busy && !ml.err && !ml.list.length && <p className="hint" role="status">No chat models were listed for this key. Type the name of one.</p>}
       </div>
     );
   };
@@ -907,7 +900,7 @@ export function Engine() {
       <li key={b} className={'vrow' + (on ? ' on' : '')}>
         <div className="vrow-head">
           <span className="n" aria-hidden="true">{on ? i + 1 : '–'}</span>
-          <button type="button" className="vrow-title" aria-expanded={open === b} onClick={() => { const k = keyOf(b); if (open !== b && k?.saved && !models[k.id]) void listModels(k); setOpen(open === b ? null : b); }}>
+          <button type="button" className="vrow-title" aria-expanded={open === b} onClick={() => setOpen(open === b ? null : b)}>
             <b>{name(b)}</b><span className="sub">{sub(b)}</span>
             <UsageLines usage={usage} kind="brain" entry={b} provided={keyOf(b)?.provided} service={keyOf(b) ? AI_PRESETS.find((x) => x.id === presetOf(keyOf(b)!.baseUrl) && x.id !== 'other')?.name : undefined} />
             {resting && <span className="sub vrow-warn">{resting}</span>}
@@ -983,11 +976,12 @@ export function Engine() {
       </div>
     );
     if (v === 'self-hosted') return (
-      <div className="eng-fields col">
+      <div className="eng-fields col" onBlur={() => listISelf()}>
         <div className="eng-fields">
-          <label className="fld"><span className="k">Server address</span><input className="in" type="url" placeholder="https://" value={iSelf.baseUrl} onChange={(x) => editISelf({ baseUrl: x.target.value })} /></label>
-          <label className="fld"><span className="k">Model name · optional</span><input className="in" type="text" value={iSelf.model} onChange={(x) => editISelf({ model: x.target.value.trim() })} /></label>
+          <label className="fld"><span className="k">Server address</span><input className="in" type="url" placeholder="https://" value={iSelf.baseUrl} onChange={(x) => { editISelf({ baseUrl: x.target.value }); models.forget('iself'); }} /></label>
+          <label className="fld"><span className="k">Model</span><ModelPick label="Model" value={iSelf.model} onChange={(model) => editISelf({ model })} got={models.lists.iself} ask={listISelf} auto="Your server’s default" /></label>
         </div>
+        {models.lists.iself?.err && <p className="hint vrow-warn" role="status">{models.lists.iself.err}</p>}
         <div className="eng-fields">
           <label className="fld"><span className="k">API key · optional</span><input className="in" type="password" autoComplete="off" placeholder={linked['self-hosted-image'] ? 'Saved, or none · type to replace' : 'Only if your server asks for one'} value={iSelf.apiKey} onChange={(x) => editISelf({ apiKey: x.target.value })} /></label>
           {iTestBtn(v, !iSelf.baseUrl.trim())}
@@ -1005,31 +999,31 @@ export function Engine() {
         {iSample(v)}
       </div>
     );
-    const p = imageInfo(k);
+    const p = imageInfo(k), ml = models.lists['i:' + k.id];
     return (
-      <div className="eng-fields col">
+      <div className="eng-fields col" onBlur={() => listIKey(k)}>
         <div className="eng-fields">
           <label className="fld"><span className="k">Service</span>
-            <select className="in" value={p.id} onChange={(x) => { const n = IMAGE_PROVIDERS.find((y) => y.id === x.target.value)!; editIKey(k.id, { provider: n.provider, baseUrl: n.baseUrl ?? (n.id === 'other' && p.id === 'other' ? k.baseUrl : ''), model: n.models[0] ?? '' }); }}>
+            <select className="in" value={p.id} onChange={(x) => { const n = IMAGE_PROVIDERS.find((y) => y.id === x.target.value)!; editIKey(k.id, { provider: n.provider, baseUrl: n.baseUrl ?? (n.id === 'other' && p.id === 'other' ? k.baseUrl : ''), model: n.models[0] ?? '' }); models.forget('i:' + k.id); }}>
               {iPresets.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
             </select>
           </label>
           <label className="fld"><span className="k">Name · optional</span><input className="in" type="text" maxLength={40} placeholder="Work OpenAI, Spare fal…" value={k.label} onChange={(x) => editIKey(k.id, { label: x.target.value })} /></label>
         </div>
         <div className="eng-fields">
-          <label className="fld"><span className="k">API key</span><input className="in" type="password" autoComplete="off" placeholder={k.saved ? 'Saved · type to replace' : 'Paste key'} value={k.apiKey} onChange={(x) => editIKey(k.id, { apiKey: x.target.value })} /></label>
-          {p.id === 'other' && <label className="fld"><span className="k">Base URL</span><input className="in" type="url" placeholder="https://" value={k.baseUrl} onChange={(x) => editIKey(k.id, { baseUrl: x.target.value })} /></label>}
+          <label className="fld"><span className="k">API key</span><input className="in" type="password" autoComplete="off" placeholder={k.saved ? 'Saved · type to replace' : 'Paste key'} value={k.apiKey} onChange={(x) => { editIKey(k.id, { apiKey: x.target.value }); if (wasPasted(x)) listIKey({ ...k, apiKey: x.target.value }); }} /></label>
+          {p.id === 'other' && <label className="fld"><span className="k">Base URL</span><input className="in" type="url" placeholder="https://" value={k.baseUrl} onChange={(x) => { editIKey(k.id, { baseUrl: x.target.value }); models.forget('i:' + k.id); }} /></label>}
         </div>
         <div className="eng-fields">
           <label className="fld"><span className="k">{p.modelLabel ?? 'Model'}</span>
             {p.provider === 'ideogram'
               ? <select className="in" value={k.model.toUpperCase() || 'TURBO'} onChange={(x) => editIKey(k.id, { model: x.target.value })}>{p.models.map((m) => <option key={m} value={m}>{m[0] + m.slice(1).toLowerCase()}</option>)}</select>
-              : <><input className="in" type="text" list={`img-models-${k.id}`} placeholder={p.models[0] ? `Such as ${p.models[0]}` : 'As listed by the service'} value={k.model} onChange={(x) => editIKey(k.id, { model: x.target.value.trim() })} />
-                  <datalist id={`img-models-${k.id}`}>{p.models.map((m) => <option key={m} value={m} />)}</datalist></>}
+              : <ModelPick key={p.id} label="Model" value={k.model} onChange={(model) => editIKey(k.id, { model })} got={ml} ask={(again) => listIKey(k, again)} known={p.models} />}
           </label>
           {iTestBtn(v, !k.apiKey.trim() && !k.saved)}
           <button type="button" className={'bt' + (confirm === 'i:' + k.id ? ' danger' : '')} onClick={() => removeIKey(k)} onBlur={() => confirm === 'i:' + k.id && setConfirm('')}>{confirm === 'i:' + k.id ? 'Tap again to remove' : 'Remove'}</button>
         </div>
+        {ml?.err && <p className="hint vrow-warn" role="status">{ml.err}</p>}
         {iSample(v)}
         <p className="hint">{p.note}</p>
       </div>
@@ -1160,6 +1154,7 @@ export function Voice() {
   const [open, setOpen] = useState<VoiceSource | null>(null);
   const [sh, setSh] = useState({ baseUrl: '', voice: '', model: '', apiKey: '', accessId: '', accessSecret: '' });
   const shAsked = useRef('');
+  const models = useModels();
   const [lists, setLists] = useState<Record<string, { list: { id: string; name: string }[]; err: string; busy: boolean }>>({});
   const [note, setNote] = useState<Note>(null);
   const [busy, setBusy] = useState('');
@@ -1200,6 +1195,7 @@ export function Voice() {
   const listServer = async (again = false) => {
     if (!/^https:\/\/[^/]+\./i.test(sh.baseUrl.trim()) || !sh.accessId.trim() !== !sh.accessSecret.trim()) return;
     const { voice: _v, model: _m, ...at } = shBody(), asked = JSON.stringify(at);
+    void models.ask('sh', { for: 'voice', server: true, ...at }, again);
     if (!again && shAsked.current === asked) return;
     shAsked.current = asked;
     const show = (x: { list: { id: string; name: string }[]; err: string; busy: boolean }) => { if (shAsked.current === asked) setLists((m) => ({ ...m, 'self-hosted': x })); };
@@ -1210,6 +1206,10 @@ export function Voice() {
       if (shAsked.current === asked && r.first && !sh.voice.trim()) { setDirty((d) => ({ ...d, sh: true })); setSh((v) => (v.voice.trim() ? v : { ...v, voice: r.first })); }
     } catch (x: any) { show({ list: [], err: x.message, busy: false }); }
   };
+  // The models a speech key or server can use, listed by the service itself (see ModelPick).
+  const listVKey = (k: VoiceDraft, again = false) => void models.ask('v:' + k.id, { for: 'voice', id: k.saved ? k.id : undefined, own: presetInfo(k).id === 'other' || undefined, provider: k.provider, baseUrl: k.baseUrl, apiKey: k.apiKey || undefined }, again);
+  const listHKey = (k: HearDraft, again = false) => void models.ask('h:' + k.id, { for: 'hear', id: k.saved ? k.id : undefined, own: hearInfo(k).id === 'other' || undefined, provider: k.provider, baseUrl: k.baseUrl, apiKey: k.apiKey || undefined }, again);
+  const listHSelf = (again = false) => void models.ask('hself', { for: 'hear', server: true, baseUrl: hSelf.baseUrl, apiKey: hSelf.apiKey || undefined }, again);
   const editSh = (p: Partial<typeof sh>) => { setDirty((d) => ({ ...d, sh: true })); setSh({ ...sh, ...p }); };
   const editKey = (id: string, p: Partial<VoiceDraft>) => { setDirty((d) => ({ ...d, [id]: true })); setKeys(keys.map((k) => (k.id === id ? { ...k, ...p } : k))); };
   const keyOf = (v: VoiceSource) => keys.find((k) => `vkey:${k.id}` === v);
@@ -1381,11 +1381,12 @@ export function Voice() {
       </div>
     );
     if (v === 'self-hosted') return (
-      <div className="eng-fields col">
+      <div className="eng-fields col" onBlur={() => listHSelf()}>
         <div className="eng-fields">
-          <label className="fld"><span className="k">Server address</span><input className="in" type="url" placeholder="https://" value={hSelf.baseUrl} onChange={(x) => editHSelf({ baseUrl: x.target.value })} /></label>
-          <label className="fld"><span className="k">Model name · optional</span><input className="in" type="text" placeholder="whisper-1" value={hSelf.model} onChange={(x) => editHSelf({ model: x.target.value.trim() })} /></label>
+          <label className="fld"><span className="k">Server address</span><input className="in" type="url" placeholder="https://" value={hSelf.baseUrl} onChange={(x) => { editHSelf({ baseUrl: x.target.value }); models.forget('hself'); }} /></label>
+          <label className="fld"><span className="k">Model</span><ModelPick label="Model" value={hSelf.model} onChange={(model) => editHSelf({ model })} got={models.lists.hself} ask={listHSelf} auto="Default" /></label>
         </div>
+        {models.lists.hself?.err && <p className="hint vrow-warn" role="status">{models.lists.hself.err}</p>}
         <div className="eng-fields">
           <label className="fld"><span className="k">API key · optional</span><input className="in" type="password" autoComplete="off" placeholder={linked['self-hosted-hear'] ? 'Saved, or none · type to replace' : 'Only if your server asks for one'} value={hSelf.apiKey} onChange={(x) => editHSelf({ apiKey: x.target.value })} /></label>
           {testBtn(v, !hSelf.baseUrl.trim())}
@@ -1396,31 +1397,30 @@ export function Voice() {
     const k = hKeyOf(v);
     if (!k) return null;
     if (k.provided) return <p className="hint">Included with your plan: there’s no key to manage. Switch it off if you’d rather Niko didn’t use it.</p>;
-    const p = hearInfo(k);
+    const p = hearInfo(k), ml = models.lists['h:' + k.id];
     return (
-      <div className="eng-fields col">
+      <div className="eng-fields col" onBlur={() => listHKey(k)}>
         <div className="eng-fields">
           <label className="fld"><span className="k">Service</span>
-            <select className="in" value={p.id} onChange={(x) => { const n = HEAR_PROVIDERS.find((y) => y.id === x.target.value)!; editHKey(k.id, { provider: n.provider, baseUrl: n.baseUrl ?? (n.id === 'other' && p.id === 'other' ? k.baseUrl : ''), model: n.models?.[0] ?? '', region: '' }); }}>
+            <select className="in" value={p.id} onChange={(x) => { const n = HEAR_PROVIDERS.find((y) => y.id === x.target.value)!; editHKey(k.id, { provider: n.provider, baseUrl: n.baseUrl ?? (n.id === 'other' && p.id === 'other' ? k.baseUrl : ''), model: n.models?.[0] ?? '', region: '' }); models.forget('h:' + k.id); }}>
               {hPresets.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
             </select>
           </label>
           <label className="fld"><span className="k">Name · optional</span><input className="in" type="text" maxLength={40} placeholder="Work OpenAI, Spare Groq…" value={k.label} onChange={(x) => editHKey(k.id, { label: x.target.value })} /></label>
         </div>
         <div className="eng-fields">
-          <label className="fld"><span className="k">API key</span><input className="in" type="password" autoComplete="off" placeholder={k.saved ? 'Saved · type to replace' : 'Paste key'} value={k.apiKey} onChange={(x) => editHKey(k.id, { apiKey: x.target.value })} /></label>
+          <label className="fld"><span className="k">API key</span><input className="in" type="password" autoComplete="off" placeholder={k.saved ? 'Saved · type to replace' : 'Paste key'} value={k.apiKey} onChange={(x) => { editHKey(k.id, { apiKey: x.target.value }); if (wasPasted(x)) listHKey({ ...k, apiKey: x.target.value }); }} /></label>
           {k.provider === 'azure' && <label className="fld"><span className="k">Region</span><input className="in" type="text" placeholder="eastus, southeastasia…" value={k.region} onChange={(x) => editHKey(k.id, { region: x.target.value.trim().toLowerCase() })} /></label>}
-          {p.id === 'other' && <label className="fld"><span className="k">Base URL</span><input className="in" type="url" placeholder="https://" value={k.baseUrl} onChange={(x) => editHKey(k.id, { baseUrl: x.target.value })} /></label>}
+          {p.id === 'other' && <label className="fld"><span className="k">Base URL</span><input className="in" type="url" placeholder="https://" value={k.baseUrl} onChange={(x) => { editHKey(k.id, { baseUrl: x.target.value }); models.forget('h:' + k.id); }} /></label>}
         </div>
         <div className="eng-fields">
           {(p.models || p.id === 'other') && <label className="fld"><span className="k">Model</span>
-            {p.models
-              ? <select className="in" value={k.model} onChange={(x) => editHKey(k.id, { model: x.target.value })}>{p.models.map((m) => <option key={m} value={m}>{m}</option>)}</select>
-              : <input className="in" type="text" placeholder="As listed by the service" value={k.model} onChange={(x) => editHKey(k.id, { model: x.target.value })} />}
+            <ModelPick key={p.id} label="Model" value={k.model} onChange={(model) => editHKey(k.id, { model })} got={ml} ask={(again) => listHKey(k, again)} known={p.models} />
           </label>}
           {testBtn(v, !k.apiKey.trim() && !k.saved)}
           <button type="button" className={'bt' + (confirm === 'h:' + k.id ? ' danger' : '')} onClick={() => removeHKey(k)} onBlur={() => confirm === 'h:' + k.id && setConfirm('')}>{confirm === 'h:' + k.id ? 'Tap again to remove' : 'Remove'}</button>
         </div>
+        {ml?.err && <p className="hint vrow-warn" role="status">{ml.err}</p>}
         <p className="hint">{p.note}</p>
       </div>
     );
@@ -1456,21 +1456,21 @@ export function Voice() {
   const keySettings = (k: VoiceDraft) => {
     const p = presetInfo(k), ml = lists[k.id];
     const voices = ml?.list.length ? ml.list : p.voices ?? [];
-    const v: VoiceSource = `vkey:${k.id}`;
+    const v: VoiceSource = `vkey:${k.id}`, mm = models.lists['v:' + k.id];
     return (
-      <div className="eng-fields col">
+      <div className="eng-fields col" onBlur={() => listVKey(k)}>
         <div className="eng-fields">
           <label className="fld"><span className="k">Service</span>
-            <select className="in" value={p.id} onChange={(x) => { const n = VOICE_PROVIDERS.find((y) => y.id === x.target.value)!; editKey(k.id, { provider: n.provider, baseUrl: n.baseUrl ?? (n.id === 'other' && p.id === 'other' ? k.baseUrl : ''), voice: n.voices?.[0]?.id ?? '', model: n.models?.[0] ?? '', region: '' }); setLists((m) => ({ ...m, [k.id]: { list: [], err: '', busy: false } })); }}>
+            <select className="in" value={p.id} onChange={(x) => { const n = VOICE_PROVIDERS.find((y) => y.id === x.target.value)!; editKey(k.id, { provider: n.provider, baseUrl: n.baseUrl ?? (n.id === 'other' && p.id === 'other' ? k.baseUrl : ''), voice: n.voices?.[0]?.id ?? '', model: n.models?.[0] ?? '', region: '' }); setLists((m) => ({ ...m, [k.id]: { list: [], err: '', busy: false } })); models.forget('v:' + k.id); }}>
               {vPresets.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
             </select>
           </label>
           <label className="fld"><span className="k">Name · optional</span><input className="in" type="text" maxLength={40} placeholder="Work OpenAI, Spare Azure…" value={k.label} onChange={(x) => editKey(k.id, { label: x.target.value })} /></label>
         </div>
         <div className="eng-fields">
-          <label className="fld"><span className="k">API key</span><input className="in" type="password" autoComplete="off" placeholder={k.saved ? 'Saved · type to replace' : 'Paste key'} value={k.apiKey} onChange={(x) => editKey(k.id, { apiKey: x.target.value })} onBlur={() => k.apiKey.trim() && LISTS_VOICES.includes(k.provider) && (k.provider !== 'azure' || k.region) && listVoices(k)} /></label>
+          <label className="fld"><span className="k">API key</span><input className="in" type="password" autoComplete="off" placeholder={k.saved ? 'Saved · type to replace' : 'Paste key'} value={k.apiKey} onChange={(x) => { editKey(k.id, { apiKey: x.target.value }); if (wasPasted(x)) listVKey({ ...k, apiKey: x.target.value }); }} onBlur={() => k.apiKey.trim() && LISTS_VOICES.includes(k.provider) && (k.provider !== 'azure' || k.region) && listVoices(k)} /></label>
           {k.provider === 'azure' && <label className="fld"><span className="k">Region</span><input className="in" type="text" placeholder="eastus, southeastasia…" value={k.region} onChange={(x) => editKey(k.id, { region: x.target.value.trim().toLowerCase() })} /></label>}
-          {p.id === 'other' && <label className="fld"><span className="k">Base URL</span><input className="in" type="url" placeholder="https://api.groq.com/openai/v1" value={k.baseUrl} onChange={(x) => editKey(k.id, { baseUrl: x.target.value })} /></label>}
+          {p.id === 'other' && <label className="fld"><span className="k">Base URL</span><input className="in" type="url" placeholder="https://api.groq.com/openai/v1" value={k.baseUrl} onChange={(x) => { editKey(k.id, { baseUrl: x.target.value }); models.forget('v:' + k.id); }} /></label>}
         </div>
         <div className="eng-fields">
           <label className="fld"><span className="k">Voice</span>
@@ -1483,9 +1483,7 @@ export function Voice() {
               : <input className="in" type="text" placeholder={k.provider === 'openai' ? 'Voice name, such as alloy' : k.provider === 'fishaudio' ? 'Voice id from fish.audio, or empty for the default' : 'List voices, or type its id'} value={k.voice} onChange={(x) => editKey(k.id, { voice: x.target.value })} />}
           </label>
           {(p.models || p.id === 'other') && <label className="fld"><span className="k">Model</span>
-            {p.models
-              ? <select className="in" value={k.model} onChange={(x) => editKey(k.id, { model: x.target.value })}>{p.models.map((m) => <option key={m} value={m}>{m}</option>)}</select>
-              : <input className="in" type="text" placeholder="As listed by the service" value={k.model} onChange={(x) => editKey(k.id, { model: x.target.value })} />}
+            <ModelPick key={p.id} label="Model" value={k.model} onChange={(model) => editKey(k.id, { model })} got={mm} ask={(again) => listVKey(k, again)} known={p.models} />
           </label>}
           {LISTS_VOICES.includes(k.provider) && <button type="button" className="bt" onClick={() => listVoices(k)} disabled={!!ml?.busy || (!k.apiKey.trim() && !k.saved)}>{ml?.busy ? 'Listing…' : 'List voices'}</button>}
         </div>
@@ -1493,7 +1491,7 @@ export function Voice() {
           {previewBtn(v, !k.apiKey.trim() && !k.saved)}
           <button type="button" className={'bt' + (confirm === k.id ? ' danger' : '')} onClick={() => removeKey(k)} onBlur={() => confirm === k.id && setConfirm('')}>{confirm === k.id ? 'Tap again to remove' : 'Remove'}</button>
         </div>
-        {ml?.err && <p className="hint vrow-warn">{ml.err}</p>}
+        {(ml?.err || mm?.err) && <p className="hint vrow-warn" role="status">{ml?.err || mm?.err}</p>}
         <p className="hint">{p.note}</p>
       </div>
     );
@@ -1552,7 +1550,7 @@ export function Voice() {
     const sl = lists['self-hosted'];
     return (
       <div className="eng-fields col">
-        <label className="fld"><span className="k">Server address</span><input className="in" type="url" placeholder="https://voice.example.com/v1" value={sh.baseUrl} onChange={(x) => { editSh({ baseUrl: x.target.value }); shAsked.current = ''; setLists(({ 'self-hosted': _, ...m }) => m); }} onBlur={() => void listServer()} /></label>
+        <label className="fld"><span className="k">Server address</span><input className="in" type="url" placeholder="https://voice.example.com/v1" value={sh.baseUrl} onChange={(x) => { editSh({ baseUrl: x.target.value }); shAsked.current = ''; setLists(({ 'self-hosted': _, ...m }) => m); models.forget('sh'); }} onBlur={() => void listServer()} /></label>
         <div className="eng-fields">
           <label className="fld" style={{ flexGrow: 1.7 }}><span className="k">Voice</span>
             {sl?.list.length
@@ -1562,7 +1560,7 @@ export function Voice() {
                 </select>
               : <input className="in" type="text" placeholder={sl?.busy ? 'Getting the voices…' : 'Listed from your server, or type a name'} value={sh.voice} onChange={(x) => editSh({ voice: x.target.value })} />}
           </label>
-          <label className="fld"><span className="k">Model · optional</span><input className="in" type="text" placeholder="tts-1" value={sh.model} onChange={(x) => editSh({ model: x.target.value })} /></label>
+          <label className="fld"><span className="k">Model</span><ModelPick label="Model" value={sh.model} onChange={(model) => editSh({ model })} got={models.lists.sh} ask={() => void listServer()} auto="Default" /></label>
         </div>
         <div className="eng-fields">
           <label className="fld"><span className="k">API key · optional</span><input className="in" type="password" autoComplete="off" placeholder={linked['self-hosted-voice'] ? 'Saved · type to replace' : 'Only if your server asks for one'} value={sh.apiKey} onChange={(x) => editSh({ apiKey: x.target.value })} onBlur={() => void listServer()} /></label>

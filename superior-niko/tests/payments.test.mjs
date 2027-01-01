@@ -1046,6 +1046,8 @@ await ok('included services: the admin’s key is kept sealed, given through an 
   const member = new Browser();
   assert.equal((await member.post('/auth/sign-in', { email: 'nur@example.com', password: PW })).status, 200);
   assert.ok([401, 403].includes((await member.get('/admin/setup/keys')).status));
+  assert.ok([401, 403].includes((await member.post('/admin/setup/models', { for: 'brain', apiKey: 'k' })).status), 'listing models is for admins');
+  assert.equal((await admin.post('/admin/setup/models', { for: 'brain', baseUrl: 'https://10.0.0.1/v1', apiKey: 'k' })).status, 502, 'only public https');
 
   // Added once: checked with the service first, then kept sealed. Only the service, model and last 4 come back.
   aiCalls.length = 0;
