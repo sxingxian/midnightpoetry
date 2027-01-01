@@ -18,7 +18,18 @@ export const LINK: Record<string, string> = {
 };
 
 /** The apps that open inside Niko, by the address each is at. Each lets only this app show it (`frame-ancestors` there). */
-export const INSIDE: Record<string, string> = Object.fromEntries(Object.entries(LINK).map(([s, u]) => [s, new URL(u).origin]));
+export const INSIDE: Record<string, string> = {
+  ...Object.fromEntries(Object.entries(LINK).map(([s, u]) => [s, new URL(u).origin])),
+  zora: 'https://zoraapp.midnightpoetry.studio',
+  niko: 'https://nikoapp.midnightpoetry.studio',
+  irori: 'https://irori.midnightpoetry.studio',
+  metadosi: 'https://metadosi.midnightpoetry.studio',
+  sxingxian: 'https://sxingxian.com',
+};
+/** Those of them that are apps, not only pages to read: they may ask for the camera, the microphone and the like. */
+export const INSIDE_APPS = Object.values(INSIDE).filter((o) => o.endsWith('app.midnightpoetry.studio'));
+/** Whether an app opens inside Niko. Not one the studio calls "Coming soon": there is nothing at its address yet. */
+export const opensInside = (a: { slug: string; label: string }) => Object.hasOwn(INSIDE, a.slug) && a.label !== 'Coming soon';
 
 export const LOOK: Record<string, LookApp> = {
   astro: {
