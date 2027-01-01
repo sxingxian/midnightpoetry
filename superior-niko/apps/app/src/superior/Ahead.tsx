@@ -46,7 +46,7 @@ export function stepsFor(f: Facts, later: ReadonlySet<string>, stories: boolean,
   const a = f.facts && lookAhead(f.facts, f.now, later, stories), first = waiting.find((w) => !later.has(w.key));
   const x = f.facts?.noticed, saw = x && !later.has(x.key) ? x : undefined;
   const step: Step | null = saw ? { key: saw.key, text: saw.text, about: saw.draft && `You could write: “${saw.draft}”`, why: saw.why, label: saw.go.label, go: () => act(saw.go.do), own: saw.own } : a?.next ? { key: a.next.key, text: a.next.text, about: a.next.about, why: a.next.why, label: a.next.go.label, go: () => act(a.next!.go.do), own: a.next.own } : first ? { key: first.key, text: `${first.title}.`, about: first.about, why: first.why, label: 'Show me', go: first.go, own: !!first.own } : null;
-  return { hi: f.moved?.text ?? a?.hi ?? greeting, then: a?.then ?? [], own: !!a?.own, step, also: waiting.filter((w) => w.key !== step?.key).slice(0, 3) };
+  return { hi: f.moved?.text ?? (a && !/^Good (morning|afternoon|evening)\.$/.test(a.hi) ? a.hi : greeting), then: a?.then ?? [], own: !!a?.own, step, also: waiting.filter((w) => w.key !== step?.key).slice(0, 3) };
 }
 
 export function NextStep({ a, onLater }: { a: ReturnType<typeof stepsFor>; onLater: (key: string) => void }) {

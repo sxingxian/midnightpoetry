@@ -122,7 +122,7 @@ header>.sn-mark{width:38px;margin-right:10px;flex:none}
   main:not(.sn-home) .sn-slot { width: 230px; height: 190px; margin-left: auto; }
   @media (max-width: 960px) {
     main:not(.sn-home) .sn-side { position: relative; } main:not(.sn-home) .sn-slot { position: absolute; right: -14px; top: -8px; width: 128px; height: 128px; }
-    main:not(.sn-home):not(:has(.sn-chg, .sn-draw, .sn-drawn)) .sn-panel > :first-child { min-height: 108px; margin-right: 118px; align-content: center; }
+    main:not(.sn-home, .sn-inapp):not(:has(.sn-chg, .sn-draw, .sn-drawn)) .sn-panel > :first-child { min-height: 108px; margin-right: 118px; align-content: center; }
   }
   /* A page comes up from the deep as Niko bursts or lands. After light speed it waits until the dark lifts. */
   &.sn-jump .sn-view { animation-delay: .6s; } &.sn-jump .sn-panel { animation: sn-up .7s var(--out) .75s backwards; }
@@ -142,7 +142,7 @@ header>.sn-mark{width:38px;margin-right:10px;flex:none}
     main.sn-plain:not(:has(> .sn-side > .sn-panel > :not(#sn-said, .sn-extras:empty))) { .sn-panel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .sn-view > :first-child { min-height: 112px; margin: 0 118px 14px 0; align-content: center; } .sn-view > h2 { display: grid; } }
     main:not(.sn-home, .sn-alone) .sn-panel #sn-said { font-size: 19px; line-height: 1.38; }
     .sn-vh { gap: 13px; margin-bottom: 14px; flex-wrap: nowrap; } .sn-vh .sn-ico { width: 48px; height: 48px; border-radius: 15px; } .sn-vh h2, .sn-view > h2 { font-size: 28px; line-height: 1.14; text-wrap: balance; }
-    .sn-view .sn-big { font-size: 25px; line-height: 1.25; letter-spacing: -.015em; margin-bottom: 18px; } .sn-lead { margin-top: 0; } .sn-gap { margin-top: 24px; }
+    .sn-view .sn-big { font-size: 25px; line-height: 1.25; letter-spacing: -.015em; margin-bottom: 18px; } .sn-lead { margin-top: 6px; } .sn-gap { margin-top: 24px; }
     .sn-view :is(.sn-go2, .sn-stories > .sn-row) { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -22px 14px; padding: 4px 22px; .sn-b { flex: none; box-shadow: none; } .sn-b:not(.sn-p) { padding: 0 16px; font-weight: 400; } }
     .sn-reads { margin: 0; > p { margin-bottom: 16px; } }
     .sn-hint.sn-brief { display: flex; align-items: center; gap: 4px; margin: 0 0 6px; padding: 0 4px 0 6px; border-radius: 16px; background: none; box-shadow: none; line-height: 1.4; button { flex: none; min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; } }

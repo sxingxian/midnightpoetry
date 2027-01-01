@@ -9,7 +9,10 @@ let cache: { at: number; v: Partial<AccountLimits> } | null = null;
 /** The admin's default, read at most every 30 seconds per Worker instance. */
 export async function accountDefaults(db: Db, fresh = false): Promise<Partial<AccountLimits>> {
   if (!fresh && cache && Date.now() - cache.at < 30_000) return cache.v;
-  const row = (await db.select().from(appSettings).where(eq(appSettings.key, ACCOUNT_LIMITS_KEY)).limit(1).catch(() => []))[0];
+  // As in access.ts: a read that fails is never taken for "nothing is set".
+  const rows = await db.select().from(appSettings).where(eq(appSettings.key, ACCOUNT_LIMITS_KEY)).limit(1).catch((e: unknown) => { if (fresh || !cache) throw e; return null; });
+  if (!rows) return cache!.v;
+  const row = rows[0];
   cache = { at: Date.now(), v: cleanAccountLimits(row?.value) };
   return cache.v;
 }

@@ -10,7 +10,10 @@ export const AI_DEFAULT_KEY = 'ai-access';
 let cache: { at: number; v: Record<string, boolean> } | null = null;
 export async function aiDefaults(db: Db, fresh = false): Promise<Record<string, boolean>> {
   if (!fresh && cache && Date.now() - cache.at < 30_000) return cache.v;
-  const row = (await db.select().from(appSettings).where(eq(appSettings.key, AI_DEFAULT_KEY)).limit(1).catch(() => []))[0];
+  // A read that fails is never taken for "nothing is set": the last known default holds, or the request fails.
+  const rows = await db.select().from(appSettings).where(eq(appSettings.key, AI_DEFAULT_KEY)).limit(1).catch((e: unknown) => { if (fresh || !cache) throw e; return null; });
+  if (!rows) return cache!.v;
+  const row = rows[0];
   const v = cleanAiAccess(row?.value);
   cache = { at: Date.now(), v };
   return v;

@@ -40,9 +40,11 @@ const SETTINGS: [string, string, string][] = [['/appearance', 'Appearance', 'pal
 const OrbitCore = lazy(() => import('../superior/OrbitCore').then((m) => ({ default: m.OrbitCore })));
 
 export function SettingsLayout() {
-  const { me, refreshMe, mode } = useNiko();
+  const { me, refreshMe, mode, label, line, reply, wakeNote } = useNiko();
   const nav = useNavigate();
   const { pathname } = useLocation();
+  // Settings have no ask bar, so what Niko hears and does (or why it can't hear its name) is said at the foot of the page.
+  const says = mode !== 'idle' ? ((mode === 'speaking' || label === 'Any follow-up?') && reply) || line : pathname === '/voice' ? wakeNote : null;
   // Signing out loads the page again, so nothing this account had on screen or in memory stays for the next person.
   const signOut = async () => { await api('/auth/sign-out', { method: 'POST' }).catch(() => undefined); await voiceForgetAll().catch(() => undefined); leaveAccount(appUrl('/sign-in')); };
   // Each settings page opens at its top (the browser would otherwise keep the scroll of the page before), and on a
@@ -70,6 +72,7 @@ export function SettingsLayout() {
         </div>
       </aside>
       <main key={pathname} className="set-main"><Outlet /></main>
+      {says && <p className="set-says" role="status">{says}</p>}
     </div>
   );
 }

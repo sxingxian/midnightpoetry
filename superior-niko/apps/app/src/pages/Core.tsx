@@ -1121,7 +1121,7 @@ export function Workspace() {
           {SUPERIOR ? <Suspense><OrbitCore mode={n.mode} /></Suspense> : <ParticleCore size="86.8%" mode={n.mode} particles={1000} spot="ws" ring design={n.me?.design} />}
           {counting && <div className="num" role="status">{send.left}</div>}
         </div>
-        <div className="status"><span className="k accent" role="status">{n.label}</span><span>{n.line}</span></div>
+        <div className="status"><span className="k accent" role="status">{n.label}</span><span>{(n.mode === 'idle' && n.wakeNote) || n.line}</span></div>
         <ResumeRow />
         <div className="ws-mic">
           <MicButton live={n.mode === 'listening'} label="Talk to Niko" />
