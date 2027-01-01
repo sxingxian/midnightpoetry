@@ -11,7 +11,7 @@ import { hashPassword, verifyPassword } from '../lib/password';
 import { sendEmail } from '../lib/email';
 import { accessFor, paymentSettings } from '../billing';
 import { eventDetail, mailDetail, noteDetail } from '../details';
-import { type AgentMsg, BrainFail, brainKeys, defaultLabel, keyInfo, listModels, loadKeys, NOT_CHAT, saveKeys, testEntry, think } from '../brains';
+import { type AgentMsg, BrainFail, brainKeys, defaultLabel, keyInfo, listModels, listProblem, loadKeys, NOT_CHAT, saveKeys, testEntry, think } from '../brains';
 import { AGENT_RULE, runAgent, ToolProblem, type AgentTool } from '../agent';
 import { mcp } from './mcp';
 import { mcpTools } from '../mcpTools';
@@ -47,7 +47,7 @@ import { noteUnsure } from '../studyUnsure';
 import { forgetLearnedInNiko } from '../knLearnOff';
 import { cleanStopsNear, nearBlock, stopsNear } from '../transitNear';
 import { diffGlance, limitsFor } from '../glance';
-import { Declined, defaultImageLabel, serverKey, IMAGE_PROVIDERS_LIST, imageKeyInfo, imageKeyProblem, imageKeys, loadImageKeys, MAX_PROMPT, paint, saveImageKeys, type ImageKey, imageKeyFrom } from '../images';
+import { Declined, withV1, defaultImageLabel, serverKey, IMAGE_PROVIDERS_LIST, imageKeyInfo, imageKeyProblem, imageKeys, loadImageKeys, MAX_PROMPT, paint, saveImageKeys, type ImageKey, imageKeyFrom } from '../images';
 import { accessProblem, defaultVoiceLabel, Gone, listVoices, loadVoiceKeys, voiceKeys, noteVoice, saveVoiceKeys, serverVoices, speakWithKey, voiceKeyInfo, voiceKeyProblem, type VoiceKey, voiceKeyFrom } from '../voices';
 import { calendarIdLink, calendarsOf, calendarsSecret, cleanCalName, icalCheckOne, newCalId, normalizeLink, shownCalendars, type Cal } from '../calendarlink';
 import { accountLimitsFor } from '../limits';
@@ -1007,7 +1007,7 @@ app.post('/engine/keys', async (c) => {
   const keys = await loadKeys(c.env, db, u.id);
   const baseUrl = clip(b.baseUrl, 500), model = clip(b.model, 200), apiKey = clip(b.apiKey, 4000), label = clip(b.label, 40);
   if (!publicHttpsUrl(baseUrl)) return c.json({ error: 'The base URL must be a public https address.' }, 400);
-  if (!model) return c.json({ error: 'Add the model name, as your provider lists it.' }, 400);
+  if (!model) return c.json({ error: 'Choose a model for this key.' }, 400);
   const prior = typeof b.id === 'string' ? keys.find((k) => k.id === b.id) : undefined;
   if (b.id && !prior) return c.json({ error: 'That key is no longer saved.' }, 404);
   if (!prior && !apiKey) return c.json({ error: 'Paste the API key.' }, 400);
@@ -1040,23 +1040,41 @@ app.delete('/engine/keys/:id', async (c) => {
   return c.json({ ok: true });
 });
 
-// The chat models a key can use, for the Engine screen's model list. A saved key is used only with its own address.
+// The models a key or the person's own server can use, for every model list. What is saved is used only with its own service and address.
+const OWN_SERVERS = { brain: ['self-hosted-ai', 'self-hosted-ai'], image: ['self-hosted-image', 'img:self-hosted'], hear: ['self-hosted-hear', 'h:self-hosted'], voice: ['self-hosted-voice', 'v:self-hosted'] } as const;
 app.post('/engine/models', async (c) => {
-  const u = c.get('user');
-  if (await tooMany(c, 'models:' + u.id, 30, 15)) return c.json({ error: 'Too many lookups just now. Try again in a few minutes.' }, 429);
-  const b = await c.req.json<{ id?: string; baseUrl?: string; apiKey?: string }>().catch(() => ({} as any));
-  const baseUrl = clip(b.baseUrl, 500);
-  let apiKey = clip(b.apiKey, 4000);
-  if (!apiKey && typeof b.id === 'string') {
-    const k = (await loadKeys(c.env, c.get('db'), u.id)).find((x) => x.id === b.id);
-    if (k && sameOrigin(k.baseUrl, baseUrl)) apiKey = k.apiKey;
-  }
-  if (!apiKey) return c.json({ error: 'Paste the API key to list its models.' }, 400);
-  try { return c.json({ models: await listModels({ baseUrl, apiKey }) }); }
-  catch (e) {
-    const f = e instanceof BrainFail ? e : null;
-    return c.json({ error: f?.why === 'refused' ? `It refused the key${f.detail ? `: ${f.detail}` : '.'}` : `The model list could not be read${f?.detail ? `: ${f.detail}` : '.'}` }, 502);
-  }
+  const u = c.get('user'), db = c.get('db');
+  if (await tooMany(c, 'models:' + u.id, 60, 15)) return c.json({ error: 'Too many lookups just now. Try again in a few minutes.' }, 429);
+  const b = await c.req.json<Record<string, unknown>>().catch(() => ({} as Record<string, unknown>));
+  const use = (['image', 'hear', 'voice', 'search'] as const).find((x) => x === b.for) ?? 'brain', id = typeof b.id === 'string' ? b.id : '';
+  const typed = { provider: clip(b.provider, 20) || 'openai', baseUrl: clip(b.baseUrl, 500), apiKey: clip(b.apiKey, 4000) };
+  // Knowledge's search uses an AI key or the model server as saved on the Engine screen, never the admin's.
+  const server = use === 'search' ? id === 'self-hosted-ai' : b.server === true;
+  try {
+    if (server) {
+      const [conn, option] = OWN_SERVERS[use === 'search' ? 'brain' : use];
+      if (!aiAllowed(await offFor(db, u), option)) return c.json({ error: NOT_ON_ACCOUNT }, 403);
+      const saved = (await credentials(c.env, db, u.id, conn).catch(() => null)) as Record<string, string> | null;
+      const baseUrl = (use !== 'search' && typed.baseUrl) || saved?.baseUrl || '';
+      if (!publicHttpsUrl(baseUrl)) return c.json({ error: 'The server address must be a public https address.' }, 400);
+      const secret = (k: 'apiKey' | 'accessId' | 'accessSecret') => (use !== 'search' && clip(b[k], 4000)) || (saved && sameOrigin(saved.baseUrl ?? '', baseUrl) ? saved[k] ?? '' : '');
+      const [accessId, accessSecret] = use === 'voice' ? [secret('accessId'), secret('accessSecret')] : ['', ''], problem = accessProblem(accessId, accessSecret);
+      if (problem) return c.json({ error: problem }, 400);
+      return c.json({ models: await listModels({ baseUrl: use === 'brain' || use === 'search' ? baseUrl : withV1(baseUrl), apiKey: secret('apiKey'), headers: accessId ? { 'cf-access-client-id': accessId, 'cf-access-client-secret': accessSecret } : {} }, use, true) });
+    }
+    let { baseUrl, apiKey } = typed;
+    if (use === 'search') {
+      const k = (await loadKeys(c.env, db, u.id)).find((x) => `key:${x.id}` === id);
+      baseUrl = k?.baseUrl ?? ''; apiKey = k?.apiKey ?? '';
+    } else if (!apiKey && id) {
+      if (use === 'brain') { const k = (await loadKeys(c.env, db, u.id)).find((x) => x.id === id); apiKey = k && sameOrigin(k.baseUrl, baseUrl) ? k.apiKey : ''; }
+      else if (use === 'image') apiKey = savedImageKey((await loadImageKeys(c.env, db, u.id)).find((x) => x.id === id), typed);
+      else if (use === 'hear') apiKey = savedHearKey((await loadHearKeys(c.env, db, u.id)).find((x) => x.id === id), typed);
+      else apiKey = savedFor((await loadVoiceKeys(c.env, db, u.id)).find((x) => x.id === id), typed);
+    }
+    if (!apiKey) return c.json({ error: 'Paste the API key to list its models.' }, 400);
+    return c.json({ models: await listModels({ provider: typed.provider, baseUrl, apiKey }, use, use !== 'brain' && use !== 'search' && b.own === true) });
+  } catch (e) { return c.json({ error: listProblem(e, server ? 'the request' : 'the key') }, 502); }
 });
 
 // "Test connection" sends one short prompt to one brain, with what is saved.

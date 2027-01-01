@@ -1318,6 +1318,12 @@ await ok('your voice server behind Cloudflare Access: the service token is sent 
     // Listing the voices follows the same rule: what is saved only goes to the saved address.
     assert.equal((await mei.post('/voice/server/voices', {})).status, 200); assert.equal((await mei.post('/voice/server/voices', { baseUrl: 'https://other.example.org/v1' })).status, 200);
     assert.equal((await new Browser().post('/voice/server/voices', {})).status, 401);
+    // So does listing its models.
+    sent.length = 4; globalThis.fetch = async (url, init) => { if (!/example\.(com|org)\/v1\/models/.test(String(url))) return real(url, init); sent.push([String(url), init.headers['cf-access-client-id'], init.headers['cf-access-client-secret']]); return Response.json({ data: [{ id: 'kokoro' }] }); };
+    assert.deepEqual((await mei.post('/engine/models', { for: 'voice', server: true })).data, { models: ['kokoro'] });
+    assert.equal((await mei.post('/engine/models', { for: 'voice', server: true, baseUrl: 'https://other.example.org' })).status, 200);
+    assert.equal((await new Browser().post('/engine/models', { for: 'voice', server: true })).status, 401);
+    assert.deepEqual(sent.splice(4), [['https://voice.example.com/v1/models', 'svc-id.access', 'svc-secret-1'], ['https://other.example.org/v1/models', undefined, undefined]]);
   } finally { globalThis.fetch = real; }
   assert.deepEqual(sent, [['https://voice.example.com/v1/audio/speech', 'svc-id.access', 'svc-secret-1'], ['https://other.example.org/v1/audio/speech', undefined, undefined], ['https://voice.example.com/v1/audio/voices', 'svc-id.access', 'svc-secret-1'], ['https://other.example.org/v1/audio/voices', undefined, undefined]]);
   assert.equal((await mei.post(at, { ...one, baseUrl: 'https://new.example.com/v1' })).status, 200); assert.deepEqual(await kept(), ['', '']); assert.equal(await shown(), false);
