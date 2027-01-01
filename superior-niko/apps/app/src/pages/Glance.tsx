@@ -244,6 +244,10 @@ export function GlanceStack({ wide }: { wide: boolean }) {
   };
   useEffect(() => () => cancelAnimationFrame(drawing.current), []);
 
+  // Superior Niko wakes for it (awake.tsx).
+  const newest = cards[cards.length - 1]?.it.key;
+  useEffect(() => { if (newest) window.dispatchEvent(new Event('niko:new')); }, [newest]);
+
   if (!enabled) return null;
   const now = Date.now(), waiting = queue.current.length;
   return <>

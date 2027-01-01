@@ -36,7 +36,7 @@ export default function Standby({ on, look, hint, news, onGone }: { on: boolean;
   // Nothing stays lit in exactly one place all night.
   const m = now.getMinutes(), nudge = { translate: `${(m % 5) * 3 - 6}px ${(m % 7) * 2 - 6}px` };
   return (
-    <div className={'sn-rest' + (on ? ' on' : '') + (lift ? ' lift' : '')} data-look={look} aria-hidden="true">
+    <div className={'sn-rest' + (on ? ' on' : '') + (lift ? ' lift' : '')} data-look={look} aria-hidden="true" onMouseDown={(e) => e.preventDefault() /* the code field it opens keeps the keys */}>
       <canvas ref={canvas} />
       <span className="sn-rest-mark" style={nudge}><Mark /></span>
       <div className="sn-rest-at"><div style={nudge}><time>{clock(now)}</time><p>{now.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}</p><div className={'sn-rest-news' + (news ? ' on' : '')}><p>{news}</p></div></div></div>
