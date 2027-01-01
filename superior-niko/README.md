@@ -24,7 +24,7 @@ goes to and from Home at light speed, and between pages it bursts and closes up 
 Niko is and when; `fx.js` draws the light over the page, only while something moves. With reduced motion on, or without WebGL, Niko is simply in its place.
 
 **At rest.** In full screen (or opened from the Home Screen), a minute with nothing going on sends Niko to sleep; "go to sleep" or "stand by" does it from Home and its pages,
-full screen or not. Locking (Settings → Account → Screen lock) does too, in any window: standby is the locked screen, a tap asks for the code, and a new item the person lets show there wakes it. Settings → Appearance → Standby chooses how: Afloat (the start), Eclipse or Drift, saved to the account. It shows the time, and one line if the next
+full screen or not. Locking (Settings → Account → Screen lock) does too, in any window: standby is the locked screen, also when Niko is opened locked, a tap or key (not the mouse moving) asks for the code, and a new item the person lets show there wakes it. Settings → Appearance → Standby chooses how: Afloat (the start), Eclipse or Drift, saved to the account. It shows the time, and one line if the next
 step on Home changes meanwhile (never while locked). Over an answer, a map, an open app or the live bots the screen only dims, as in Niko. `apps/app/src/awake.tsx`
 decides when, `superior/Standby.tsx` is the screen, and `superior/rest.js` draws it at about 30 pictures a second; the orbit underneath stops meanwhile.
 
