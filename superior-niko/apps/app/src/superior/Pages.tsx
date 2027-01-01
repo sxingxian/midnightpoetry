@@ -2,7 +2,8 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '@niko/ui';
-import { LOOK } from '@niko/shared';
+import { INSIDE, LOOK } from '@niko/shared';
+import { AppLink } from './Bots';
 import { Stories } from './Stories';
 import { line, Logo, Orb, Rows, usePhone, useShared, type App } from './Frame';
 
@@ -30,7 +31,7 @@ export function Apps() {
     <View title="Your apps">
       {ready && !on.length && <p className="sn-m sn-lead">{apps.length ? 'All apps are switched off. Turn them on in Access.' : 'No apps to show right now. Check again in a few minutes.'}</p>}
       <div className="sn-apps">{groups.map(([k, name]) => { const list = on.filter((a) => a.group === k); return list.length ? (
-        <section key={k}><h3>{name}</h3>{list.map((a) => <button key={a.slug} onClick={() => open(a)}><Logo app={a} /><span>{a.name}<small>{a.kind}</small></span></button>)}</section>
+        <section key={k}><h3>{name}</h3>{list.map((a) => <div key={a.slug} className="sn-app"><button onClick={() => open(a)}><Logo app={a} /><span>{a.name}<small>{a.kind}</small></span></button>{INSIDE[a.slug] && <Link className="sn-ib" to={`/apps/${a.slug}`} aria-label={`About ${a.name}, and what Niko may do there`}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 7.6v.1" /></svg></Link>}</div>)}</section>
       ) : null; })}</div>
     </View>
   );
@@ -68,10 +69,11 @@ function Reads({ app: a }: { app: App }) {
 const Never = ({ items }: { items: string[] }) => <><h3 className="sn-gap">Never</h3><ul className="sn-m sn-how sn-nev">{items.map((x) => <li key={x}>{x}</li>)}</ul></>;
 const AiNote = ({ name }: { name: string }) => <p className="sn-m sn-s">AI doesn’t see what {name} sends back unless you allow it in <Link to="/connections">Settings, Connections</Link>.</p>;
 
-/** The look-only apps (LOOK): a code made there and typed here, and the few things Niko may then ask. */
+/** Another way to do the same, closed under its name. */
+/** The look-only apps (LOOK): allowed on the app's own page here, or with a code made there, and the few things Niko may then ask. */
 function Look({ app: a }: { app: App }) {
   const { reload, tell } = useShared();
-  const k = LOOK[a.slug]!, linked = a.reads!.linked;
+  const k = LOOK[a.slug]!, linked = a.reads!.linked, zorix = a.slug === 'zorix';
   const [code, setCode] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -79,11 +81,13 @@ function Look({ app: a }: { app: App }) {
   return (
     <section className="sn-reads" aria-label={`What Niko may see in ${k.name}`}>
       <p className="sn-m" role="status"><b>{linked ? 'Linked.' : 'Not linked yet.'}</b> {linked ? `${k.soon ? 'When you ask, and on Home when something is waiting' : 'Only when you ask'}. Try “${k.example}”` : `Niko can open ${k.name}, but can’t see inside.`}</p>
-      {!linked && <>
-        <div className="sn-row"><a className="sn-b sn-p" href={new URL(`${k.open}#superior-niko`, a.url).href} target="_blank" rel="noopener noreferrer">Open {k.name} and make a code</a></div>
+      {zorix && linked && <div className="sn-row"><Link className="sn-b sn-p" to="/bots">Watch your bots</Link></div>}
+      {!(linked && (!zorix || a.reads!.changes)) && <AppLink key={String(linked)} slug={a.slug} name={k.name} first={!linked} label={linked ? 'Let Niko give your bots work' : `Link ${k.name}`} onCode={(key) => void act('POST', zorix ? 'Zorix is linked. Say “show me my bots” any time.' : `${k.name} is linked. Try asking: ${k.example}`, { key })} />}
+      {!linked && <details className="sn-fold"><summary>Use a code instead</summary><div>
+        <div className="sn-row"><a className="sn-b" href={new URL(`${k.open}#superior-niko`, a.url).href} target="_blank" rel="noopener noreferrer">Open {k.name} and make a code</a></div>
         <p className="sn-m sn-s">Then type the code here. It works once, for ten minutes.{k.tip && ` ${k.tip}`}{a.slug === 'zorix' && ' Switch on “lets it give work to my bots” there first if you want Niko to do that too.'}</p>
         <form className="sn-link" onSubmit={(e) => { e.preventDefault(); void act('POST', `${k.name} is linked. Try asking: ${k.example}`, { key: code }); }}><input aria-label={`Code from ${k.name}`} value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={9} placeholder={`Code from ${k.name}`} /><button className="sn-b sn-p" disabled={busy || code.replace(/[^A-Z0-9]/g, '').length !== 8}>Link</button></form>
-      </>}
+      </div></details>}
       {err && <p className="err" role="alert">{err}</p>}
       <Fold title="What Niko may see" short={linked ? `Your link with ${k.name}` : undefined} open={!linked}>
       <Rows items={[...k.asks.map((x): [string, string, string] => [x.label, x.note, x.private ? 'Private' : 'Look']), ...(a.slug === 'zorix' && a.reads!.changes ? [['Give your bots a task', 'Up to 12 a day. Any post they make waits for your OK in Zorix', 'When you ask'] as [string, string, string]] : []), ...(k.next?.draw ? [['Draw today’s card', 'It goes in your journal', 'When you tap one'] as [string, string, string]] : [])]} />
@@ -92,7 +96,7 @@ function Look({ app: a }: { app: App }) {
         <p className="sn-m sn-s">Niko always shows them to you. May its AI read them too, to explain them and join them up with your other apps?</p>
         <Levels label={`Private things from ${k.name}`} value={a.reads!.privateAi ? 'yes' : 'no'} disabled={busy} options={[['no', 'Just show me'], ['yes', 'The AI may read them']] as ['no' | 'yes', string][]} onChange={(v) => void act('PUT', v === 'yes' ? `The AI may read private things from ${k.name} now.` : `The AI doesn’t read private things from ${k.name} now.`, { privateAi: v === 'yes' })} />
       </>}
-      {linked && a.slug === 'zorix' && !a.reads!.changes && <p className="sn-m sn-s">Niko can also give your bots work, such as “ask my bots for three launch ideas”. To allow it, end the link here first, then make a new code in Zorix with that switched on.</p>}
+      {linked && a.slug === 'zorix' && !a.reads!.changes && <p className="sn-m sn-s">Niko can also give your bots work, such as “ask my bots for three launch ideas”, once you allow it with the button above.</p>}
       <Never items={[...k.never, k.next?.draw ? 'Changing or deleting anything, or paying' : a.slug === 'zorix' ? 'Changing settings or deleting anything' : 'Changing, sending or paying anything']} />
       <AiNote name={k.name} />
       {linked && <div className="sn-row"><button className="sn-b" disabled={busy} onClick={() => void act('DELETE', `${k.name} is unlinked. What it told me is gone from our conversation.`)}>End the link</button></div>}
@@ -101,7 +105,7 @@ function Look({ app: a }: { app: App }) {
   );
 }
 
-/** Zia: a code made there and typed here. What it may do is chosen here, and is never more than Zia's own token allows. */
+/** Zia: allowed on its own page here, or with a code made there. What it may do is chosen here, and is never more than Zia's own token allows. */
 function Zia({ app: a }: { app: App }) {
   const { reload, tell } = useShared();
   const r = a.reads!;
@@ -115,10 +119,11 @@ function Zia({ app: a }: { app: App }) {
   return (
     <section className="sn-reads" aria-label="What Niko may do in Zia">
       <p className="sn-m" role="status"><b>{r.linked ? 'Linked.' : 'Not linked yet.'}</b> {r.linked ? 'Only when you ask. Niko never checks on your family by itself.' : 'Niko can open Zia, but can’t see inside.'}</p>
-      {!r.linked && <>
+      {!r.linked && <><AppLink slug="zia" name="Zia" first label="Link Zia" onCode={(key) => void act('POST', 'Zia is linked. Ask me who’s home.', { key, changes: change })} />
+      <details className="sn-fold"><summary>Use a code instead</summary><div>
         <ol className="sn-m sn-how"><li>In Zia, open your account, then Superior Niko.</li><li>Tap “Make a code” and type it here. It works once, for ten minutes.</li></ol>
         <form className="sn-link" onSubmit={(e) => { e.preventDefault(); void act('POST', 'Zia is linked. Ask me who’s home.', { key: code, changes: change }); }}><input aria-label="Code from Zia" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={9} placeholder="Code from Zia" /><button className="sn-b sn-p" disabled={busy || code.replace(/[^A-Z0-9]/g, '').length !== 8}>Link</button></form>
-      </>}
+      </div></details></>}
       {err && <p className="err" role="alert">{err}</p>}
       <Fold title="What Niko may do" short={r.linked ? 'Your link with Zia' : undefined} open={!r.linked}>
       <Levels label="What Niko may do in Zia" value={change ? 'change' : 'look'} disabled={busy} options={[['look', 'Look'], ['change', 'Look, and ask first']] as ['look' | 'change', string][]} onChange={pick} />
@@ -178,11 +183,11 @@ export function AppPage() {
   // Retired, switched off or never existed: back to the list.
   if (!a) return ready ? <Navigate to="/apps" replace /> : <div className="sn-view" />;
   const opened = () => void api(`/superior/opened/${a.slug}`, { method: 'POST' }).catch(() => undefined);
-  const go = (label: string, url: string, first = false) => <a key={label} className={'sn-b' + (first ? ' sn-p' : '')} href={url} target="_blank" rel="noopener noreferrer" onClick={opened}>{label}</a>;
-  const at = (s: { path: string }) => new URL(s.path, a.url).href, full = go('Open full app', a.url);
+  const go = (label: string, url: string, first = false) => INSIDE[a.slug] ? <Link key={label} className={'sn-b' + (first ? ' sn-p' : '')} to={`/open/${a.slug}${url === a.url ? '' : `?to=${a.screens.find((s) => at(s) === url)?.key ?? ''}`}`}>{label}</Link> : <a key={label} className={'sn-b' + (first ? ' sn-p' : '')} href={url} target="_blank" rel="noopener noreferrer" onClick={opened}>{label}</a>;
+  const at = (s: { path: string }) => new URL(s.path, a.url).href, full = go(`Open ${a.name}`, a.url);
   // The screen Niko was asked for takes the top button, ready to press.
   const want = a.screens.find((s) => s.key === q.get('to')), rest = a.screens.filter((s) => s !== want);
-  const top = want ? go(`Open ${want.label[0]!.toLowerCase()}${want.label.slice(1)}`, at(want), true) : go('Open full app', a.url, phone);
+  const top = want ? go(`Open ${want.label[0]!.toLowerCase()}${want.label.slice(1)}`, at(want), true) : go(`Open ${a.name}`, a.url, true);
   const screens = <nav className="sn-row sn-go2" aria-label={`Screens in ${a.name}`}>{phone && top}{rest.map((s) => go(s.label, at(s)))}{want && full}</nav>;
   const facts = <Rows items={[...a.facts.map((f) => [f.label, f.value] as [string, string]), ['Address', new URL(a.url).hostname]]} />;
   return (
