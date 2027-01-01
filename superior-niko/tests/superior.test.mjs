@@ -1315,8 +1315,11 @@ await ok('your voice server behind Cloudflare Access: the service token is sent 
   try {
     assert.equal((await mei.post('/voice/tts', { text: 'Hi', source: 'self-hosted' })).status, 200);
     assert.equal((await mei.post('/voice/tts', { text: 'Hi', source: 'self-hosted', preview: true, baseUrl: 'https://other.example.org/v1' })).status, 200);
+    // Listing the voices follows the same rule: what is saved only goes to the saved address.
+    assert.equal((await mei.post('/voice/server/voices', {})).status, 200); assert.equal((await mei.post('/voice/server/voices', { baseUrl: 'https://other.example.org/v1' })).status, 200);
+    assert.equal((await new Browser().post('/voice/server/voices', {})).status, 401);
   } finally { globalThis.fetch = real; }
-  assert.deepEqual(sent, [['https://voice.example.com/v1/audio/speech', 'svc-id.access', 'svc-secret-1'], ['https://other.example.org/v1/audio/speech', undefined, undefined]]);
+  assert.deepEqual(sent, [['https://voice.example.com/v1/audio/speech', 'svc-id.access', 'svc-secret-1'], ['https://other.example.org/v1/audio/speech', undefined, undefined], ['https://voice.example.com/v1/audio/voices', 'svc-id.access', 'svc-secret-1'], ['https://other.example.org/v1/audio/voices', undefined, undefined]]);
   assert.equal((await mei.post(at, { ...one, baseUrl: 'https://new.example.com/v1' })).status, 200); assert.deepEqual(await kept(), ['', '']); assert.equal(await shown(), false);
   await mei.del(at);
 });

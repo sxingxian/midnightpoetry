@@ -109,10 +109,18 @@ async function call(url: string, init: RequestInit): Promise<Response> {
   }
 }
 
-async function audioOf(res: Response): Promise<{ bytes: Uint8Array; type: string }> {
+/** Where an OpenAI-compatible server keeps its speech endpoints: …/v1/audio, whichever way its address was typed. */
+const audioRoot = (baseUrl: string) => { const root = publicHttpsUrl(baseUrl)!.toString().replace(/\/+$/, '').replace(/\/audio\/speech$/, ''); return /\/v1$/.test(root) ? `${root}/audio` : `${root}/v1/audio`; };
+const accessHeaders = (k: VoiceKey): Record<string, string> => (k.accessId && k.accessSecret ? { 'cf-access-client-id': k.accessId, 'cf-access-client-secret': k.accessSecret } : {});
+
+/** Only an answer that worked: a redirect (also Cloudflare Access's sign-in page) and an error are turned into why. */
+async function worked(res: Response): Promise<void> {
   if (res.status >= 300 && res.status < 400 && /^https:\/\/[^/]+\.cloudflareaccess\.com\//i.test(res.headers.get('location') ?? '')) throw accessStopped();
   if (res.status >= 300 && res.status < 400) throw new BrainFail('redirect', 'refused', 30 * MIN, 'It tried to redirect the request. Use its final https address.');
   if (!res.ok) throw await fail(res);
+}
+async function audioOf(res: Response): Promise<{ bytes: Uint8Array; type: string }> {
+  await worked(res);
   const type = res.headers.get('content-type') ?? '';
   const bytes = new Uint8Array(await res.arrayBuffer());
   if (bytes.length > TTS_MAX_BYTES) throw new BrainFail('too big', 'down', MIN, 'It sent back more audio than expected.');
@@ -137,9 +145,7 @@ export async function speakWithKey(k: VoiceKey, text: string, signal?: AbortSign
   const problem = voiceKeyProblem(k);
   if (problem) throw new BrainFail('settings', 'refused', 30 * MIN, problem);
   if (k.provider === 'openai') {
-    const root = publicHttpsUrl(k.baseUrl)!.toString().replace(/\/+$/, '');
-    const url = /\/audio\/speech$/.test(root) ? root : /\/v1$/.test(root) ? `${root}/audio/speech` : `${root}/v1/audio/speech`;
-    return audioOf(await call(url, { signal, method: 'POST', headers: { authorization: `Bearer ${k.apiKey}`, 'content-type': 'application/json', accept: 'audio/mpeg', ...(k.accessId && k.accessSecret ? { 'cf-access-client-id': k.accessId, 'cf-access-client-secret': k.accessSecret } : {}) },
+    return audioOf(await call(`${audioRoot(k.baseUrl)}/speech`, { signal, method: 'POST', headers: { authorization: `Bearer ${k.apiKey}`, 'content-type': 'application/json', accept: 'audio/mpeg', ...accessHeaders(k) },
       body: JSON.stringify({ model: k.model || 'gpt-4o-mini-tts', voice: k.voice || 'alloy', input: text, response_format: 'mp3' }) }));
   }
   if (k.provider === 'elevenlabs') {
@@ -216,4 +222,30 @@ export async function noteVoice(db: Db, user: { id: string; engine: unknown }, e
   const mine = f ? book.failed(entry, f) : (book.worked(entry), null);
   await book.save();
   return mine ? { until: mine.until, why: mine.why } : null;
+}
+
+// ---------------------------------------------------------------- the person's own voice server
+const KOKORO_FROM: Record<string, string> = { a: 'American', b: 'British', e: 'Spanish', f: 'French', h: 'Hindi', i: 'Italian', j: 'Japanese', p: 'Brazilian', z: 'Chinese' };
+/** Kokoro names a voice by where it is from, then f or m: "af_nicole" is shown as "Nicole · American woman". */
+const kokoroName = (id: string) => { const m = /^([abefhijpz])([fm])_([a-z])([a-z0-9]*)$/.exec(id); return m ? `${m[3]!.toUpperCase()}${m[4]} · ${KOKORO_FROM[m[1]!]} ${m[2] === 'f' ? 'woman' : 'man'}` : id; };
+const MAX_LIST = 1024 * 1024;
+/** The voices on the person's own server (Kokoro-FastAPI and others answer at /v1/audio/voices), English ones first, and the
+ *  one it uses by itself. Empty when the server has no such list: the person then types a name. */
+export async function serverVoices(k: VoiceKey): Promise<{ voices: { id: string; name: string }[]; first: string }> {
+  const problem = voiceKeyProblem(k);
+  if (problem) throw new BrainFail('settings', 'refused', 0, problem);
+  const res = await call(`${audioRoot(k.baseUrl)}/voices`, { headers: { accept: 'application/json', ...(k.apiKey ? { authorization: `Bearer ${k.apiKey}` } : {}), ...accessHeaders(k) } });
+  if (res.status === 404 || res.status === 405) return { voices: [], first: '' };
+  await worked(res);
+  const text = await res.text();
+  let j: any = null;
+  try { j = text.length <= MAX_LIST ? JSON.parse(text) : null; } catch { /* not a list */ }
+  const raw: unknown[] = Array.isArray(j) ? j : Array.isArray(j?.voices) ? j.voices : Array.isArray(j?.data) ? j.data : [];
+  const ids = [...new Map(raw.slice(0, 1000).map((v: any) => {
+    const id = String((typeof v === 'string' ? v : v?.id ?? v?.voice_id ?? v?.name) ?? ''), name = typeof v?.name === 'string' && v.name !== id ? v.name.slice(0, 80) : kokoroName(id);
+    return [id, { id, name }] as const;
+  })).values()].filter((v) => SAFE_VOICE.test(v.id)).slice(0, 400);
+  const english = (id: string) => Number(/^[c-z][fm]_/.test(id));
+  const voices = ids.sort((a, b) => english(a.id) - english(b.id)), own = String(j?.default_voice ?? '');
+  return { voices, first: voices.find((v) => v.id === own)?.id ?? voices[0]?.id ?? '' };
 }
