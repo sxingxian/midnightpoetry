@@ -5,7 +5,7 @@ import { dailyCard } from './dailyCard';
 import { notice } from './notice';
 import { Hono } from 'hono';
 import { createDb } from '@niko/db';
-import { INSIDE, INSIDE_APPS } from '@niko/shared';
+import { INSIDE } from '@niko/shared';
 import { isSuperior, siteFor, type AppEnv, type Site } from './env';
 import { sameOrigin } from './lib/session';
 import { admin } from './routes/admin';
@@ -92,7 +92,7 @@ const SECURITY_HEADERS: Record<string, string> = {
   'x-frame-options': 'DENY',
   'referrer-policy': 'strict-origin-when-cross-origin',
   // An app open inside Niko may ask for what it would ask for in its own tab; the screen itself stays Niko's alone.
-  'permissions-policy': ['display-capture=(self)', ...['microphone', 'camera', 'geolocation', 'fullscreen', 'screen-wake-lock', 'clipboard-read', 'clipboard-write', 'web-share', 'publickey-credentials-get', 'publickey-credentials-create'].map((p) => `${p}=(self ${INSIDE_APPS.map((o) => `"${o}"`).join(' ')})`)].join(', '),
+  'permissions-policy': ['display-capture=(self)', ...['microphone', 'camera', 'geolocation', 'fullscreen', 'screen-wake-lock', 'clipboard-read', 'clipboard-write', 'web-share', 'publickey-credentials-get', 'publickey-credentials-create'].map((p) => `${p}=(self ${Object.values(INSIDE).map((o) => `"${o}"`).join(' ')})`)].join(', '),
   'content-security-policy': [
     // 'wasm-unsafe-eval' lets WebAssembly run (the on-device voice) without allowing eval() of scripts.
     "default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self' 'unsafe-inline'", "font-src 'self'",

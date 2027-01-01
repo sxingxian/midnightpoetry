@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import { api, Icon, type CoreMode } from '@niko/ui';
-import { asksToRest, botView, nikoCall, nikoMayKnow, forBots, forGoal, opensInside, aiAllowed, guess, justYes, LOOK, TAKEN_NAME, type Taken, type AheadAnswer, type AheadGo, type KnLearnedItem } from '@niko/shared';
+import { asksToRest, botView, nikoCall, nikoMayKnow, forBots, forGoal, INSIDE, aiAllowed, guess, justYes, LOOK, TAKEN_NAME, type Taken, type AheadAnswer, type AheadGo, type KnLearnedItem } from '@niko/shared';
 import { useNiko } from '../niko';
 import { canShareScreen, canUseCamera } from '../sight';
 import { enterFullscreen } from '../fullscreen';
@@ -57,7 +57,7 @@ const PAGES: [string, string, RegExp][] = [
 /** "Read me a bedtime story", "a story about trains", "what are the latest stories". */
 const STORY = /^(?:(?:can you |please )*(?:read|tell)(?: me)? )?(?:an? |the |another )?(?:new |calm |bedtime |scary |short )*story(?: (?:about|of|called) (.+?))?(?: please)?$|^(?:(?:what are|show|list|read)(?: me)? )?(?:the |your )?(?:latest|newest|new) stories$/;
 /** The app itself, open inside Niko; else its page here, with the screen that was asked for put first. */
-const pageOf = (a: App, screen?: string) => `/${opensInside(a) ? 'open' : 'apps'}/${a.slug}${a.screens.some((s) => s.key === screen) ? `?to=${screen}` : ''}`;
+const pageOf = (a: App, screen?: string) => `/${INSIDE[a.slug] ? 'open' : 'apps'}/${a.slug}${a.screens.some((s) => s.key === screen) ? `?to=${screen}` : ''}`;
 const PACE = { idle: 1, listening: 1.7, speaking: 2.1, thinking: 3.4 };
 
 // An app's own colour, as a hue for the page and a brighter one for the orbit.

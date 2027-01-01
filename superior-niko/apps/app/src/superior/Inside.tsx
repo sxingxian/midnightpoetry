@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '@niko/ui';
-import { INSIDE, opensInside } from '@niko/shared';
+import { INSIDE } from '@niko/shared';
 import { Logo, useShared } from './Frame';
 import { Mark } from './Mark';
 import { Sphere } from './Beside';
@@ -19,7 +19,7 @@ const NOTHING = { back: false, forward: false, reload: false };
 export function Inside() {
   const { slug = '' } = useParams(), [q] = useSearchParams();
   const { apps, ready, asking, ask, beside } = useShared();
-  const a = apps.find((x) => x.slug === slug && x.on), base = a && opensInside(a) ? INSIDE[slug]! : '';
+  const a = apps.find((x) => x.slug === slug && x.on), base = INSIDE[slug];
   const frame = useRef<HTMLIFrameElement>(null);
   const [there, setThere] = useState(false), [late, setLate] = useState(false), [away, setAway] = useState(''), [path, setPath] = useState(''), [can, setCan] = useState(NOTHING), [round, setRound] = useState(0);
   const at = a?.screens.find((s) => s.key === q.get('to'))?.path ?? '/', src = base ? new URL(at, base).href : '';
