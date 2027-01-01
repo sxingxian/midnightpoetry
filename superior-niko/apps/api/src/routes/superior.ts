@@ -11,7 +11,7 @@ import { lentKey, seal, unseal } from '../lib/crypto';
 import { audit, tooMany } from '../lib/session';
 import { offFor } from '../access';
 import { BrainFail, noAnswerMessage, think } from '../brains';
-import { latestStories, newStory, newStoryAsk, readStory, storiesOf, StoryProblem } from '../stories';
+import { latestStories, newStory, newStoryAsk, readStory, recorded, storiesOf, storySound, StoryProblem } from '../stories';
 import { approvedPictures, pictureFile } from '../storyPictures';
 import { appsFor, homeLinkOn, text } from '../studio';
 import { readPass } from '../mcpTools';
@@ -161,8 +161,9 @@ const storyAnswer = async (c: C, get: () => Promise<object>) => {
 superior.get('/stories', (c) => storyAnswer(c, async () => ({ items: await latestStories() })));
 superior.get('/stories/:id', async (c) => {
   if (await tooMany(c, 'superior-story:' + c.get('user').id, 60, 15)) return c.json({ error: 'That’s a lot at once. Try again in a little while.' }, 429);
-  return storyAnswer(c, async () => { const s = await readStory(c.req.param('id')); return { ...s, pictures: await approvedPictures(c.get('db'), s.id!, s.lines) }; });
+  return storyAnswer(c, async () => { const { entry, ...s } = await readStory(c.req.param('id')), pictures = await approvedPictures(c.get('db'), s.id!, s.lines); return { ...s, pictures, ...(await recorded(entry, s.lines, pictures)) }; });
 });
+superior.get('/stories/sound/:entry/:piece', async (c) => (storiesOf(await mine(c)) ? storySound(c.req.param('entry'), c.req.param('piece')) : c.body(null, 404)));
 superior.get('/stories/:id/pictures/:pic', async (c) => (storiesOf(await mine(c)) ? pictureFile(c.get('db'), c.req.param('id'), c.req.param('pic')) : c.body(null, 404)));
 superior.post('/stories', async (c) => {
   const u = c.get('user'), db = c.get('db'), b = await c.req.json<{ topic?: unknown }>().catch(() => ({} as { topic?: unknown })), topic = typeof b.topic === 'string' ? text(b.topic, 80) : '';

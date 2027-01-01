@@ -9,8 +9,8 @@ import { usePhone } from './Frame';
 
 interface Story { id: string | null; title: string; at: string | null; tags: string[]; url: string }
 interface Tale { title: string; by: string; url?: string; wait: string; load: () => Promise<Told> }
-/** `pictures`: the approved ones, each with the line it appears at. Often there are none. */
-interface Told { title: string; lines: string[]; pictures?: { id: string; at: number }[] }
+/** `pictures`: the approved ones, each with the line it appears at. Often there are none. `sounds`: the site's own recording, line by line. */
+interface Told { title: string; lines: string[]; sounds?: (string | null)[]; pictures?: { id: string; at: number }[] }
 
 const day = (s: Story) => (s.at ? new Date(s.at).toLocaleDateString(undefined, { day: 'numeric', month: 'long' }) : '');
 const about = (s: Story) => [day(s), s.tags.join(', ')].filter(Boolean).join('. ');
@@ -33,7 +33,7 @@ export function Stories() {
   // Asked for by voice or in the ask bar. It only fills in the topic: reading and writing start with a tap.
   useEffect(() => { setTopic(asked.slice(0, 80)); setTag(''); }, [asked]);
 
-  const read = (s: Story) => setTale({ title: s.title, by: 'On sxingxian.com', url: s.url, wait: 'Opening the story…', load: async () => { const t = await api<Told>(`/superior/stories/${s.id}`); return { ...t, pictures: t.pictures?.map((p) => ({ ...p, id: `/api/superior/stories/${s.id}/pictures/${p.id}` })) }; } });
+  const read = (s: Story) => setTale({ title: s.title, by: 'On sxingxian.com', url: s.url, wait: 'Opening the story…', load: async () => { const t = await api<Told>(`/superior/stories/${s.id}`); return { ...t, sounds: t.sounds?.map((x) => x && `/api/superior/stories/sound/${x}`), pictures: t.pictures?.map((p) => ({ ...p, id: `/api/superior/stories/${s.id}/pictures/${p.id}` })) }; } });
   const want = topic.trim();
   const write = (e: FormEvent) => { e.preventDefault(); if (want.length > 1) setTale({ title: '', by: 'Written by Niko, just now', wait: 'Give me a moment. I’m writing it for you…', load: () => api('/superior/stories', { body: { topic: want } }) }); };
   const tags = [...new Set((all ?? []).flatMap((s) => s.tags))], words = wordsOf(want), first = all?.find((s) => s.id);
@@ -76,6 +76,7 @@ function Reader({ tale, onClose }: { tale: Tale; onClose: () => void }) {
   const voice = useRef<ReturnType<typeof lineReader> | null>(null);
   const idle = useRef(0);
   const lines = story?.lines ?? [], line = lines[i] ?? '', going = !!line && playing && !over;
+  const said = (k: number) => ({ text: lines[k]!, sound: story?.sounds?.[k] ?? undefined });
   // The picture for this line, the one before it (fading out) and the next (loading ahead). One that won't load is left out.
   const pics = (story?.pictures ?? []).filter((p) => !bad.includes(p.id)), at = Math.max(0, pics.filter((p) => p.at <= i).length - 1), lit = shown && pics.length > 0;
 
@@ -93,7 +94,7 @@ function Reader({ tale, onClose }: { tale: Tale; onClose: () => void }) {
     let gone = false;
     const next = () => { if (gone) return; if (i + 1 < lines.length) setI(i + 1); else setOver(true); };
     const t = aloud ? 0 : window.setTimeout(next, pace(line));
-    if (aloud) void voice.current!.read(line, lines[i + 1]).then((r) => { if (gone) return; if (r === 'none') { setAloud(false); setNote('No voice is available right now, so the words turn by themselves.'); } else next(); });
+    if (aloud) void voice.current!.read(said(i), i + 1 < lines.length ? said(i + 1) : undefined).then((r) => { if (gone) return; if (r === 'none') { setAloud(false); setNote('No voice is available right now, so the words turn by themselves.'); } else next(); });
     return () => { gone = true; window.clearTimeout(t); voice.current?.stop(); };
   }, [going, i, aloud, story]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {

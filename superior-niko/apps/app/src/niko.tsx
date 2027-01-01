@@ -352,6 +352,8 @@ function speakWith(source: VoiceSource, raw: string, engine: EnginePrefs | undef
   return source === 'kokoro' ? kokoroSpeak(text, engine?.kokoroVoice ?? 'af_heart') : serverSpeech(source, text);
 }
 
+/** A line to read: its words and, where there is a recording of them, its address. */
+export interface Line { text: string; sound?: string }
 /** Reads lines one at a time outside the conversation (a bedtime story), with the voices in the person's order. A voice
  *  that can't speak is left out for the rest of it, so the voice doesn't keep changing. The device's own voice comes last.
  *  `read` ends with 'none' when nothing here can speak. `next` is the line after it: a server voice makes that one while
@@ -361,13 +363,17 @@ export function lineReader(engine: EnginePrefs | undefined, off: readonly string
   let now: Speech | null = null, run = 0;
   // The last few lines made ahead, kept so that carrying on after a pause, or going back one, starts at once.
   const ahead = new Map<string, { sound: Promise<Blob>; ready: boolean; ctl: AbortController }>();
-  const keyOf = (text: string) => `${voices[0]}\n${text}`;
+  // The story's own recording comes first. Once a piece of it can't be had, the rest stays with the person's voice, so voices don't keep changing.
+  let lost = false;
+  const recording = (l: Line) => (lost ? undefined : l.sound);
+  const keyOf = (l: Line) => recording(l) ?? `${voices[0]}\n${l.text}`;
   const drop = (k: string) => { ahead.get(k)?.ctl.abort(); ahead.delete(k); };
-  const prepare = (text: string) => {
-    const source = voices[0], k = keyOf(text);
-    if (!source || source === 'kokoro' || ahead.has(k)) return;
+  const prepare = (l: Line) => {
+    const { text } = l, source = voices[0], k = keyOf(l), own = recording(l);
+    if (ahead.has(k) || (!own && (!source || source === 'kokoro'))) return;
     const ctl = new AbortController();
-    const sound = fetch('/api/voice/tts', { method: 'POST', credentials: 'same-origin', signal: AbortSignal.any([ctl.signal, AbortSignal.timeout(25_000)]), headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: speakable(text) || text, source }) })
+    const signal = AbortSignal.any([ctl.signal, AbortSignal.timeout(own ? 15_000 : 25_000)]);
+    const sound = (own ? fetch(own, { credentials: 'same-origin', signal }) : fetch('/api/voice/tts', { method: 'POST', credentials: 'same-origin', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: speakable(text) || text, source }) }))
       .then((r) => { if (!r.ok) throw new Error('That voice stopped.'); return r.blob(); });
     const it = { sound, ready: false, ctl };
     ahead.set(k, it);
@@ -377,17 +383,19 @@ export function lineReader(engine: EnginePrefs | undefined, off: readonly string
   const stop = () => { run++; now?.stop(); now = null; window.speechSynthesis?.cancel(); };
   /** The story is closed: nothing more is made. */
   const close = () => { stop(); for (const k of [...ahead.keys()]) drop(k); };
-  const read = async (text: string, next?: string): Promise<'done' | 'stopped' | 'none'> => {
+  const read = async (l: Line, next?: Line): Promise<'done' | 'stopped' | 'none'> => {
     stop();
-    const mine = run;
+    const { text } = l, mine = run;
     // Moved to another line: one still being made for elsewhere would only keep the server busy.
-    for (const [k, v] of [...ahead]) if (!v.ready && k !== keyOf(text)) drop(k);
-    while (voices.length) {
-      const k = keyOf(text), had = ahead.get(k), s = now = had ? readySpeech(had.sound) : speakWith(voices[0]!, text, engine);
+    for (const [k, v] of [...ahead]) if (!v.ready && k !== keyOf(l)) drop(k);
+    while (recording(l) || voices.length) {
+      const own = recording(l), k = keyOf(l);
+      if (own) prepare(l);
+      const had = ahead.get(k), s = now = had ? readySpeech(had.sound) : speakWith(voices[0]!, text, engine);
       if (next && s.made) void s.made.then(() => { if (mine === run) prepare(next); }, () => undefined);
       try { await s.started; if (mine !== run) { s.stop(); return 'stopped'; } await s.done; return mine === run ? 'done' : 'stopped'; }
       // A line made ahead that failed is asked for once more in the usual way, which also says why it failed.
-      catch { if (mine !== run) return 'stopped'; if (had) drop(k); else voices.shift(); }
+      catch { if (mine !== run) return 'stopped'; if (had) drop(k); else voices.shift(); if (own) lost = true; }
     }
     if (!window.speechSynthesis) return 'none';
     return new Promise((end) => {
