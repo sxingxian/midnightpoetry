@@ -28,7 +28,7 @@ full screen or not. Settings → Appearance → Standby chooses how: Afloat (the
 step on Home changes meanwhile (never while locked). Over an answer, a map, an open app or the live bots the screen only dims, as in Niko. `apps/app/src/awake.tsx`
 decides when, `superior/Standby.tsx` is the screen, and `superior/rest.js` draws it at about 30 pictures a second; the orbit underneath stops meanwhile.
 
-**The logo** is the orb and its ring: `superior/Mark.tsx` in the app, `public/icon.svg` and its PNGs for the Home Screen, `tab.svg` (bolder) for the browser tab.
+**The logo** is the orb and its ring: `superior/Mark.tsx` in the app, `public/icon.svg` and its PNGs for the Home Screen, `tab.svg` (bolder) for the browser tab. While Niko thinks, a light runs round the ring; the logo itself never turns.
 
 **After an update.** A deploy removes the files of the version before it, so an app left open can ask for one that is gone. `apps/app/src/Mend.tsx`
 catches any screen that fails and loads the page again, once a minute at most; if that doesn't help, it says so with a Try again button.
