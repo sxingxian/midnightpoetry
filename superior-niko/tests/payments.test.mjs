@@ -1420,6 +1420,9 @@ await ok('backgrounds: locked ones can’t be used, included ones can, and a set
   await gia.patch('/me', { appearance: { ...me.appearance, background: 'aurora', bgMotion: false } });
   const a = (await user('gia@example.com')).appearance;
   assert.equal(a.background, 'dust'); assert.equal(a.bgMotion, false, 'Move with Niko is an ordinary setting');
+  // How Superior Niko rests: Afloat until chosen, kept by a save that leaves it out, and never a name we don't know.
+  const rests = async (standby) => { await gia.patch('/me', { appearance: { ...me.appearance, standby } }); return (await user('gia@example.com')).appearance.standby; };
+  assert.equal(a.standby, 'afloat'); assert.equal(await rests('eclipse'), 'eclipse'); assert.equal(await rests(undefined), 'eclipse'); assert.equal(await rests('<b>'), 'afloat');
 });
 
 await ok('backgrounds: one unlocks once Stripe confirms the amount Niko asked for; resent events count once', async () => {

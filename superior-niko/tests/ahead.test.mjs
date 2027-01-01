@@ -4,6 +4,7 @@ process.env.TZ = 'Asia/Singapore';
 import assert from 'node:assert/strict';
 import { asksToday, firstPart, guess, lookAhead, movedEvent, settleMs } from '../packages/shared/src/ahead.ts';
 import { LOOK, pickOf } from '../packages/shared/src/look.ts';
+import { asksToRest, standbyLook } from '../packages/shared/src/index.ts';
 const ok = async (name, fn) => { try { await fn(); console.log('PASS', name); } catch (e) { console.log('FAIL', name, e?.stack ?? e?.message); process.exitCode = 1; } };
 const at = (d, t) => Date.parse(`2026-12-${d}T${t}:00+08:00`); // the 23rd is a Wednesday
 const ev = (id, title, d, a, b, more = {}) => ({ id, provider: 'google-calendar', time: '', title, source: 'Work', start: at(d, a), end: at(d, b), ...more });
@@ -81,4 +82,9 @@ await ok('what waits in an app comes as one thing to do, with a reason that is m
   p = pickOf('zorix', say, [line]); assert.equal(p.why, 'Marketing can’t go on with it without you.');
   assert.deepEqual(pickOf('zorix', say, [['x', 'Something new']]), { text: say, why: LOOK.zorix.soon.why });
   for (const [slug, a] of Object.entries(LOOK)) if (a.soon) assert.doesNotMatch(pickOf(slug, 'Two.', [['a', 'b']]).why, /^From /);
+});
+await ok('told to rest, it rests; a question about sleep is still a question', () => {
+  for (const p of ['go to sleep', 'sleep', 'stand by', 'standby', 'enter standby mode', 'take a rest', 'please go to sleep now', 'chill']) assert.ok(asksToRest(p), p);
+  for (const p of ['how did i sleep', 'sleep better', 'rest of my day', 'remind me to go to sleep at ten', 'what is on standby', 'take the rest']) assert.ok(!asksToRest(p), p);
+  assert.equal(standbyLook(undefined), 'afloat'); assert.equal(standbyLook('drift'), 'drift'); assert.equal(standbyLook('nebula'), 'afloat');
 });

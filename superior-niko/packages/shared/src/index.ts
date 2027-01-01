@@ -188,7 +188,13 @@ export const GROUPS: { id: ProviderGroup; name: string; note: string }[] = [
 export const COLOURS: Record<string, number> = { cyan: 190, violet: 262, rose: 330, amber: 32, emerald: 158 };
 export const SHIFT_ORDER = ['cyan', 'violet', 'rose', 'amber', 'emerald'];
 
-export interface Appearance { mode: 'shift' | 'single'; colours: string[]; single: string; customHue: number; seconds: number; /** Items per page in Inbox, Calendar and Notes. */ pageSize?: number; /** The core's design (see DESIGNS); Nebula when unset. */ design?: string; /** The background behind Niko (see BACKGROUNDS); Glow when unset. */ background?: string; /** The background answers Niko's state (on unless turned off). */ bgMotion?: boolean; /** New items on Home. */ glance?: GlancePrefs }
+export interface Appearance { mode: 'shift' | 'single'; colours: string[]; single: string; customHue: number; seconds: number; /** Items per page in Inbox, Calendar and Notes. */ pageSize?: number; /** The core's design (see DESIGNS); Nebula when unset. */ design?: string; /** The background behind Niko (see BACKGROUNDS); Glow when unset. */ background?: string; /** The background answers Niko's state (on unless turned off). */ bgMotion?: boolean; /** New items on Home. */ glance?: GlancePrefs; /** How Superior Niko rests (see STANDBY_LOOKS); Afloat when unset. */ standby?: StandbyLook }
+/** Superior Niko's standby screens. The first is the one used until another is chosen. */
+export const STANDBY_LOOKS = ['afloat', 'eclipse', 'drift'] as const;
+export type StandbyLook = (typeof STANDBY_LOOKS)[number];
+export const standbyLook = (v: unknown): StandbyLook => STANDBY_LOOKS.find((x) => x === v) ?? STANDBY_LOOKS[0];
+/** "Go to sleep", "stand by", "take a rest": said to Superior Niko, in the lower case the commands come in. */
+export const asksToRest = (p: string) => /^(?:please )?(?:(?:go to |go into |enter |start )?(?:sleep|stand ?by)(?: mode)?|(?:take|have|get) (?:a|some) rest|chill)(?: now)?(?: please)?$/.test(p.trim());
 export const PAGE_SIZES = [5, 10, 20, 25, 50];
 export type Brain = 'workers-ai' | 'custom-ai' | 'self-hosted-ai';
 /** Where Niko's speech can come from: three built in, and any number of the user's voice API keys ("vkey:<id>").

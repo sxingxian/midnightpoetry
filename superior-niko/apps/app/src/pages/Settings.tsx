@@ -7,7 +7,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertRows } from '../superior/Alerts';
 import { SPEAK_FIRST, AI_PRESETS, aiProviderOf, brainOrder, thinkOrder, MAX_AI_KEYS, NOT_CHAT, presetOf, type AiKeyInfo, type BrainEntry, type BrainRest } from '@niko/shared';
-import { backgroundInfo, designInfo, type CalendarLink } from '@niko/shared';
+import { backgroundInfo, designInfo, STANDBY_LOOKS, standbyLook, type CalendarLink } from '@niko/shared';
 import { cleanGlancePrefs, GLANCE_LIMIT_DEFAULTS, GLANCE_PART_NAMES, GLANCE_PARTS, GLANCE_REMIND_STEPS, GLANCE_STEPS, glanceEvery, type GlancePart, type GlancePrefs } from '@niko/shared';
 import { AI_OPTION_GROUPS, aiAllowed, brainOption, hearOption, imageOption, knowledgeAccess, voiceOption } from '@niko/shared';
 import { IMAGE_PROVIDERS, imageOrder, imagePresetOf, MAX_IMAGE_KEYS, type ImageKeyInfo, type ImageProvider, type ImageSource } from '@niko/shared';
@@ -1655,6 +1655,7 @@ export function Voice() {
 const hex = (h: number) => { const f = (n: number) => { const k = (n + h / 30) % 12, v = 0.72 - 0.9 * 0.28 * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return ('0' + Math.round(v * 255).toString(16)).slice(-2); }; return ('#' + f(0) + f(8) + f(4)).toUpperCase(); };
 
 const PREVIEW_STEP_MS = 2500;
+const STANDBY_SAYS = { afloat: ['Afloat', 'On dark water, with its rings as ripples.'], eclipse: ['Eclipse', 'Mostly black, with a halo of light and the time inside.'], drift: ['Drift', 'Loosened into slow, drifting glass.'] } as const;
 
 const clockOf = (ms: number) => (new Date(ms).toDateString() === new Date().toDateString() ? '' : `${new Date(ms).toLocaleDateString([], { weekday: 'short' })} `) + new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
@@ -1691,7 +1692,14 @@ export function Appearance() {
   const upG = (p: Partial<GlancePrefs>) => up({ glance: { ...g, ...p } });
   const every = (m: number) => (m === 60 ? 'Every hour' : m === 1 ? 'Every minute' : `Every ${m} minutes`);
   return (
-    <SettingsPage title="Appearance" sub={SUPERIOR ? 'How long lists are.' : 'Your own background, and how long lists are shown. The particles and accents follow your colours.'} action={<button className="pri set-save" onClick={save}>{saved ? 'Saved' : 'Save'}</button>}>
+    <SettingsPage title="Appearance" sub={SUPERIOR ? 'How Niko rests, and how long lists are.' : 'Your own background, and how long lists are shown. The particles and accents follow your colours.'} action={<button className="pri set-save" onClick={save}>{saved ? 'Saved' : 'Save'}</button>}>
+      {SUPERIOR && <section className="set-card set-rest" aria-label="Standby">
+        <div className="set-rest-h"><div><span className="k">Standby</span><span className="hint">In full screen, Niko rests after a minute with nothing going on. Or say or type “go to sleep” to Niko.</span></div>
+          <button className="sec" onClick={() => window.dispatchEvent(new CustomEvent('niko:standby', { detail: { look: standbyLook(a.standby) } }))}>Try it</button></div>
+        <div className="set-rests" role="group" aria-label="How Niko rests">
+          {STANDBY_LOOKS.map((l) => <button key={l} aria-pressed={standbyLook(a.standby) === l} onClick={() => up({ standby: l })}><img src={`/app/standby/${l}.webp`} alt="" width={480} height={300} /><b>{STANDBY_SAYS[l][0]}</b><span>{STANDBY_SAYS[l][1]}</span></button>)}
+        </div>
+      </section>}
       {/* Superior Niko has one look, the orbit, so there is no design or background to choose. */}
       {!SUPERIOR && <>
       <section className="set-card set-niko" aria-label="Your Niko" style={{ marginBottom: 20 }}>

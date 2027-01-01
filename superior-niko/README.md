@@ -23,6 +23,13 @@ show on Home only. A long note about the microphone is one line, with the rest b
 goes to and from Home at light speed, and between pages it bursts and closes up again in the app's colour. `apps/app/src/superior/orbit.js` decides where
 Niko is and when; `fx.js` draws the light over the page, only while something moves. With reduced motion on, or without WebGL, Niko is simply in its place.
 
+**At rest.** In full screen (or opened from the Home Screen), a minute with nothing going on sends Niko to sleep; "go to sleep" or "stand by" does it from Home and its pages,
+full screen or not. Settings → Appearance → Standby chooses how: Afloat (the start), Eclipse or Drift, saved to the account. It shows the time, and one line if the next
+step on Home changes meanwhile (never while locked). Over an answer, a map, an open app or the live bots the screen only dims, as in Niko. `apps/app/src/awake.tsx`
+decides when, `superior/Standby.tsx` is the screen, and `superior/rest.js` draws it at about 30 pictures a second; the orbit underneath stops meanwhile.
+
+**The logo** is the orb and its ring: `superior/Mark.tsx` in the app, `public/icon.svg` and its PNGs for the Home Screen, `tab.svg` (bolder) for the browser tab.
+
 **After an update.** A deploy removes the files of the version before it, so an app left open can ask for one that is gone. `apps/app/src/Mend.tsx`
 catches any screen that fails and loads the page again, once a minute at most; if that doesn't help, it says so with a Try again button.
 

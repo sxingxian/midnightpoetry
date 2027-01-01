@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import { api, Icon } from '@niko/ui';
-import { botView, forBots, forGoal, INSIDE, aiAllowed, guess, justYes, LOOK, TAKEN_NAME, type Taken, type AheadAnswer, type AheadGo, type KnLearnedItem } from '@niko/shared';
+import { asksToRest, botView, forBots, forGoal, INSIDE, aiAllowed, guess, justYes, LOOK, TAKEN_NAME, type Taken, type AheadAnswer, type AheadGo, type KnLearnedItem } from '@niko/shared';
 import { useNiko } from '../niko';
 import { canShareScreen, canUseCamera } from '../sight';
 import { enterFullscreen } from '../fullscreen';
@@ -16,6 +16,7 @@ import { BrowserPanel } from '../browser/BrowserPanel';
 import { keepAlerts } from './Alerts';
 import { NextStep, stepsFor, useFacts, type Waiting } from './Ahead';
 import { ChangeCard, type Found } from './Change';
+import { Mark } from './Mark';
 import { MayAi, More } from './More';
 import { createOrbit, type Orbit } from './orbit.js';
 import './superior.css';
@@ -209,6 +210,7 @@ export function Frame() {
   // Said or typed: opening an app, or one of these pages. Everything else goes on to Niko as usual.
   useEffect(() => {
     n.setCommandHandler((p) => {
+      if (asksToRest(p)) { n.setStatus('Heard', 'Resting.', 'idle'); window.dispatchEvent(new CustomEvent('niko:standby')); return true; }
       // Watching their bots: which picture, and whom to follow. Only looking, and only with Zorix linked.
       const watch = zorixOn ? botView(p, pathname === '/bots') : null;
       if (watch) { watchBots(watch); n.setStatus('Heard', 'Here are your bots.', 'idle'); return true; }
@@ -308,8 +310,11 @@ export function Frame() {
   const [later, setLater] = useState<ReadonlySet<string>>(new Set());
   const ahead = stepsFor(see, later, apps.some((x) => x.on && x.stories), waiting, act, greeting);
   const showNext = home && !talk && !locked && first !== 'ask' && !!data;
-  // Said aloud too, when chosen: once each, by day, while Home is on screen and nothing else is going on.
   const sayKey = see.moved?.key ?? ahead.step?.key;
+  // At rest, the same next step is one line under the time. Never while locked, or when Home was asked to stay quiet.
+  const restKey = showNext && see.ready ? sayKey : undefined, restLine = restKey ? see.moved?.text ?? ahead.step?.text : undefined;
+  useEffect(() => { window.dispatchEvent(new CustomEvent('niko:waiting', { detail: restKey && restLine ? { key: restKey, text: restLine } : null })); }, [restKey, restLine]);
+  // Said aloud too, when chosen: once each, by day, while Home is on screen and nothing else is going on.
   useEffect(() => {
     if (first !== 'aloud' || !showNext || !see.ready || !sayKey || n.mode !== 'idle' || h < 7 || h >= 22 || document.visibilityState !== 'visible' || saidFirst().includes(sayKey)) return;
     if (n.speakUp(`${ahead.hi} ${ahead.step?.text ?? ''}`.trim(), (ahead.own || !!ahead.step?.own) && !n.me?.permissions?.appsToAi)) try { sessionStorage.setItem(SAID, JSON.stringify([...saidFirst().slice(-50), sayKey])); } catch { /* private mode */ }
@@ -333,7 +338,7 @@ export function Frame() {
     <div className={'sn' + (flat ? ' sn-flat' : at.current.jump && settled !== pathname ? ' sn-jump' : '')} ref={root} data-mode={mode} data-inside={inside ? (over ? 'over' : 'app') : undefined} style={tone}>
       <canvas ref={canvas} className="sn-gl" aria-hidden="true" /><svg ref={wires} className="sn-wires" aria-hidden="true" />
       <header>
-        <b><span className="sn-sup">SUPERIOR </span>NIKO</b>
+        <Mark /><b><span className="sn-sup">SUPERIOR </span>NIKO</b>
         <span className="sn-note">{days > 0 && <Link to="/account"><span className="sn-long">Free trial, </span>{days} {days === 1 ? 'day' : 'days'} left</Link>}</span>
         {!locked && <>
           <button ref={menuBtn} className="sn-menu" aria-label="Menu" aria-expanded={menu} aria-controls="sn-pages" onClick={() => setMenu(!menu)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16" /><path d="M4 12h16" /><path d="M4 18h16" /></svg></button>
@@ -385,7 +390,7 @@ export function Frame() {
           : deaf && n.mode === 'idle' ? <p className={'sn-hint sn-stop' + (brief ? ' sn-brief' : '')} role="status">{brief && !why ? 'Niko can’t hear you.' : deaf}{brief && <button type="button" aria-expanded={why} onClick={() => setWhy(!why)}>{why ? 'Hide' : 'Why?'}</button>}</p> : null}
         <div className="sn-askw" ref={askw}><i className="sn-glow" aria-hidden="true"><i /></i>
           <form className="sn-ask" onSubmit={submit}>
-            <button type="button" className="sn-orb" aria-label="Superior Niko. Go home" onClick={() => goTo('/')} />
+            <button type="button" className="sn-orb" aria-label="Superior Niko. Go home" onClick={() => goTo('/')}><Mark /></button>
             <input ref={input} value={text} onChange={(e) => { setText(e.target.value); n.typing(!!e.target.value, true); listen(e.target.value, true); }} onFocus={() => setFocus(true)} onBlur={() => { setFocus(false); n.typing(false); }} autoComplete="off" maxLength={2000} placeholder={hears ? 'Say “Niko” or type' : 'Ask Niko anything'} aria-label="Ask Niko" />
             {n.mode === 'thinking' || n.mode === 'speaking' ? <button type="button" className="sn-ib" onClick={n.stop} aria-label="Stop"><Icon name="stop" /></button> : <MicButton size={21} live={n.mode === 'listening'} label="Speak to Niko" />}
             <button className="sn-ib sn-go" aria-label="Send"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6" /></svg></button>
