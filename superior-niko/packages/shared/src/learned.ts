@@ -185,6 +185,25 @@ export const KN_HOW_NAMES: Record<KnHow, string> = {
 };
 export const knHowName = (how: string) => KN_HOW_NAMES[how as KnHow] ?? 'You told Niko';
 
+// ---------------------------------------------------------------- the original Niko beside Superior Niko
+type NikoNote = { said: string; means: string; how: string };
+/** Notes the linked Niko gave: kept from it, or lent for one answer. */
+const ofNiko = <T extends NikoNote>(notes: T[]) => notes.filter((n) => n.how.startsWith('From your Niko'));
+/** Whether the linked Niko may know something about a question, so it comes while the answer is being thought out. */
+export const nikoMayKnow = (notes: NikoNote[], question: string) => { const q = new Set(searchWords(question)); return ofNiko(notes).some((n) => searchWords(`${n.said} ${n.means}`).some((w) => q.has(w))); };
+/** Whether something the linked Niko knew is really in the answer. A note that was only offered to the AI, or that says
+ *  no more than the question did, doesn't count. */
+export function nikoKnew(notes: NikoNote[], question: string, reply: string): boolean {
+  const asked = new Set(contentWords(question)), have = new Set(contentWords(reply));
+  return ofNiko(notes).some((n) => { const ws = searchWords(n.means).filter((w) => !asked.has(w)); return ws.length > 0 && ws.filter((w) => have.has(w)).length / ws.length >= 0.5; });
+}
+/** "Bring Niko in" and "Thank you, Niko". The second only counts while it is here: else it is said to Superior Niko. */
+export function nikoCall(p: string, here: boolean): 'come' | 'go' | null {
+  const t = p.toLowerCase().replace(/[’‘]/g, "'").replace(/[.,!?]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (/^(please )?(bring|call|get|invite|ask) (in )?((my|the) )?(original |old |other )?niko( (in|over|here|to (join|come)( us| in| over)?))*( please)?$/.test(t)) return 'come';
+  return here && /^((ok |okay )?(thank you|thanks)( niko)?|(niko )?you can go( now)?( niko)?|(bye|goodbye|dismiss|send away)( niko)?|send niko (away|back|home))$/.test(t) ? 'go' : null;
+}
+
 /** The meeting on the calendar right now, if any (not all-day; an event without an end counts for an hour). */
 export function meetingNow<T extends { title: string; start: number; end?: number; allDay?: boolean }>(events: T[], now = Date.now()): T | null {
   return events.find((e) => !e.allDay && e.start <= now && now < (e.end && e.end > e.start ? e.end : e.start + 3600_000)) ?? null;

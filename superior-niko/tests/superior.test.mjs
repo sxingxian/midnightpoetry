@@ -17,7 +17,7 @@ import { cleanApp } from '../apps/api/src/studio.ts';
 import { overLimits } from '../apps/api/src/zyraChange.ts';
 import { forgetStories, newStory, readFeed, storyLines, toLines } from '../apps/api/src/stories.ts';
 import { readScenes } from '../apps/api/src/storyPictures.ts';
-import { botView, cleanPlan, cleanVerdict, forBots, forGoal, GOAL_LIMITS, goalIn, HEAR, LINK, LOOK, ownWords, pickAsks } from '@niko/shared';
+import { nikoCall, nikoKnew, nikoMayKnow, botView, cleanPlan, cleanVerdict, forBots, forGoal, GOAL_LIMITS, goalIn, HEAR, LINK, LOOK, ownWords, pickAsks } from '@niko/shared';
 import { createDb } from '@niko/db';
 import { createECDH } from 'node:crypto';
 import { appNews, botsToday } from '../apps/api/src/appNews.ts';
@@ -703,11 +703,21 @@ await ok('a note that disagrees with one it has shows both before it replaces it
   m = (await mei.get('/superior/mind')).data; assert.deepEqual(m.notes.map((x) => x.means), ['Omar']);
   assert.equal((await mei.del(`/knowledge/learned/${m.notes[0].id}`)).status, 200); assert.equal((await mei.get('/superior/mind')).data.notes.length, 0);
 });
+await ok('the original Niko comes when it is called or knew the answer, and never for its name alone', () => {
+  const N = [{ said: 'mornings', means: 'Quiet until nine, coffee first', how: 'From your Niko · you kept it' }, { said: 'gym', means: 'Tuesdays at seven', how: 'You told Niko' }];
+  assert.ok(nikoKnew(N, 'How do I like my mornings?', 'You like them quiet until nine, with coffee.'));
+  assert.ok(!nikoKnew(N, 'How do I like my mornings?', 'I don’t know yet.')); assert.ok(!nikoKnew(N, 'when is gym', 'Tuesdays at seven.'), 'only what the linked Niko gave');
+  assert.ok(nikoMayKnow(N, 'what are my mornings like')); assert.ok(!nikoMayKnow(N, 'when is gym'));
+  for (const p of ['bring niko in', 'Bring in my Niko, please', 'ask niko to join us', 'call the original niko']) assert.equal(nikoCall(p, false), 'come', p);
+  for (const p of ['thank you, niko', 'thanks', 'you can go now']) { assert.equal(nikoCall(p, true), 'go', p); assert.equal(nikoCall(p, false), null, p); }
+  for (const p of ['niko', 'ask niko what is for dinner', 'call mum', 'thank you niko, now open zora']) assert.equal(nikoCall(p, true), null, p);
+});
 await ok('Ask when needed: a note answers the question that needs it, and nothing is offered or kept', async () => {
   await nikoNote({ kind: 'person', said: 'the dentist', means: 'Dr Lim' });
   assert.equal((await mei.put('/superior/link', { mode: 'everything' })).status, 400); assert.equal((await mei.put('/superior/link', { mode: 'ask' })).status, 200);
   const m = (await mei.get('/superior/mind')).data; assert.equal(m.mode, 'ask'); assert.equal(m.offers.length, 0);
-  answer = 'Dr Lim.'; await mei.post('/chat', { message: 'who is the dentist?' }); assert.match(prompt, /Dr Lim/);
+  answer = 'Dr Lim.'; const a = await mei.post('/chat', { message: 'who is the dentist?' }); assert.match(prompt, /Dr Lim/); assert.equal(a.data.niko, true);
+  answer = 'I don’t know.'; assert.equal((await mei.post('/chat', { message: 'who is the dentist?' })).data.niko, undefined, 'a note that isn’t in the answer brings nobody'); answer = 'Dr Lim.';
   await mei.del('/chat/history'); await mei.post('/chat', { message: 'hello there' }); assert.doesNotMatch(prompt, /Dr Lim/);
   assert.ok(!(await mei.get('/superior/mind')).data.notes.some((x) => /Lim/.test(x.means)));
   await mei.put('/superior/link', { mode: 'learn' }); assert.ok((await mei.get('/superior/mind')).data.offers.some((x) => x.means === 'Dr Lim'));

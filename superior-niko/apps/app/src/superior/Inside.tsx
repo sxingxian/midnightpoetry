@@ -7,6 +7,7 @@ import { api } from '@niko/ui';
 import { INSIDE } from '@niko/shared';
 import { Logo, useShared } from './Frame';
 import { Mark } from './Mark';
+import { Sphere } from './Beside';
 
 /** What the apps may use while they are open here. The person is still asked, as in a tab of its own. */
 const MAY = ['camera', 'microphone', 'geolocation', 'fullscreen', 'clipboard-read', 'clipboard-write', 'web-share', 'screen-wake-lock', 'publickey-credentials-get', 'publickey-credentials-create'].join('; ');
@@ -17,7 +18,7 @@ const NOTHING = { back: false, forward: false, reload: false };
 
 export function Inside() {
   const { slug = '' } = useParams(), [q] = useSearchParams();
-  const { apps, ready, asking, ask } = useShared();
+  const { apps, ready, asking, ask, beside } = useShared();
   const a = apps.find((x) => x.slug === slug && x.on), base = INSIDE[slug];
   const frame = useRef<HTMLIFrameElement>(null);
   const [there, setThere] = useState(false), [late, setLate] = useState(false), [away, setAway] = useState(''), [path, setPath] = useState(''), [can, setCan] = useState(NOTHING), [round, setRound] = useState(0);
@@ -47,6 +48,7 @@ export function Inside() {
         {key('back', 'Back', 'M15 5l-7 7 7 7')}{key('forward', 'Forward', 'M9 5l7 7-7 7')}
         <div className="sn-addr"><Logo app={a} /><span className="sn-url" title={here}><b>{new URL(base).hostname}</b>{path.replace(/[?#].*/, '').replace(/^\/$/, '')}</span>{key('reload', 'Reload', 'M19 12a7 7 0 1 1-2.2-5.1M19 4v4h-4')}</div>
         <a className="sn-ib" href={here} target="_blank" rel="noopener noreferrer" aria-label={`Open ${a.name} in its own tab`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg></a>
+        {beside && <Sphere className="sn-mini" does={beside} particles={220} />}
         <button className="sn-orb" aria-label="Ask Niko" aria-expanded={asking} onClick={() => ask(!asking)}><Mark /></button>
       </div>
       <div className="sn-iapp">

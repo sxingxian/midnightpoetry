@@ -931,7 +931,7 @@ export function NikoProvider({ children }: { children: ReactNode }) {
       return;
     }
     // Ending the conversation.
-    if (/^(that'?s all|that is all|thanks?( you)?|thank you niko|stop|never ?mind|cancel that|bye)\b[.!]?$/.test(lower)) { active.current = false; driverRef.current?.stop(); stopSpeech(); idle(); return; }
+    if (/^(that'?s all|that is all|thanks?( you)?|thank you niko|stop|never ?mind|cancel that|bye)\b[.!]?$/.test(lower)) { if (/^(thank|bye)/.test(lower)) window.dispatchEvent(new Event('niko:thanked')); active.current = false; driverRef.current?.stop(); stopSpeech(); idle(); return; }
     if (NEW_TALK.test(lower)) {
       stopSpeech(); freshRef.current();
       const said = (l: string) => { setReply(l); say(l); };
@@ -1053,7 +1053,7 @@ export function NikoProvider({ children }: { children: ReactNode }) {
       const seen = sightRef.current;
       const still = seen ? await stillOf(seen, sightVideoRef.current).catch(() => null) : null;
       const body = { message: text, tz: new Date().getTimezoneOffset(), ...(seen && still ? { sight: seen.kind, image: still } : {}), ...(where ? { where } : {}), ...(screen ? { screen } : {}), ...(knowledge ? { knowledge } : {}), ...(opts.pin ? { pin: opts.pin } : {}), ...(quietRef.current ? { quiet: true } : {}), ...(near && meRef.current?.knowledge?.situations ? { near } : {}), ...(meRef.current?.live ? { ...(/^[A-Z]{2}$/.test(mapCountryRef.current) ? { country: mapCountryRef.current } : {}), ...(near ? { here: near } : {}) } : {}), ...(stops ? { stops } : {}) };
-      const r = await chatWithTables<{ reply: string; found?: { rows: [string, string][]; own: boolean; change?: AppChange; more?: AppMore; ask?: AppAsk }; goal?: boolean; /** Their Zorix bots were given a task. */ bots?: boolean; app?: string; screen?: string; brief: Brief; weather?: WeatherCard; knowledge?: KnowledgeAnswer; learned?: { id: string; kind: string; said: string; means: string }[]; learn?: unknown; learnedCopy?: boolean; choices?: string[]; deeper?: boolean; task?: boolean; judge?: boolean; data?: DataUsed[]; near?: NearStop[]; held?: HeldReply[]; actions?: HeldAction[]; workbench?: WorkbenchPlan }>(meRef.current, body, opts.silent ? undefined : (s) => { if (mine === askId.current) setSteps((x) => [...x, s].slice(-6)); }).finally(() => { if (inFlight.current === mine) inFlight.current = 0; });
+      const r = await chatWithTables<{ reply: string; found?: { rows: [string, string][]; own: boolean; change?: AppChange; more?: AppMore; ask?: AppAsk }; goal?: boolean; /** Their Zorix bots were given a task. */ bots?: boolean; /** The linked Niko knew something that is in the answer. */ niko?: boolean; app?: string; screen?: string; brief: Brief; weather?: WeatherCard; knowledge?: KnowledgeAnswer; learned?: { id: string; kind: string; said: string; means: string }[]; learn?: unknown; learnedCopy?: boolean; choices?: string[]; deeper?: boolean; task?: boolean; judge?: boolean; data?: DataUsed[]; near?: NearStop[]; held?: HeldReply[]; actions?: HeldAction[]; workbench?: WorkbenchPlan }>(meRef.current, body, opts.silent ? undefined : (s) => { if (mine === askId.current) setSteps((x) => [...x, s].slice(-6)); }).finally(() => { if (inFlight.current === mine) inFlight.current = 0; });
       const kept = await keepDeviceNotes(meRef.current, r.learn);
       // The AI can also ask for a screen ([[open:calendar]]), for phrasings the list above doesn't know.
       // …or an item to open ([[item:notes:Testing 123]]): Niko goes to that screen and the workspace opens it.
@@ -1078,6 +1078,7 @@ export function NikoProvider({ children }: { children: ReactNode }) {
       setBrief(r.brief);
       // Superior Niko: the answer named one of the studio's apps; its frame shows the app's card.
       if (r.found && !opts.silent) window.dispatchEvent(new CustomEvent('niko:found', { detail: { for: answer, rows: r.found.rows, change: r.found.change, more: r.found.more, ask: r.found.ask } }));
+      if (r.niko && !opts.silent) window.dispatchEvent(new CustomEvent('niko:knew', { detail: answer }));
       if (r.goal && !opts.silent) window.dispatchEvent(new CustomEvent('niko:goal'));
       if (r.bots && !opts.silent) window.dispatchEvent(new CustomEvent('niko:bots'));
       if (r.app && !opts.silent) window.dispatchEvent(new CustomEvent('niko:app', { detail: { app: r.app, screen: r.screen } }));
