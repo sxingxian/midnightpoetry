@@ -15,7 +15,7 @@ import { daily, forgetPayments, forgetStripeMode, trialAddress } from '../apps/a
 import { forgetAiDefaults } from '../apps/api/src/access.ts';
 import { cleanApp } from '../apps/api/src/studio.ts';
 import { overLimits } from '../apps/api/src/zyraChange.ts';
-import { forgetStories, newStory, readFeed, storyLines, toLines } from '../apps/api/src/stories.ts';
+import { forgetStories, newStory, readFeed, recorded, storyLines, toLines } from '../apps/api/src/stories.ts';
 import { readScenes } from '../apps/api/src/storyPictures.ts';
 import { nikoCall, nikoKnew, nikoMayKnow, botView, cleanPlan, cleanVerdict, forBots, forGoal, GOAL_LIMITS, goalIn, HEAR, LINK, LOOK, ownWords, pickAsks } from '@niko/shared';
 import { createDb } from '@niko/db';
@@ -572,9 +572,12 @@ const item = (title, link, tags, d = 'Wed, 23 Dec 2026 04:00:00 GMT') => `<item>
 const S = 'https://sxingxian.com/story/';
 const FEED = `<rss><channel><title>Site</title><link>https://sxingxian.com/</link>${item('The Ferry &amp; the [Fog]', S + 'the-ferry', ['Horror Series'])}${item('Kept Shut', S + 'kept-shut', ['Religion', 'Biblical'])}${item('A Monitor', 'https://hey.example.com/monitor/', ['Technology'])}${item('Bad', 'javascript:alert(1)', [])}${item('Sneaky', 'https://sxingxian.com/story/../admin', [])}</channel></rss>`;
 const story = `<article class="article" data-read="n:1"><h1>The Ferry</h1><div class="hero"></div><div class="prose"><p>The ferry left <strong>late</strong>.<br>Nobody minded &amp; nobody spoke.</p><figure class="fig"><p>A caption.</p></figure><h2>Two</h2><blockquote><p>&ldquo;Is it far?&rdquo;</p></blockquote></div><aside class="ad ad-mid"><p>Buy this</p></aside><div class="prose prose-cont"><p>It wasn&#39;t &lt;b&gt;.</p></div><section class="series-box"><li>Part 2</li></section><p>Footer</p></article>`;
-let ferry = story;
+let ferry = story, said = '', soundType = 'audio/mpeg';
+const ENTRY = '0b8f6c1e-2f43-4a7d-9c55-3a1f0d9e7b21', PART = 'ab'.repeat(16), withSound = story.replace('<div class="hero">', `<div class="listen-row" data-listen="${ENTRY}" data-title="The Ferry"></div><div class="hero">`);
 const siteAnswers = (u, init) => {
   asks.push({ path: u.pathname, headers: init.headers }); if (!siteUp) return new Response('no', { status: 503 });
+  if (u.pathname === `/api/listen/${ENTRY}`) return new Response(said);
+  if (u.pathname.startsWith(`/api/listen/${ENTRY}/`)) return new Response('sound', { headers: { 'content-type': soundType } });
   if (u.pathname === '/rss.xml') return new Response(FEED, { headers: { 'content-type': 'application/rss+xml' } });
   return u.pathname === '/story/the-ferry' ? new Response(ferry) : u.pathname === '/story/kept-shut' ? new Response('<article class="article locked"><h1>Kept Shut</h1><p>Hint: tea</p></article>') : new Response('no', { status: 404 });
 };
@@ -592,6 +595,19 @@ await ok('stories: the site’s own tags, links elsewhere only opened, and nothi
   const r = (await mei.get('/superior/stories/the-ferry')).data;
   assert.deepEqual(r.lines, ['The ferry left late. Nobody minded & nobody spoke.', 'Two', '“Is it far?”', 'It wasn\'t <b>.'], 'no captions, ads, series box or footer');
   assert.ok(asks.every((a) => Object.keys(a.headers).join() === 'user-agent'));
+});
+await ok('stories: the site’s own recording is used when it has one, and the person’s voice reads what it lacks', async () => {
+  const get = async () => (await mei.get('/superior/stories/the-ferry')).data, plain = await get(); assert.equal(plain.sounds, undefined); assert.equal(plain.entry, undefined);
+  ferry = withSound; const all = [{ b: -1, t: 'The Ferry', a: PART, s: 1 }, { b: 0, t: 'The ferry left late. Nobody minded & nobody spoke.', a: PART, s: 3 }, { b: 1, t: 'Two' }, { b: 2, t: '“Is it far?”', a: '../../admin' }];
+  said = JSON.stringify({ pieces: all, speed: 1, lang: 'en' }); const r = await get();
+  assert.deepEqual(r.lines, all.map((p) => p.t)); assert.deepEqual(r.sounds, [`${ENTRY}/${PART}`, `${ENTRY}/${PART}`, null, null]);
+  for (const s of ['', 'null', '{"pieces":5}', JSON.stringify({ pieces: all.map(({ b, t }) => ({ b, t })) })]) { said = s; assert.deepEqual(await get(), plain, 'none ready: read as before'); }
+  const f = `/superior/stories/sound/${ENTRY}/`, ask = (b, p) => b.raw(p), n = asks.length; assert.equal((await ask(new Browser(), f + PART)).status, 401); for (const p of [f + 'x', f + '..%2F..%2Fadmin', `/superior/stories/sound/rss/${PART}`]) assert.equal((await ask(mei, p)).status, 404); assert.equal(asks.length, n, 'the site isn’t even asked');
+  const s = await ask(mei, f + PART); assert.equal(s.status, 200); assert.equal(s.headers.get('content-type'), 'audio/mpeg'); assert.equal(s.headers.get('x-content-type-options'), 'nosniff'); soundType = 'text/html'; assert.equal((await ask(mei, f + PART)).status, 404); soundType = 'audio/mpeg';
+  assert.ok(asks.every((a) => Object.keys(a.headers).join() === 'user-agent'));
+  // Pictures keep their place in the words, though the recording cuts them elsewhere and says the title first.
+  ferry = story; const real = globalThis.fetch; globalThis.fetch = async () => new Response(JSON.stringify({ pieces: [{ b: -1, t: 'Title', a: PART }, { b: 0, t: 'Aaaa bbbb.', a: PART }, { b: 0, t: 'Cccc dddd.', a: PART }, { b: 1, t: 'Eeee.', a: PART }] }));
+  try { assert.deepEqual((await recorded(ENTRY, ['Aaaa bbbb. Cccc dddd.', 'Eeee.'], [{ at: 0 }, { at: 1 }])).pictures, [{ at: 0 }, { at: 3 }]); } finally { globalThis.fetch = real; }
 });
 await ok('stories: a password-protected one, or one that isn’t in the feed, is never read', async () => {
   const r = await mei.get('/superior/stories/kept-shut'); assert.equal(r.status, 409); assert.match(r.data.error, /password/); assert.doesNotMatch(JSON.stringify(r.data), /tea/);

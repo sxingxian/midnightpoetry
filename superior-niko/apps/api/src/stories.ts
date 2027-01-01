@@ -69,10 +69,37 @@ export function storyLines(html: string): string[] {
   if (!lines.length) throw new StoryProblem('There are no words to read in that one. You can open it on the site.');
   return lines;
 }
-export async function readStory(id: string): Promise<Story & { lines: string[] }> {
+/** `entry`: what the site calls the story where it offers its own recording. Null when it offers none. */
+export async function readStory(id: string): Promise<Story & { lines: string[]; entry: string | null }> {
   const s = (await latestStories()).find((x) => x.id === id);
   if (!s) throw new StoryProblem('That story isn’t among the newest ones any more. You can find it on the site.');
-  return { ...s, lines: storyLines(await page(`/story/${s.id}`)) };
+  const html = await page(`/story/${s.id}`);
+  return { ...s, lines: storyLines(html), entry: new RegExp(`<div\\b[^>]*\\bclass="listen-row"[^>]*\\bdata-listen="(${ENTRY})"`).exec(html)?.[1] ?? null };
+}
+
+// ---------------------------------------------------------------- the site's own recording
+// The site reads each story once and keeps the sound in short pieces, each with its words. Nothing here can have any made:
+// a piece that isn't ready (or whose words just changed) has no sound, and the person's own voice reads it.
+const ENTRY = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}', PIECE = '[0-9a-f]{32}', letters = (t: string) => t.match(/[\p{L}\p{N}]/gu)?.length ?? 0;
+/** A story's recording: its words piece by piece, where each piece's sound is, and the pictures moved to the same place in the words. */
+export async function recorded<P extends { at: number }>(entry: string | null, lines: string[], pictures: P[]): Promise<{ lines: string[]; sounds: (string | null)[]; pictures: P[] } | null> {
+  let all: unknown;
+  try { all = entry && (JSON.parse(await page(`/api/listen/${entry}`)) as { pieces?: unknown } | null)?.pieces; } catch { return null; }
+  if (!Array.isArray(all) || all.length > 2000) return null;
+  const pieces = all.map((p) => ({ title: p?.b === -1, t: typeof p?.t === 'string' ? p.t.slice(0, 1200).trim() : '', a: new RegExp(`^${PIECE}$`).test(String(p?.a)) ? `${entry}/${p.a}` : null })).filter((p) => p.t);
+  if (!pieces.some((p) => p.a)) return null;
+  // The same words are cut in other places here, so a picture goes to the piece that holds its line's first letter.
+  let sum = 0; const starts = pieces.map((p) => { const at = sum; if (!p.title) sum += letters(p.t); return at; }), whole = letters(lines.join('')) || 1;
+  const moved = pictures.map((p) => { const at = (letters(lines.slice(0, p.at).join('')) / whole) * sum; return { ...p, at: p.at ? Math.max(0, starts.filter((s) => s <= at + 0.5).length - 1) : 0 }; });
+  return { lines: pieces.map((p) => p.t), sounds: pieces.map((p) => p.a), pictures: moved };
+}
+/** One piece's sound, passed on. The site gives it only for a story anyone may read, and is told nothing about the person. */
+export async function storySound(entry: string, piece: string): Promise<Response> {
+  const no = new Response(null, { status: 404, headers: { 'cache-control': 'no-store' } });
+  if (!new RegExp(`^${ENTRY}/${PIECE}$`).test(`${entry}/${piece}`)) return no;
+  const r = await fetch(`${SITE}/api/listen/${entry}/${piece}`, { redirect: 'manual', signal: AbortSignal.timeout(15_000), headers: { 'user-agent': 'Superior Niko' } }).catch(() => null), type = r?.headers.get('content-type')?.split(';')[0] ?? '';
+  if (!r?.ok || !/^audio\/(mpeg|ogg|aac)$/.test(type)) { console.warn(`stories: a recording answered ${r?.status ?? 'nothing'}`); return no; }
+  return new Response(r.body, { headers: { 'content-type': type, 'x-content-type-options': 'nosniff', 'cache-control': 'private, max-age=86400' } });
 }
 
 // ---------------------------------------------------------------- a new one
