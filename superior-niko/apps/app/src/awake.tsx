@@ -3,7 +3,8 @@
 // (the wake lock stops both), so Niko dims itself instead: after a minute with nothing going on, a dark veil fades in;
 // any touch, key, mouse movement or Niko starting to listen or speak brings the screen straight back.
 // Superior Niko goes to sleep instead (superior/Standby.tsx), then or when it is told to, in the look chosen in Settings.
-// Locking sends it to sleep too, in any window: that is its locked screen, and a tap on it asks for the code.
+// Locking sends it to sleep too, in any window: that is its locked screen, there from the moment
+// Niko opens, and only a tap or a key leaves it, to ask for the code.
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { standbyLook, type StandbyLook } from '@niko/shared';
@@ -57,6 +58,7 @@ export function Awake() {
     if (!rests && dim !== 'rest') { setDim(false); return; }
     const wake = (e: Event) => {
       if (dim === 'rest') {
+        if (nRef.current.locked && (e.type === 'pointermove' || e.type === 'wheel')) return;
         if (e.type === 'pointermove') {
           const { clientX: x, clientY: y } = e as PointerEvent, at = (from.current ??= [x, y]);
           if (Date.now() - since.current < SETTLE_MS) { from.current = [x, y]; return; }
@@ -64,7 +66,7 @@ export function Awake() {
         }
         // The key that wakes it does nothing else. (A tap lands on the standby screen.)
         if (e.type === 'keydown') { e.preventDefault(); e.stopPropagation(); }
-        if (nRef.current.locked && (e.type === 'keydown' || e.type === 'pointerdown')) nRef.current.requestUnlock('Enter your code.');
+        if (nRef.current.locked) nRef.current.requestUnlock('Enter your code.');
       }
       last.current = Date.now(); setDim(false);
     };
@@ -76,11 +78,11 @@ export function Awake() {
   // Listening, thinking or speaking counts as use.
   useEffect(() => { if (n.mode !== 'idle') { last.current = Date.now(); setDim(false); } }, [n.mode]);
 
-  // Locked while open: asleep at once. Opened already locked: the way to unlock shows first, then it sleeps like any other.
-  const open = useRef(false);
-  useEffect(() => { if (locked && open.current) setDim('rest'); open.current = !!n.me && !n.me.locked && !locked; }, [n.me, locked]);
-  // The code is asked for (by voice, too): awake.
-  useEffect(() => { if (n.lockAsk) { last.current = Date.now(); setDim(false); } }, [n.lockAsk]);
+  // Locked: asleep, unless the code is being asked for (by voice, too).
+  useEffect(() => { if (n.lockAsk) { last.current = Date.now(); setDim(false); } else if (locked) setDim('rest'); }, [n.lockAsk, locked]);
+  // Opened already locked: nothing of the page shows before the standby screen, and Niko is asleep from the start.
+  const opening = useRef(true), settled = useRef(false);
+  useEffect(() => { if (n.me && !n.me.locked) opening.current = false; }, [n.me]);
 
   useEffect(() => {
     if (!SUPERIOR) return;
@@ -96,13 +98,15 @@ export function Awake() {
     asleep.current = dim === 'rest';
     // A code half typed doesn't wait there for the next person.
     if (dim === 'rest' && nRef.current.lockAsk) nRef.current.cancelUnlock();
-    if (dim === 'rest') { since.current = Date.now(); from.current = null; before.current = waiting.current?.key; setNews(null); setShown(asked?.look ?? standbyLook(n.me?.appearance.standby)); } else setAsked(null);
+    if (dim === 'rest') { settled.current = opening.current; opening.current = false; since.current = Date.now(); from.current = null; before.current = waiting.current?.key; setNews(null); setShown(asked?.look ?? standbyLook(n.me?.appearance.standby)); } else setAsked(null);
   }, [dim]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const veil = want ? <div className={'awake-dim' + (dim === 'veil' ? ' on' : '')} aria-hidden="true" /> : null;
+  const cover = <div className="sn-rest" style={{ animation: 'none' }} aria-hidden="true" />;
+  if (SUPERIOR && opening.current && n.me?.locked && !shown) return cover;
   if (shown && n.me) {
     const hears = !!n.me.engine.wake && n.micOn && !n.wakeNote && !n.quiet;
-    return <>{veil}<Suspense><Standby on={dim === 'rest'} look={shown} hint={locked ? (hears ? 'Locked. Say “Niko” or tap, then enter your code' : 'Locked. Tap anywhere, then enter your code') : hears ? 'Say “Niko”, or tap anywhere' : 'Tap anywhere to wake Niko'} news={news} onGone={() => setShown(null)} /></Suspense></>;
+    return <>{veil}<Suspense fallback={settled.current ? cover : null}><Standby on={dim === 'rest'} settled={settled.current} locked={locked} look={shown} hint={locked ? (hears ? 'Locked. Say “Niko” or tap, then enter your code' : 'Locked. Tap anywhere, then enter your code') : hears ? 'Say “Niko”, or tap anywhere' : 'Tap anywhere to wake Niko'} news={news} onGone={() => setShown(null)} /></Suspense></>;
   }
   return veil;
 }

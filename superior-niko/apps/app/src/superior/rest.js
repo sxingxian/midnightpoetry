@@ -69,8 +69,8 @@ const DUST_V=`${HEAD}in vec4 p;out float b;uniform vec2 res,cc,par;uniform float
 b=(.25+.75*pow(.5+.5*sin(t*(.4+p.w)+p.w*40.),3.))*clamp(f*.8,.2,1.)*(s.y>hy?1.-kw:1.);gl_PointSize=(1.+1.7*p.w*f)*dpr;gl_Position=vec4(s.x/res.x*2.-1.,1.-s.y/res.y*2.,0,1);}`;
 const DUST_F=`${HEAD}in float b;out vec4 o;void main(){float d=length(gl_PointCoord-.5);o=vec4(vec3(.74,.84,1.)*smoothstep(.5,.1,d)*b*.55,0);}`;
 
-/** `from`: where Niko is on screen when it lies down and where it goes back to. `onUp`: awake again, as soon as the page may show. */
-export function createRest({canvas,from,look:first,onUp,onLost}){
+/** `from`: where Niko is on screen when it lies down and where it goes back to. `settled`: start asleep. `onUp`: awake again, as soon as the page may show. */
+export function createRest({canvas,from,look:first,settled,onUp,onLost}){
  const g=canvas.getContext('webgl2',{alpha:false,antialias:false,powerPreference:'high-performance'});if(!g)return null;
  const prog=(v,f)=>{const p=g.createProgram();for(const[k,s]of[[g.VERTEX_SHADER,v],[g.FRAGMENT_SHADER,f]]){const o=g.createShader(k);g.shaderSource(o,s);g.compileShader(o);if(!g.getShaderParameter(o,g.COMPILE_STATUS))throw new Error(g.getShaderInfoLog(o));g.attachShader(p,o)}g.linkProgram(p);const u={};return{p,u:n=>u[n]??=g.getUniformLocation(p,n),a:n=>g.getAttribLocation(p,n)}};
  const P={scene:prog(QUAD_V,SCENE),core:prog(QUAD_V,coreF(true)),show:prog(QUAD_V,SHOW),blob:prog(QUAD_V,BLOB),line:prog(LINE_V,LINE_F),dust:prog(DUST_V,DUST_F)},q=g.createBuffer(),lb=g.createBuffer(),db=g.createBuffer(),N=620;
@@ -78,7 +78,7 @@ export function createRest({canvas,from,look:first,onUp,onLost}){
  {const a=new Float32Array(N*4);for(let i=0;i<N;i++){const th=Math.random()*TAU,rr=1.6+Math.random()**.7*9;a.set([Math.cos(th)*rr*1.3,Math.sin(th)*rr*.8,(Math.random()-.5)*11,Math.random()**2],i*4)}g.bindBuffer(g.ARRAY_BUFFER,db);g.bufferData(g.ARRAY_BUFFER,a,g.STATIC_DRAW)}
  const TS=768,tx=g.createTexture(),fb=g.createFramebuffer();g.bindTexture(g.TEXTURE_2D,tx);g.texImage2D(g.TEXTURE_2D,0,g.RGBA,TS,TS,0,g.RGBA,g.UNSIGNED_BYTE,null);for(const[k,v]of[[g.TEXTURE_MIN_FILTER,g.LINEAR],[g.TEXTURE_MAG_FILTER,g.LINEAR],[g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE],[g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE]])g.texParameteri(g.TEXTURE_2D,k,v);g.bindFramebuffer(g.FRAMEBUFFER,fb);g.framebufferTexture2D(g.FRAMEBUFFER,g.COLOR_ATTACHMENT0,g.TEXTURE_2D,tx,0);g.bindFramebuffer(g.FRAMEBUFFER,null);
  const mix=(a,b,k)=>a+(b-a)*k,span=(p,a,b)=>Math.max(0,Math.min(1,(p-a)/(b-a))),io=x=>x<.5?4*x**3:1-(-2*x+2)**3/2,land=x=>1-(1-x)**4,bump=(p,a,b)=>Math.sin(Math.PI*span(p,a,b)),back=x=>{const c=1.5,y=x-1;return 1+(c+1)*y**3+c*y*y};
- const LOOKS=['afloat','eclipse','drift'],k=Object.fromEntries(LOOKS.map(n=>[n,+(n===first)]));let look=first,want=1,p=0,go=0,raf=0,drawn=0,up=true,t=0,tc=20,flow=0,last=performance.now(),W=0,H=0,dpr=1,cap=Math.min(devicePixelRatio||1,1.5),slow=0,rip=[9,9,9],beat=0,wave=null,ping=null;
+ const LOOKS=['afloat','eclipse','drift'],k=Object.fromEntries(LOOKS.map(n=>[n,+(n===first)]));let look=first,want=1,p=+!!settled,go=p,raf=0,drawn=0,up=true,t=0,tc=20,flow=0,last=performance.now(),W=0,H=0,dpr=1,cap=Math.min(devicePixelRatio||1,1.5),slow=0,rip=[9,9,9],beat=0,wave=null,ping=null;
  const lost=e=>{e.preventDefault();cancelAnimationFrame(raf);onLost?.()};canvas.addEventListener('webglcontextlost',lost);
  const pos={x:0,y:0,s:60,r:3.7,tilt:.5,pit:.43,open:1,cy:0};
  const at=(ring,th)=>{const r=pos.r,x=Math.cos(th)*r,z=Math.sin(th)*r,a=ring?-pos.tilt:pos.tilt,px=x*Math.cos(a),py=x*Math.sin(a),y2=py*Math.cos(pos.pit)-z*Math.sin(pos.pit),z2=z*Math.cos(pos.pit)+py*Math.sin(pos.pit),f=D/(D-z2);let X=pos.x+px*pos.s*f,Y=pos.y-y2*pos.s*f,dz=z2/r;
