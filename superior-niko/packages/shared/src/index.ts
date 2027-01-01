@@ -131,6 +131,9 @@ export const PROVIDERS: ProviderDef[] = [
     { key: 'voice', label: 'Voice name', type: 'text', optional: true, shown: true },
     { key: 'model', label: 'Model name', type: 'text', optional: true, shown: true },
     { key: 'apiKey', label: 'API key', type: 'password', optional: true },
+    // A service token, for a server behind Cloudflare Access. Both are kept like a key: never shown, and dropped when the address changes.
+    { key: 'accessId', label: 'Cloudflare Access client ID', type: 'password', optional: true },
+    { key: 'accessSecret', label: 'Cloudflare Access client secret', type: 'password', optional: true },
   ], can: { read: false, send: false } },
   { id: 'self-hosted-image', name: 'Your own image server', group: 'ai', how: 'An image model server you run · OpenAI-compatible', kind: 'token', hidden: true, fields: [
     { key: 'baseUrl', label: 'Server address', type: 'url', placeholder: 'https://', shown: true },

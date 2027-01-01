@@ -48,7 +48,7 @@ import { forgetLearnedInNiko } from '../knLearnOff';
 import { cleanStopsNear, nearBlock, stopsNear } from '../transitNear';
 import { diffGlance, limitsFor } from '../glance';
 import { Declined, defaultImageLabel, serverKey, IMAGE_PROVIDERS_LIST, imageKeyInfo, imageKeyProblem, imageKeys, loadImageKeys, MAX_PROMPT, paint, saveImageKeys, type ImageKey, imageKeyFrom } from '../images';
-import { defaultVoiceLabel, Gone, listVoices, loadVoiceKeys, voiceKeys, noteVoice, saveVoiceKeys, speakWithKey, voiceKeyInfo, voiceKeyProblem, type VoiceKey, voiceKeyFrom } from '../voices';
+import { accessProblem, defaultVoiceLabel, Gone, listVoices, loadVoiceKeys, voiceKeys, noteVoice, saveVoiceKeys, speakWithKey, voiceKeyInfo, voiceKeyProblem, type VoiceKey, voiceKeyFrom } from '../voices';
 import { calendarIdLink, calendarsOf, calendarsSecret, cleanCalName, icalCheckOne, newCalId, normalizeLink, shownCalendars, type Cal } from '../calendarlink';
 import { accountLimitsFor } from '../limits';
 import { countryOf, cleanPoint, findRoute, loadMapKeys, mapKeyInfo, mapKeys, mapKeyProblem, MAP_PROVIDERS_LIST, NotFound, saveMapKeys, testMapKey, type MapKey, mapKeyFrom } from '../maps';
@@ -302,6 +302,7 @@ app.get('/connections', async (c) => {
       values: (linked.get(p.id) as any)?.values ?? null,
       // Only whether a key is saved, never the key.
       hasKey: p.id === 'self-hosted-ai' ? !!(linked.get(p.id) as any)?.hasKey : undefined,
+      hasAccess: p.id === 'self-hosted-voice' ? !!(linked.get(p.id) as any)?.hasAccess : undefined,
       readsGroups: p.id === 'telegram-bot' ? (linked.get(p.id) as any)?.readsGroups ?? null : undefined,
     })),
     apps: APPS.map((a) => ({
@@ -406,6 +407,7 @@ app.post('/connections/:provider', async (c) => {
     if (!f.optional) return c.json({ error: `Type the ${f.label.toLowerCase()} again when you change the address.` }, 400);
     secret[f.key] = '';
   }
+  if (def.id === 'self-hosted-voice') { const problem = accessProblem(secret.accessId ?? '', secret.accessSecret ?? ''); if (problem) return c.json({ error: problem }, 400); }
   // Mail and calendar links are checked before they are saved, so a wrong password or link is caught now.
   try {
     if (isImapProvider(def.id)) await imapCheck(def.id, secret);
@@ -421,6 +423,7 @@ app.post('/connections/:provider', async (c) => {
   const meta: Record<string, unknown> = { values: shownValues(def, secret) };
   if (isImapProvider(def.id)) meta.label = secret.email || secret.username;
   if (def.id === 'self-hosted-ai') meta.hasKey = !!secret.apiKey;
+  if (def.id === 'self-hosted-voice') meta.hasAccess = !!secret.accessId;
   const id = crypto.randomUUID();
   if (def.id === 'telegram-bot') {
     secret.hookSecret = randomToken(24);
@@ -437,6 +440,7 @@ app.post('/connections/:provider', async (c) => {
   await db.delete(connections).where(and(eq(connections.userId, u.id), eq(connections.provider, def.id)));
   await db.insert(connections).values({ id, userId: u.id, provider: def.id, secretEnc: await seal(c.env.ENCRYPTION_KEY, secret), meta });
   if (def.id === 'self-hosted-ai') await endServerRest(db, u);
+  if (def.id === 'self-hosted-voice') await noteVoice(db, u, 'self-hosted', null); // tried again at once, as a changed voice key is
   await audit(c, 'connection.linked', { provider: def.id }, u.id);
   // The signing secret is shown once so the user can paste it into their automation tool.
   return c.json({ ok: true, inboundUrl: meta.inboundUrl ?? null, signingSecret: secret.signingSecret ?? null });
@@ -2137,7 +2141,7 @@ app.post('/image', async (c) => {
 // "Preview" may pass settings that are not saved yet; they are used for that one request only.
 // A voice that fails is set to rest (usage limit, refused key, no answer), so the next lines skip it straight away.
 const TTS_MAX_CHARS = 800;
-type TtsBody = { text?: string; source?: string; workersVoice?: string; baseUrl?: string; voice?: string; model?: string; apiKey?: string; key?: any; preview?: boolean; /** The second part of an answer whose first sentence was just spoken. */ rest?: boolean };
+type TtsBody = { text?: string; source?: string; workersVoice?: string; baseUrl?: string; voice?: string; model?: string; apiKey?: string; accessId?: string; accessSecret?: string; key?: any; preview?: boolean; /** The second part of an answer whose first sentence was just spoken. */ rest?: boolean };
 const ttsError = (c: { json: (b: unknown, s: any) => Response }, error: string, status = 502, rest?: BrainRest | null) => c.json({ error, ...(rest ? { rest } : {}) }, status);
 app.post('/voice/tts', async (c) => {
   const b = await c.req.json<TtsBody>().catch(() => ({} as TtsBody));
@@ -2233,9 +2237,11 @@ async function selfHostedTts(c: any, text: string, b: TtsBody): Promise<{ bytes:
   const pick = (k: 'baseUrl' | 'voice' | 'model' | 'apiKey') => (typeof b[k] === 'string' && b[k]!.trim() ? b[k]!.trim() : saved?.[k] ?? '').slice(0, 500);
   const baseUrl = pick('baseUrl');
   if (!publicHttpsUrl(baseUrl)) throw new BrainFail('no server', 'refused', 30 * 60_000, saved ? 'The voice server address must be a public https address.' : 'Your voice server is not set up yet.');
-  // A saved key is only sent to the saved address.
-  const apiKey = typeof b.apiKey === 'string' && b.apiKey.trim() ? b.apiKey.trim() : saved && sameOrigin(saved.baseUrl ?? '', baseUrl) ? saved.apiKey ?? '' : '';
-  return speakWithKey({ id: 'self', label: '', provider: 'openai', baseUrl, voice: pick('voice') || 'alloy', model: pick('model') || 'tts-1', region: '', apiKey }, text);
+  // What is saved is only sent to the saved address.
+  const secret = (k: 'apiKey' | 'accessId' | 'accessSecret') => (typeof b[k] === 'string' && b[k]!.trim() ? b[k]!.trim() : saved && sameOrigin(saved.baseUrl ?? '', baseUrl) ? saved[k] ?? '' : '');
+  const apiKey = secret('apiKey'), accessId = secret('accessId'), accessSecret = secret('accessSecret'), problem = accessProblem(accessId, accessSecret);
+  if (problem) throw new BrainFail('access token', 'refused', 30 * 60_000, problem);
+  return speakWithKey({ accessId, accessSecret, id: 'self', label: '', provider: 'openai', baseUrl, voice: pick('voice') || 'alloy', model: pick('model') || 'tts-1', region: '', apiKey }, text);
 }
 
 export { getConnection };

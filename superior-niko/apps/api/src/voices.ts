@@ -11,7 +11,8 @@ import { seal } from './lib/crypto';
 import { credentials, publicHttpsUrl } from './providers';
 import { withProvided } from './provided';
 
-export interface VoiceKey extends VoiceKeyInfo { apiKey: string }
+/** `accessId` and `accessSecret`: a Cloudflare Access service token, only for the person's own voice server. */
+export interface VoiceKey extends VoiceKeyInfo { apiKey: string; accessId?: string; accessSecret?: string }
 export const TTS_MAX_BYTES = 8 * 1024 * 1024;
 const MIN = 60_000, HOUR = 60 * MIN;
 const PROVIDERS: VoiceProvider[] = ['openai', 'elevenlabs', 'google', 'azure', 'deepgram', 'cartesia', 'fishaudio'];
@@ -71,9 +72,17 @@ export function voiceKeyProblem(k: Pick<VoiceKey, 'provider' | 'voice' | 'baseUr
 }
 
 // ---------------------------------------------------------------- speaking
+/** What is wrong with a Cloudflare Access service token, or null. Having none is fine. */
+export function accessProblem(id: string, secret: string): string | null {
+  if (!id && !secret) return null;
+  if (!id || !secret) return 'Cloudflare Access needs both the client ID and the client secret.';
+  return /^[\x21-\x7e]{3,128}$/.test(id) && /^[\x21-\x7e]{8,256}$/.test(secret) ? null : 'That Cloudflare Access token isn’t valid.';
+}
+const accessStopped = () => new BrainFail('cloudflare access', 'refused', 30 * MIN, 'Cloudflare Access stopped Niko. Check the service token under “Behind Cloudflare Access”, and that your Access application has a Service Auth policy for it.');
 async function fail(res: Response): Promise<BrainFail> {
   const body = (await res.text().catch(() => '')).slice(0, 2000);
   const text = body.toLowerCase();
+  if ((res.status === 401 || res.status === 403) && /cloudflareaccess|cf-access|cloudflare access/.test(text)) return accessStopped();
   const detail = providerMessage(body);
   const wait = waitFrom(body, res.headers.get('retry-after'));
   const quota = /quota|credit|limit|billing|insufficient|exceeded|payment|character/.test(text);
@@ -101,6 +110,7 @@ async function call(url: string, init: RequestInit): Promise<Response> {
 }
 
 async function audioOf(res: Response): Promise<{ bytes: Uint8Array; type: string }> {
+  if (res.status >= 300 && res.status < 400 && /^https:\/\/[^/]+\.cloudflareaccess\.com\//i.test(res.headers.get('location') ?? '')) throw accessStopped();
   if (res.status >= 300 && res.status < 400) throw new BrainFail('redirect', 'refused', 30 * MIN, 'It tried to redirect the request. Use its final https address.');
   if (!res.ok) throw await fail(res);
   const type = res.headers.get('content-type') ?? '';
@@ -129,7 +139,7 @@ export async function speakWithKey(k: VoiceKey, text: string, signal?: AbortSign
   if (k.provider === 'openai') {
     const root = publicHttpsUrl(k.baseUrl)!.toString().replace(/\/+$/, '');
     const url = /\/audio\/speech$/.test(root) ? root : /\/v1$/.test(root) ? `${root}/audio/speech` : `${root}/v1/audio/speech`;
-    return audioOf(await call(url, { signal, method: 'POST', headers: { authorization: `Bearer ${k.apiKey}`, 'content-type': 'application/json', accept: 'audio/mpeg' },
+    return audioOf(await call(url, { signal, method: 'POST', headers: { authorization: `Bearer ${k.apiKey}`, 'content-type': 'application/json', accept: 'audio/mpeg', ...(k.accessId && k.accessSecret ? { 'cf-access-client-id': k.accessId, 'cf-access-client-secret': k.accessSecret } : {}) },
       body: JSON.stringify({ model: k.model || 'gpt-4o-mini-tts', voice: k.voice || 'alloy', input: text, response_format: 'mp3' }) }));
   }
   if (k.provider === 'elevenlabs') {
