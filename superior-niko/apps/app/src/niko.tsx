@@ -276,8 +276,8 @@ function serverSpeech(source: VoiceSource, whole: string): Speech {
     u.onend = cleanup; u.onerror = cleanup;
     window.speechSynthesis.speak(u);
   });
-  let resolveDone!: () => void;
-  const done = new Promise<void>((a) => { resolveDone = a; });
+  let resolveDone!: () => void, resolveMade!: () => void;
+  const done = new Promise<void>((a) => { resolveDone = a; }), made = new Promise<void>((a) => { resolveMade = a; });
   const cleanup = () => { if (url) URL.revokeObjectURL(url); url = ''; resolveDone(); };
   const started = (async () => {
     const timer = window.setTimeout(() => ctl.abort(), 15_000);
@@ -295,13 +295,26 @@ function serverSpeech(source: VoiceSource, whole: string): Speech {
       el = new Audio(url);
       el.onended = cleanup; el.onerror = cleanup;
       await el.play();
-      if (rest) { const next = more(); next.catch(() => undefined); el.onended = () => finish(next); }
+      if (rest) { const next = more(); next.then(() => resolveMade(), () => resolveMade()); el.onended = () => finish(next); } else resolveMade();
     } catch (e) {
       cleanup();
       throw new Error(ctl.signal.aborted ? 'That voice took too long to answer.' : (e as Error).message);
     } finally { window.clearTimeout(timer); }
   })();
-  return { started, done, stop: () => { stopped = true; ctl.abort(); el?.pause(); cleanup(); } };
+  return { started, done, made, stop: () => { stopped = true; ctl.abort(); el?.pause(); cleanup(); } };
+}
+/** A line made ahead of time by a server voice, played the moment it is asked for (or once it is ready). */
+function readySpeech(sound: Promise<Blob>): Speech {
+  let el: HTMLAudioElement | null = null, url = '', stopped = false, resolveDone!: () => void;
+  const done = new Promise<void>((a) => { resolveDone = a; });
+  const cleanup = () => { if (url) URL.revokeObjectURL(url); url = ''; resolveDone(); };
+  const started = sound.then(async (b) => {
+    if (stopped) return;
+    url = URL.createObjectURL(b); el = new Audio(url);
+    el.onended = cleanup; el.onerror = cleanup;
+    await el.play();
+  });
+  return { started, done, made: started, stop: () => { stopped = true; el?.pause(); cleanup(); } };
 }
 /** This device's location, rounded to about 1 km, if the browser has it or the user allows it now. Never stored. */
 function whereAmI(): Promise<{ lat: number; lon: number } | undefined> {
@@ -341,19 +354,40 @@ function speakWith(source: VoiceSource, raw: string, engine: EnginePrefs | undef
 
 /** Reads lines one at a time outside the conversation (a bedtime story), with the voices in the person's order. A voice
  *  that can't speak is left out for the rest of it, so the voice doesn't keep changing. The device's own voice comes last.
- *  `read` ends with 'none' when nothing here can speak. shortcut: each line is made when it's needed, so there is a short
- *  gap between lines; make the next one ahead if that is too long. */
+ *  `read` ends with 'none' when nothing here can speak. `next` is the line after it: a server voice makes that one while
+ *  this one is heard, so a slow server leaves no gap. shortcut: the on-device voice makes each line when it's needed. */
 export function lineReader(engine: EnginePrefs | undefined, off: readonly string[]) {
   const voices = off.includes('sec:voices') ? [] : voiceOrder(engine).filter((s) => (s.startsWith('vkey:') || aiAllowed(off, voiceOption(s))) && (s === 'kokoro' ? kokoroReady() && !kokoroTooSlow() : !isResting(s, engine)));
   let now: Speech | null = null, run = 0;
+  // The last few lines made ahead, kept so that carrying on after a pause, or going back one, starts at once.
+  const ahead = new Map<string, { sound: Promise<Blob>; ready: boolean; ctl: AbortController }>();
+  const keyOf = (text: string) => `${voices[0]}\n${text}`;
+  const drop = (k: string) => { ahead.get(k)?.ctl.abort(); ahead.delete(k); };
+  const prepare = (text: string) => {
+    const source = voices[0], k = keyOf(text);
+    if (!source || source === 'kokoro' || ahead.has(k)) return;
+    const ctl = new AbortController();
+    const sound = fetch('/api/voice/tts', { method: 'POST', credentials: 'same-origin', signal: AbortSignal.any([ctl.signal, AbortSignal.timeout(25_000)]), headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: speakable(text) || text, source }) })
+      .then((r) => { if (!r.ok) throw new Error('That voice stopped.'); return r.blob(); });
+    const it = { sound, ready: false, ctl };
+    ahead.set(k, it);
+    sound.then(() => { it.ready = true; }, () => { if (ahead.get(k) === it) ahead.delete(k); });
+    while (ahead.size > 4) drop(ahead.keys().next().value!);
+  };
   const stop = () => { run++; now?.stop(); now = null; window.speechSynthesis?.cancel(); };
-  const read = async (text: string): Promise<'done' | 'stopped' | 'none'> => {
+  /** The story is closed: nothing more is made. */
+  const close = () => { stop(); for (const k of [...ahead.keys()]) drop(k); };
+  const read = async (text: string, next?: string): Promise<'done' | 'stopped' | 'none'> => {
     stop();
     const mine = run;
+    // Moved to another line: one still being made for elsewhere would only keep the server busy.
+    for (const [k, v] of [...ahead]) if (!v.ready && k !== keyOf(text)) drop(k);
     while (voices.length) {
-      const s = now = speakWith(voices[0]!, text, engine);
+      const k = keyOf(text), had = ahead.get(k), s = now = had ? readySpeech(had.sound) : speakWith(voices[0]!, text, engine);
+      if (next && s.made) void s.made.then(() => { if (mine === run) prepare(next); }, () => undefined);
       try { await s.started; if (mine !== run) { s.stop(); return 'stopped'; } await s.done; return mine === run ? 'done' : 'stopped'; }
-      catch { if (mine !== run) return 'stopped'; voices.shift(); }
+      // A line made ahead that failed is asked for once more in the usual way, which also says why it failed.
+      catch { if (mine !== run) return 'stopped'; if (had) drop(k); else voices.shift(); }
     }
     if (!window.speechSynthesis) return 'none';
     return new Promise((end) => {
@@ -365,7 +399,7 @@ export function lineReader(engine: EnginePrefs | undefined, off: readonly string
       window.speechSynthesis.speak(u);
     });
   };
-  return { read, stop };
+  return { read, stop, close };
 }
 
 export function NikoProvider({ children }: { children: ReactNode }) {

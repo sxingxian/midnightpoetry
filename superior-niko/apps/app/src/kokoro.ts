@@ -80,7 +80,8 @@ export async function kokoroRemove(): Promise<void> {
 }
 
 let ctx: AudioContext | null = null;
-export interface Speech { started: Promise<void>; done: Promise<void>; stop: () => void }
+/** `made`: all of its sound has been made (voices made on a server), so that server is free for the next line. */
+export interface Speech { started: Promise<void>; done: Promise<void>; stop: () => void; made?: Promise<void> }
 
 /** Speaks `text`. `started` settles when the first sound plays (or fails before any sound); `done` when it finishes. */
 export function kokoroSpeak(text: string, voice: string): Speech {
