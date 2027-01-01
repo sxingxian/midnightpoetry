@@ -1,6 +1,6 @@
 // Voice keys: each service is called the way it expects, failures are sorted into rests, and older keys still work.
 import assert from 'node:assert/strict';
-import { speakWithKey, listVoices, loadVoiceKeys, voiceKeyProblem, noteVoice, accessProblem } from '../apps/api/src/voices.ts';
+import { speakWithKey, listVoices, loadVoiceKeys, voiceKeyProblem, noteVoice, accessProblem, serverVoices } from '../apps/api/src/voices.ts';
 import { voiceOrder } from '../packages/shared/src/index.ts';
 import { store, fakeDb } from './brains-stubs.mjs';
 
@@ -28,6 +28,18 @@ await ok('Your own server behind Cloudflare Access: the service token goes along
   reply = was;
   assert.equal(accessProblem('', ''), null); assert.equal(accessProblem('svc.access', 'svc-secret-1'), null);
   assert.match(accessProblem('svc.access', ''), /both/); assert.match(accessProblem('svc.access', 'bad\nsecret-1'), /valid/);
+});
+await ok('Your own server lists its voices: Kokoro names made readable, English first, its own default, and no list is not an error', async () => {
+  const own = { ...base, id: 'self', provider: 'openai', baseUrl: 'https://voice.example.com', voice: '', accessId: 'svc.access', accessSecret: 'svc-secret-1' }, was = reply;
+  reply = () => Response.json({ voices: [{ id: 'jf_alpha', name: 'jf_alpha' }, { id: 'af_heart', name: 'af_heart' }, { id: 'bm_george', name: 'bm_george' }, { id: 'mine', name: 'My voice' }, { id: '<b>', name: 'x' }, { id: 'af_heart', name: 'af_heart' }, null], default_voice: 'bm_george' });
+  assert.deepEqual(await serverVoices(own), { voices: [{ id: 'af_heart', name: 'Heart · American woman' }, { id: 'bm_george', name: 'George · British man' }, { id: 'mine', name: 'My voice' }, { id: 'jf_alpha', name: 'Alpha · Japanese woman' }], first: 'bm_george' });
+  assert.equal(last.url, 'https://voice.example.com/v1/audio/voices'); assert.equal(last.init.headers['cf-access-client-id'], 'svc.access'); assert.equal(last.init.headers.authorization, 'Bearer KEY');
+  reply = () => Response.json({ voices: ['af_sky'] }); await serverVoices({ ...own, baseUrl: 'https://voice.example.com/v1/audio/speech' });
+  assert.equal(last.url, 'https://voice.example.com/v1/audio/voices'); assert.equal((await serverVoices(own)).first, 'af_sky');
+  for (const r of [() => new Response('no', { status: 404 }), () => new Response('<html>')]) { reply = r; assert.deepEqual(await serverVoices(own), { voices: [], first: '' }); }
+  reply = () => new Response(null, { status: 302, headers: { location: 'https://team.cloudflareaccess.com/x' } }); await assert.rejects(() => serverVoices(own), (e) => /Cloudflare Access stopped/.test(e.detail));
+  last = null; await assert.rejects(() => serverVoices({ ...own, baseUrl: 'https://192.168.1.2/v1' })); assert.equal(last, null, 'a home address is never asked');
+  reply = was;
 });
 await ok('ElevenLabs: voice in the path, xi-api-key', async () => {
   await speakWithKey({ ...base, id: 'b', provider: 'elevenlabs', voice: 'abc123' }, 'Hi');

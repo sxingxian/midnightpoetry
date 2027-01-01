@@ -48,7 +48,7 @@ import { forgetLearnedInNiko } from '../knLearnOff';
 import { cleanStopsNear, nearBlock, stopsNear } from '../transitNear';
 import { diffGlance, limitsFor } from '../glance';
 import { Declined, defaultImageLabel, serverKey, IMAGE_PROVIDERS_LIST, imageKeyInfo, imageKeyProblem, imageKeys, loadImageKeys, MAX_PROMPT, paint, saveImageKeys, type ImageKey, imageKeyFrom } from '../images';
-import { accessProblem, defaultVoiceLabel, Gone, listVoices, loadVoiceKeys, voiceKeys, noteVoice, saveVoiceKeys, speakWithKey, voiceKeyInfo, voiceKeyProblem, type VoiceKey, voiceKeyFrom } from '../voices';
+import { accessProblem, defaultVoiceLabel, Gone, listVoices, loadVoiceKeys, voiceKeys, noteVoice, saveVoiceKeys, serverVoices, speakWithKey, voiceKeyInfo, voiceKeyProblem, type VoiceKey, voiceKeyFrom } from '../voices';
 import { calendarIdLink, calendarsOf, calendarsSecret, cleanCalName, icalCheckOne, newCalId, normalizeLink, shownCalendars, type Cal } from '../calendarlink';
 import { accountLimitsFor } from '../limits';
 import { countryOf, cleanPoint, findRoute, loadMapKeys, mapKeyInfo, mapKeys, mapKeyProblem, MAP_PROVIDERS_LIST, NotFound, saveMapKeys, testMapKey, type MapKey, mapKeyFrom } from '../maps';
@@ -1829,6 +1829,15 @@ app.post('/voice/keys/voices', async (c) => {
   }
 });
 
+// The voices on the person's own voice server, as set on the screen (saved or not).
+app.post('/voice/server/voices', async (c) => {
+  const u = c.get('user');
+  if (await tooMany(c, 'voices:' + u.id, 30, 15)) return c.json({ error: 'Too many lookups just now. Try again in a few minutes.' }, 429);
+  if (!aiAllowed(await offFor(c.get('db'), u), 'v:self-hosted')) return c.json({ error: NOT_ON_ACCOUNT }, 403);
+  try { return c.json(await serverVoices(await voiceServer(c, await c.req.json<TtsBody>().catch(() => ({} as TtsBody))))); }
+  catch (e) { return c.json({ error: (e instanceof BrainFail && e.detail) || 'Your voice server didn’t list its voices.' }, 502); }
+});
+
 // ---------------------------------------------------------------- speech in (the Voice screen's Listening list)
 app.get('/voice/hear-keys', async (c) => {
   const keys = await hearKeys(c.env, c.get('db'), c.get('user'));
@@ -2232,7 +2241,9 @@ async function workersTts(c: any, text: string, voiceId: string | undefined): Pr
 }
 
 /** An OpenAI-compatible speech server (for example Kokoro-FastAPI or Chatterbox TTS Server) at a public https address. */
-async function selfHostedTts(c: any, text: string, b: TtsBody): Promise<{ bytes: Uint8Array; type: string }> {
+const selfHostedTts = async (c: any, text: string, b: TtsBody) => speakWithKey(await voiceServer(c, b), text);
+/** That server as set on the screen, or as saved. */
+async function voiceServer(c: any, b: TtsBody): Promise<VoiceKey> {
   const saved = (await credentials(c.env, c.get('db'), c.get('user').id, 'self-hosted-voice')) as Record<string, string> | null;
   const pick = (k: 'baseUrl' | 'voice' | 'model' | 'apiKey') => (typeof b[k] === 'string' && b[k]!.trim() ? b[k]!.trim() : saved?.[k] ?? '').slice(0, 500);
   const baseUrl = pick('baseUrl');
@@ -2241,7 +2252,7 @@ async function selfHostedTts(c: any, text: string, b: TtsBody): Promise<{ bytes:
   const secret = (k: 'apiKey' | 'accessId' | 'accessSecret') => (typeof b[k] === 'string' && b[k]!.trim() ? b[k]!.trim() : saved && sameOrigin(saved.baseUrl ?? '', baseUrl) ? saved[k] ?? '' : '');
   const apiKey = secret('apiKey'), accessId = secret('accessId'), accessSecret = secret('accessSecret'), problem = accessProblem(accessId, accessSecret);
   if (problem) throw new BrainFail('access token', 'refused', 30 * 60_000, problem);
-  return speakWithKey({ accessId, accessSecret, id: 'self', label: '', provider: 'openai', baseUrl, voice: pick('voice') || 'alloy', model: pick('model') || 'tts-1', region: '', apiKey }, text);
+  return { accessId, accessSecret, id: 'self', label: '', provider: 'openai', baseUrl, voice: pick('voice') || 'alloy', model: pick('model') || 'tts-1', region: '', apiKey };
 }
 
 export { getConnection };

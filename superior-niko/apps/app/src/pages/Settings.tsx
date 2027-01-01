@@ -1159,6 +1159,7 @@ export function Voice() {
   const [keys, setKeys] = useState<VoiceDraft[]>([]);
   const [open, setOpen] = useState<VoiceSource | null>(null);
   const [sh, setSh] = useState({ baseUrl: '', voice: '', model: '', apiKey: '', accessId: '', accessSecret: '' });
+  const shAsked = useRef('');
   const [lists, setLists] = useState<Record<string, { list: { id: string; name: string }[]; err: string; busy: boolean }>>({});
   const [note, setNote] = useState<Note>(null);
   const [busy, setBusy] = useState('');
@@ -1194,6 +1195,21 @@ export function Voice() {
   }, [ready, values]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!me || !e) return null;
   const set = (p: Partial<EnginePrefs>) => setE({ ...e, ...p });
+  const shBody = () => ({ baseUrl: sh.baseUrl || undefined, voice: sh.voice || undefined, model: sh.model || undefined, apiKey: sh.apiKey || undefined, accessId: sh.accessId || undefined, accessSecret: sh.accessSecret || undefined });
+  /** The voices on your own server: asked for when its settings open and when they change, or (again) with the button. */
+  const listServer = async (again = false) => {
+    if (!/^https:\/\/[^/]+\./i.test(sh.baseUrl.trim()) || !sh.accessId.trim() !== !sh.accessSecret.trim()) return;
+    const { voice: _v, model: _m, ...at } = shBody(), asked = JSON.stringify(at);
+    if (!again && shAsked.current === asked) return;
+    shAsked.current = asked;
+    const show = (x: { list: { id: string; name: string }[]; err: string; busy: boolean }) => { if (shAsked.current === asked) setLists((m) => ({ ...m, 'self-hosted': x })); };
+    show({ list: lists['self-hosted']?.list ?? [], err: '', busy: true });
+    try {
+      const r = await api<{ voices: { id: string; name: string }[]; first: string }>('/voice/server/voices', { body: at });
+      show({ list: r.voices, err: r.voices.length ? '' : 'This server doesn’t list its voices. Type the name of one.', busy: false });
+      if (shAsked.current === asked && r.first && !sh.voice.trim()) { setDirty((d) => ({ ...d, sh: true })); setSh((v) => (v.voice.trim() ? v : { ...v, voice: r.first })); }
+    } catch (x: any) { show({ list: [], err: x.message, busy: false }); }
+  };
   const editSh = (p: Partial<typeof sh>) => { setDirty((d) => ({ ...d, sh: true })); setSh({ ...sh, ...p }); };
   const editKey = (id: string, p: Partial<VoiceDraft>) => { setDirty((d) => ({ ...d, [id]: true })); setKeys(keys.map((k) => (k.id === id ? { ...k, ...p } : k))); };
   const keyOf = (v: VoiceSource) => keys.find((k) => `vkey:${k.id}` === v);
@@ -1289,7 +1305,7 @@ export function Voice() {
       }
       const body: Record<string, unknown> = { text: line, source: v, preview: true };
       if (v === 'workers') body.workersVoice = e.workersVoice ?? 'melo';
-      if (v === 'self-hosted') Object.assign(body, { baseUrl: sh.baseUrl || undefined, voice: sh.voice || undefined, model: sh.model || undefined, apiKey: sh.apiKey || undefined, accessId: sh.accessId || undefined, accessSecret: sh.accessSecret || undefined });
+      if (v === 'self-hosted') Object.assign(body, shBody());
       const k = keyOf(v);
       if (k) body.key = { ...k, apiKey: k.apiKey || undefined };
       const res = await fetch('/api/voice/tts', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -1533,22 +1549,32 @@ export function Voice() {
         </>}
       </div>
     );
+    const sl = lists['self-hosted'];
     return (
       <div className="eng-fields col">
-        <label className="fld"><span className="k">Server address</span><input className="in" type="url" placeholder="https://voice.example.com/v1" value={sh.baseUrl} onChange={(x) => editSh({ baseUrl: x.target.value })} /></label>
+        <label className="fld"><span className="k">Server address</span><input className="in" type="url" placeholder="https://voice.example.com/v1" value={sh.baseUrl} onChange={(x) => { editSh({ baseUrl: x.target.value }); shAsked.current = ''; setLists(({ 'self-hosted': _, ...m }) => m); }} onBlur={() => void listServer()} /></label>
         <div className="eng-fields">
-          <label className="fld"><span className="k">Voice name</span><input className="in" type="text" placeholder="af_heart, or your cloned voice" value={sh.voice} onChange={(x) => editSh({ voice: x.target.value })} /></label>
+          <label className="fld" style={{ flexGrow: 1.7 }}><span className="k">Voice</span>
+            {sl?.list.length
+              ? <select className="in" value={sh.voice} onChange={(x) => editSh({ voice: x.target.value })}>
+                  {!sl.list.some((o) => o.id === sh.voice) && <option value={sh.voice}>{sh.voice ? `${sh.voice} · not in the list` : 'Choose a voice'}</option>}
+                  {sl.list.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                </select>
+              : <input className="in" type="text" placeholder={sl?.busy ? 'Getting the voices…' : 'Listed from your server, or type a name'} value={sh.voice} onChange={(x) => editSh({ voice: x.target.value })} />}
+          </label>
           <label className="fld"><span className="k">Model · optional</span><input className="in" type="text" placeholder="tts-1" value={sh.model} onChange={(x) => editSh({ model: x.target.value })} /></label>
         </div>
         <div className="eng-fields">
-          <label className="fld"><span className="k">API key · optional</span><input className="in" type="password" autoComplete="off" placeholder={linked['self-hosted-voice'] ? 'Saved · type to replace' : 'Only if your server asks for one'} value={sh.apiKey} onChange={(x) => editSh({ apiKey: x.target.value })} /></label>
+          <label className="fld"><span className="k">API key · optional</span><input className="in" type="password" autoComplete="off" placeholder={linked['self-hosted-voice'] ? 'Saved · type to replace' : 'Only if your server asks for one'} value={sh.apiKey} onChange={(x) => editSh({ apiKey: x.target.value })} onBlur={() => void listServer()} /></label>
+          <button type="button" className="bt" onClick={() => void listServer(true)} disabled={!!sl?.busy || !sh.baseUrl.trim()}>{sl?.busy ? 'Listing…' : 'List voices'}</button>
           {previewBtn('self-hosted', !sh.baseUrl && !linked['self-hosted-voice'])}
         </div>
+        {sl?.err && <p className="hint vrow-warn" role="status">{sl.err}</p>}
         <details className="kn-details" open={voiceAccess || undefined}>
           <summary>Behind Cloudflare Access (optional)</summary>
           <div className="eng-fields">
-            <label className="fld"><span className="k">Client ID</span><input className="in" type="text" autoComplete="off" spellCheck={false} maxLength={128} placeholder={voiceAccess ? 'Saved · type to replace' : 'Ends in .access'} value={sh.accessId} onChange={(x) => editSh({ accessId: x.target.value })} /></label>
-            <label className="fld"><span className="k">Client secret</span><input className="in" type="password" autoComplete="off" maxLength={256} placeholder={voiceAccess ? 'Saved · type to replace' : ''} value={sh.accessSecret} onChange={(x) => editSh({ accessSecret: x.target.value })} /></label>
+            <label className="fld"><span className="k">Client ID</span><input className="in" type="text" autoComplete="off" spellCheck={false} maxLength={128} placeholder={voiceAccess ? 'Saved · type to replace' : 'Ends in .access'} value={sh.accessId} onChange={(x) => editSh({ accessId: x.target.value })} onBlur={() => void listServer()} /></label>
+            <label className="fld"><span className="k">Client secret</span><input className="in" type="password" autoComplete="off" maxLength={256} placeholder={voiceAccess ? 'Saved · type to replace' : ''} value={sh.accessSecret} onChange={(x) => editSh({ accessSecret: x.target.value })} onBlur={() => void listServer()} /></label>
           </div>
           <p className="hint" style={{ marginTop: 10 }}>A service token from Cloudflare Zero Trust. Your Access application needs a policy with the action Service Auth for it. Changing the server address clears the token.</p>
         </details>
@@ -1570,7 +1596,7 @@ export function Voice() {
       <li key={v} className={'vrow' + (on ? ' on' : '')}>
         <div className="vrow-head">
           <span className="n" aria-hidden="true">{on ? i + 1 : '–'}</span>
-          <button type="button" className="vrow-title" aria-expanded={open === v} onClick={() => { const k = keyOf(v); if (open !== v && k?.saved && !lists[k.id] && LISTS_VOICES.includes(k.provider)) void listVoices(k); setOpen(open === v ? null : v); }}>
+          <button type="button" className="vrow-title" aria-expanded={open === v} onClick={() => { const k = keyOf(v); if (open !== v && k?.saved && !lists[k.id] && LISTS_VOICES.includes(k.provider)) void listVoices(k); if (open !== v && v === 'self-hosted') void listServer(); setOpen(open === v ? null : v); }}>
             <b>{name(v)}</b><span className="sub">{sub(v)}</span>
             {v !== 'kokoro' && <UsageLines usage={usage} kind="voice" entry={v} provided={keyOf(v)?.provided} service={keyOf(v) ? presetInfo(keyOf(v)!).name : undefined} />}
             {resting && <span className="sub vrow-warn">{resting}</span>}
