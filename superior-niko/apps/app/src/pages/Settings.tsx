@@ -1697,7 +1697,7 @@ export function Appearance() {
   return (
     <SettingsPage title="Appearance" sub={SUPERIOR ? 'How Niko rests, and how long lists are.' : 'Your own background, and how long lists are shown. The particles and accents follow your colours.'} action={<button className="pri set-save" onClick={save}>{saved ? 'Saved' : 'Save'}</button>}>
       {SUPERIOR && <section className="set-card set-rest" aria-label="Standby">
-        <div className="set-rest-h"><div><span className="k">Standby</span><span className="hint">In full screen, Niko rests after a minute with nothing going on. Or say or type “go to sleep” to Niko.</span></div>
+        <div className="set-rest-h"><div><span className="k">Standby</span><span className="hint">In full screen, Niko rests after a minute with nothing going on. It also rests whenever it locks (Account, Screen lock), or when you tell it “go to sleep”.</span></div>
           <button className="sec" onClick={() => window.dispatchEvent(new CustomEvent('niko:standby', { detail: { look: standbyLook(a.standby) } }))}>Try it</button></div>
         <div className="set-rests" role="group" aria-label="How Niko rests">
           {STANDBY_LOOKS.map((l) => <button key={l} aria-pressed={standbyLook(a.standby) === l} onClick={() => up({ standby: l })}><img src={`/app/standby/${l}.webp`} alt="" width={480} height={300} /><b>{STANDBY_SAYS[l][0]}</b><span>{STANDBY_SAYS[l][1]}</span></button>)}

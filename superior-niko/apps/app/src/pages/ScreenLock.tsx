@@ -2,7 +2,7 @@
 // the time and what shows on the locked screen change freely. The code goes only to the server, which keeps a hash.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { LOCK_MINUTES, weakLockCode, type LockInfo } from '@niko/shared';
-import { api, Icon, PasswordField, Switch } from '@niko/ui';
+import { api, Icon, PasswordField, SUPERIOR, Switch } from '@niko/ui';
 import { useNiko } from '../niko';
 
 type Info = LockInfo & { passkeys: number };
@@ -29,7 +29,7 @@ export function ScreenLock({ onNote }: { onNote: (n: { ok: boolean; text: string
   return (
     <section className="set-card lock-card" aria-label="Screen lock">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}><span className="k">Screen lock</span>{info.on && <span className="hint">{ago(info.setAt)}</span>}</div>
-      <p className="sub">After the time you choose without use, Niko locks and puts your content away; the core stays. Say “Niko” or tap, then enter your 6-digit code.</p>
+      <p className="sub">After the time you choose without use, Niko locks and puts your content away; {SUPERIOR ? 'its standby look shows' : 'the core stays'}. Say “Niko” or tap, then enter your 6-digit code.</p>
       <div className="row"><Icon name="lock" /><span className="txt"><b>Lock Niko when I’m away</b><span className="sub">{info.on ? `Locks after ${minsText(info.mins)} without use` : 'Off'}</span></span>
         <Switch on={info.on} onChange={(v) => open(v ? 'set' : 'off')} label="Lock Niko when I’m away" /></div>
       {info.on && <>
