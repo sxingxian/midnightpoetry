@@ -2,8 +2,8 @@
 // with Niko speaking under it; the page links above, the ask bar below. Everything shown is this person's own.
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
-import { api, Icon } from '@niko/ui';
-import { asksToRest, botView, forBots, forGoal, opensInside, aiAllowed, guess, justYes, LOOK, TAKEN_NAME, type Taken, type AheadAnswer, type AheadGo, type KnLearnedItem } from '@niko/shared';
+import { api, Icon, type CoreMode } from '@niko/ui';
+import { asksToRest, botView, nikoCall, nikoMayKnow, forBots, forGoal, opensInside, aiAllowed, guess, justYes, LOOK, TAKEN_NAME, type Taken, type AheadAnswer, type AheadGo, type KnLearnedItem } from '@niko/shared';
 import { useNiko } from '../niko';
 import { canShareScreen, canUseCamera } from '../sight';
 import { enterFullscreen } from '../fullscreen';
@@ -18,12 +18,15 @@ import { NextStep, stepsFor, useFacts, type Waiting } from './Ahead';
 import { ChangeCard, type Found } from './Change';
 import { Mark } from './Mark';
 import { MayAi, More } from './More';
+import { Beside } from './Beside';
 import { createOrbit, type Orbit } from './orbit.js';
 import './superior.css';
 
 export interface App { slug: string; name: string; kind: string; about: string; url: string; hex: string; group: string; label: string; logo: boolean; tile: string | null; headline: string; facts: { label: string; value: string }[]; screens: { key: string; label: string; path: string }[]; fresh: boolean; on: boolean; reads: { linked: boolean; until: string | null; changes: boolean; /** Whether the AI may read what the app calls private; null: not asked yet. */ privateAi?: boolean | null } | null; stories: boolean }
 export type Offer = { id: string; kind: string; said: string; means: string; now: string | null; from: 'niko' | 'home' };
 export type Mind = { canLink: boolean; linked: boolean; mode: 'learn' | 'ask'; problem: string | null; home: { can: boolean; linked: boolean; sentAt: string | null }; notes: KnLearnedItem[]; offers: Offer[] };
+/** The original Niko beside Superior Niko: whether it stays until thanked, what it says, and the answer that is for. */
+type Pair = { stays: boolean; says: string; for: string };
 type Base = { apps: App[]; linked: boolean; home: boolean; canLink: boolean; connected: boolean; news: string[]; /** Goals that wait for the person. */ goals?: number };
 export interface Shared {
   apps: App[]; linked: boolean; ready: boolean; mind: Mind | null; mindError: string;
@@ -31,6 +34,8 @@ export interface Shared {
   open: (a: App, screen?: string) => void;
   /** Whether the ask bar is up over an app that is open inside Niko. */
   asking: boolean; ask: (up: boolean) => void;
+  /** The original Niko is here too, doing this; null while it isn't. */
+  beside: CoreMode | null;
   /** What Niko says beside the page, for something just done here. Shown, not spoken. */
   tell: (text: string) => void;
 }
@@ -158,7 +163,7 @@ export function Frame() {
 
   // ---------------------------------------------------------------- the orbit
   useEffect(() => {
-    const o = createOrbit({ home: () => at.current.path === '/', canvas: canvas.current!, wires: wires.current!, slot: () => root.current?.querySelector('.sn-well, .sn-slot'), scrollTop: () => root.current?.scrollTop ?? 0, onLost: () => setFlat(true), onBack: () => setFlat(false) });
+    const o = createOrbit({ home: () => at.current.path === '/', canvas: canvas.current!, wires: wires.current!, slot: () => root.current?.querySelector('.sn-at'), scrollTop: () => root.current?.scrollTop ?? 0, onLost: () => setFlat(true), onBack: () => setFlat(false) });
     setOrbit(o);
     return () => o.stop();
   }, []);
@@ -211,6 +216,13 @@ export function Frame() {
   useEffect(() => {
     n.setCommandHandler((p) => {
       if (asksToRest(p)) { n.setStatus('Heard', 'Resting.', 'idle'); window.dispatchEvent(new CustomEvent('niko:standby')); return true; }
+      // The original Niko, called in or thanked.
+      const call = nikoCall(p, !!pairRef.current);
+      if (call === 'go') { setPair(null); n.answer(p, 'Just the two of us again.', false); return true; }
+      if (call === 'come') {
+        if (!data?.linked) { goTo('/mind'); n.answer(p, 'Link your Niko here first.', false); return true; }
+        setPair({ stays: true, says: 'I’m here.', for: '' }); n.answer(p, 'Niko is here. It stays until you thank it.', false); return true;
+      }
       // Watching their bots: which picture, and whom to follow. Only looking, and only with Zorix linked.
       const watch = zorixOn ? botView(p, pathname === '/bots') : null;
       if (watch) { watchBots(watch); n.setStatus('Heard', 'Here are your bots.', 'idle'); return true; }
@@ -238,7 +250,21 @@ export function Frame() {
       return false;
     });
     return () => n.setCommandHandler(null);
-  }, [apps, open, goTo, watchBots, zorixOn, pathname, see.fresh, n.me?.permissions?.appsToAi]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [apps, open, goTo, watchBots, zorixOn, pathname, see.fresh, n.me?.permissions?.appsToAi, data?.linked]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The original Niko comes beside Superior Niko when it is called, or when it knows something about what was asked. Then it
+  // goes again once the answer was heard, or as soon as the answer turns out to hold nothing of it.
+  const [pair, setPair] = useState<Pair | null>(null), pairRef = useRef(pair); pairRef.current = pair;
+  useEffect(() => { const on = (e: Event) => { const d = (e as CustomEvent<{ for: string; text: string }>).detail; setPair((p) => ({ stays: !!p?.stays, says: d.text.length > 90 ? `${d.text.slice(0, 88).trimEnd()}…` : d.text, for: d.for })); }; const thanked = () => setPair(null); window.addEventListener('niko:knew', on); window.addEventListener('niko:thanked', thanked); return () => { window.removeEventListener('niko:knew', on); window.removeEventListener('niko:thanked', thanked); }; }, []);
+  useEffect(() => {
+    if (n.mode !== 'thinking' || !data?.linked) return;
+    setPair((p) => (p?.stays ? { stays: true, says: '', for: '' } : nikoMayKnow(mind?.notes ?? [], n.line) ? { stays: false, says: '', for: '' } : null));
+  }, [n.mode, n.line]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!pair || pair.stays || n.mode === 'thinking' || n.mode === 'speaking') return;
+    const t = window.setTimeout(() => setPair(null), pair.for && n.reply === pair.for ? 7000 : 600);
+    return () => window.clearTimeout(t);
+  }, [pair, n.mode, n.reply]);
+  useEffect(() => { if (locked || (data && !data.linked)) setPair(null); }, [locked, data?.linked]); // eslint-disable-line react-hooks/exhaustive-deps
   // What an app sent back for an answer, or a change prepared there: shown under the answer it belongs to.
   const [found, setFound] = useState<Found | null>(null);
   useEffect(() => { const on = (e: Event) => setFound((e as CustomEvent<Found>).detail); window.addEventListener('niko:found', on); return () => window.removeEventListener('niko:found', on); }, []);
@@ -332,10 +358,12 @@ export function Frame() {
   const chips = pathname === '/goals' && !big ? ['What are my bots doing?', 'Home'] : home ? ['Brief me', ...(apps.some((x) => x.on && x.stories) ? ['Bedtime story'] : []), 'What can you do?', 'What have you learned?', 'What can you open?', ...more] : app ? [...more, 'Home'] : ['Brief me', 'What can you do?', 'Home'];
   // A phone keeps its suggestions for Home: on a page they would cover it, and the menu goes to the same places.
   const tries = phone && !home ? [] : chips;
-  const shared: Shared = { apps, linked: !!data?.linked, ready: !!data, mind, mindError, reload, loadMind, open, asking: over, ask: askInside, tell: (t) => { n.dismissReply(); setAsked(''); setTold(t); } };
+  const nikoDoes: CoreMode | null = !pair ? null : thinking ? 'thinking' : n.mode === 'listening' ? 'listening' : n.mode === 'speaking' && pair.says ? 'speaking' : 'idle';
+  const beside = <><div className="sn-at" />{!inside && !stage && <Beside orbit={orbit} does={nikoDoes} says={pair?.says ?? ''} />}</>;
+  const shared: Shared = { beside: nikoDoes, apps, linked: !!data?.linked, ready: !!data, mind, mindError, reload, loadMind, open, asking: over, ask: askInside, tell: (t) => { n.dismissReply(); setAsked(''); setTold(t); } };
   const tone = app ? { '--h': hue(app.hex).toFixed(0), '--s': `${Math.max(30, Math.min(95, sat(app.hex))).toFixed(0)}%` } as CSSProperties : undefined;
   return (
-    <div className={'sn' + (flat ? ' sn-flat' : at.current.jump && settled !== pathname ? ' sn-jump' : '')} ref={root} data-mode={mode} data-inside={inside ? (over ? 'over' : 'app') : undefined} style={tone}>
+    <div className={'sn' + (flat ? ' sn-flat' : at.current.jump && settled !== pathname ? ' sn-jump' : '') + (pair ? ' sn-pair' : '')} ref={root} data-mode={mode} data-inside={inside ? (over ? 'over' : 'app') : undefined} style={tone}>
       <canvas ref={canvas} className="sn-gl" aria-hidden="true" /><svg ref={wires} className="sn-wires" aria-hidden="true" />
       <header>
         <Mark /><b><span className="sn-sup">SUPERIOR </span>NIKO</b>
@@ -347,10 +375,10 @@ export function Frame() {
       </header>
       <main className={(home ? 'sn-home' : '') + (talk || showNext ? ' sn-talk' : '') + (showNext ? ' sn-ahead' : '') + (alone && !inside ? ' sn-alone' : '') + (plain ? ' sn-plain' : '') + (stage ? ' sn-live' : '') + (inside ? ' sn-inapp' + (over ? ' sn-over' : '') : '')}>
         <section className="sn-stage" aria-label={home ? 'Home' : 'Page'}>
-          {home ? <div className="sn-well" /> : big ? <div className="sn-view sn-bigview">{big}</div> : <Outlet context={shared} />}
+          {home ? <div className="sn-well">{beside}</div> : big ? <div className="sn-view sn-bigview">{big}</div> : <Outlet context={shared} />}
         </section>
         <aside className="sn-side">
-          {!home && <div className="sn-slot" />}
+          {!home && <div className="sn-slot">{beside}</div>}
           <div className="sn-panel" aria-live="polite">
             {locked ? <><h1>Niko is locked.</h1>{n.lockAsk ? <LockEntry /> : <div className="sn-row"><button className="sn-b sn-p" onClick={() => n.requestUnlock()}>Unlock</button></div>}</>
               : showNext && (n.mode === 'idle' || n.label === 'Standing by' || n.mode === 'speaking') ? !see.ready ? <h1>{greeting}</h1> : <NextStep a={ahead} onLater={(k) => setLater(new Set([...later, k]))} />
@@ -360,6 +388,7 @@ export function Frame() {
                 {thinking && <div className="sn-card"><ul className="sn-steps">{(n.steps.length ? n.steps : ['Thinking it over']).map((s, i, all) => <li key={i} className={i === all.length - 1 ? 'sn-now' : ''}><span>{s}</span></li>)}</ul></div>}
                 {n.reply && n.steps.length > 0 && !thinking && <p className="sn-you sn-s">{[...new Set(n.steps)].join(', ')}</p>}
                 {said && !card && <Said text={said} />}
+                {!!pair?.for && n.reply === pair.for && <Link to="/mind" className="sn-knew">From what Niko knows</Link>}
                 {mineNow && found.ask && <MayAi key={'may' + found.for} ask={found.ask} again={async () => { await n.refreshMe(); void n.ask(asked); }} />}
                 {mineNow && found.rows.length > 0 && <div className="sn-card"><Rows items={found.rows} /></div>}
                 {mineNow && found.more && <More key={found.for} m={found.more} app={apps.find((x) => x.on && x.slug === found.more!.slug)} said={<Said text={said} />} back={back} onDrawn={(d) => { setFound({ for: d.say, rows: d.rows, more: d.more }); n.answer(asked, d.say, !n.me?.permissions?.appsToAi); }} />}

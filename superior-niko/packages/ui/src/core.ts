@@ -66,7 +66,7 @@ function voice(t: number, seed: number) {
   return Math.min(1, syll * word + 0.08);
 }
 
-export function startCore(canvas: HTMLCanvasElement, opts: { particles?: number; mode?: CoreMode } = {}): CoreHandle {
+export function startCore(canvas: HTMLCanvasElement, opts: { particles?: number; mode?: CoreMode; /** A colour of its own, instead of the shared one. */ hue?: number } = {}): CoreHandle {
   const N = opts.particles ?? 1200;
   let mode: CoreMode = opts.mode ?? 'idle';
   const rnd = Math.random;
@@ -123,7 +123,7 @@ export function startCore(canvas: HTMLCanvasElement, opts: { particles?: number;
     lv += (goal - lv) * (1 - Math.exp(-dt * (goal > lv ? 18 : 6)));
     const S = H, R = S * 0.29;
     const sinceShift = (now - shiftAt) / 1000, dir = Math.sign(shiftTo - shiftFrom) || 1;
-    const hue = currentHue();
+    const hue = opts.hue ?? currentHue();
     rot += dt * (0.06 * wI + 0.025 * wL + 0.32 * wT + 0.16 * wS);
     const tilt = 0.38 + 0.18 * Math.sin(t * 0.07);
     const c = Math.cos(rot), s = Math.sin(rot), ct = Math.cos(tilt), st = Math.sin(tilt);
