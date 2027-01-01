@@ -191,11 +191,11 @@ type NikoNote = { said: string; means: string; how: string };
 const ofNiko = <T extends NikoNote>(notes: T[]) => notes.filter((n) => n.how.startsWith('From your Niko'));
 /** Whether the linked Niko may know something about a question, so it comes while the answer is being thought out. */
 export const nikoMayKnow = (notes: NikoNote[], question: string) => { const q = new Set(searchWords(question)); return ofNiko(notes).some((n) => searchWords(`${n.said} ${n.means}`).some((w) => q.has(w))); };
-/** What the linked Niko knew that is really in the answer, or null. A note that was only offered to the AI, or that says
+/** Whether something the linked Niko knew is really in the answer. A note that was only offered to the AI, or that says
  *  no more than the question did, doesn't count. */
-export function nikoKnew(notes: NikoNote[], question: string, reply: string): string | null {
+export function nikoKnew(notes: NikoNote[], question: string, reply: string): boolean {
   const asked = new Set(contentWords(question)), have = new Set(contentWords(reply));
-  return ofNiko(notes).find((n) => { const ws = searchWords(n.means).filter((w) => !asked.has(w)); return ws.length > 0 && ws.filter((w) => have.has(w)).length / ws.length >= 0.5; })?.means ?? null;
+  return ofNiko(notes).some((n) => { const ws = searchWords(n.means).filter((w) => !asked.has(w)); return ws.length > 0 && ws.filter((w) => have.has(w)).length / ws.length >= 0.5; });
 }
 /** "Bring Niko in" and "Thank you, Niko". The second only counts while it is here: else it is said to Superior Niko. */
 export function nikoCall(p: string, here: boolean): 'come' | 'go' | null {

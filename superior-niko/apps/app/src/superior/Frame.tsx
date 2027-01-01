@@ -25,8 +25,8 @@ import './superior.css';
 export interface App { slug: string; name: string; kind: string; about: string; url: string; hex: string; group: string; label: string; logo: boolean; tile: string | null; headline: string; facts: { label: string; value: string }[]; screens: { key: string; label: string; path: string }[]; fresh: boolean; on: boolean; reads: { linked: boolean; until: string | null; changes: boolean; /** Whether the AI may read what the app calls private; null: not asked yet. */ privateAi?: boolean | null } | null; stories: boolean }
 export type Offer = { id: string; kind: string; said: string; means: string; now: string | null; from: 'niko' | 'home' };
 export type Mind = { canLink: boolean; linked: boolean; mode: 'learn' | 'ask'; problem: string | null; home: { can: boolean; linked: boolean; sentAt: string | null }; notes: KnLearnedItem[]; offers: Offer[] };
-/** The original Niko beside Superior Niko: whether it stays until thanked, what it says, and the answer that is for. */
-type Pair = { stays: boolean; says: string; for: string };
+/** The original Niko beside Superior Niko: whether it stays until thanked, and the answer it knew something for. */
+type Pair = { stays: boolean; for: string };
 type Base = { apps: App[]; linked: boolean; home: boolean; canLink: boolean; connected: boolean; news: string[]; /** Goals that wait for the person. */ goals?: number };
 export interface Shared {
   apps: App[]; linked: boolean; ready: boolean; mind: Mind | null; mindError: string;
@@ -221,7 +221,7 @@ export function Frame() {
       if (call === 'go') { setPair(null); n.answer(p, 'Just the two of us again.', false); return true; }
       if (call === 'come') {
         if (!data?.linked) { goTo('/mind'); n.answer(p, 'Link your Niko here first.', false); return true; }
-        setPair({ stays: true, says: 'I’m here.', for: '' }); n.answer(p, 'Niko is here. It stays until you thank it.', false); return true;
+        setPair({ stays: true, for: '' }); n.answer(p, 'Niko is here. It stays until you thank it.', false); return true;
       }
       // Watching their bots: which picture, and whom to follow. Only looking, and only with Zorix linked.
       const watch = zorixOn ? botView(p, pathname === '/bots') : null;
@@ -254,10 +254,10 @@ export function Frame() {
   // The original Niko comes beside Superior Niko when it is called, or when it knows something about what was asked. Then it
   // goes again once the answer was heard, or as soon as the answer turns out to hold nothing of it.
   const [pair, setPair] = useState<Pair | null>(null), pairRef = useRef(pair); pairRef.current = pair;
-  useEffect(() => { const on = (e: Event) => { const d = (e as CustomEvent<{ for: string; text: string }>).detail; setPair((p) => ({ stays: !!p?.stays, says: d.text.length > 90 ? `${d.text.slice(0, 88).trimEnd()}…` : d.text, for: d.for })); }; const thanked = () => setPair(null); window.addEventListener('niko:knew', on); window.addEventListener('niko:thanked', thanked); return () => { window.removeEventListener('niko:knew', on); window.removeEventListener('niko:thanked', thanked); }; }, []);
+  useEffect(() => { const on = (e: Event) => { setPair((p) => ({ stays: !!p?.stays, for: (e as CustomEvent<string>).detail })); }; const thanked = () => setPair(null); window.addEventListener('niko:knew', on); window.addEventListener('niko:thanked', thanked); return () => { window.removeEventListener('niko:knew', on); window.removeEventListener('niko:thanked', thanked); }; }, []);
   useEffect(() => {
     if (n.mode !== 'thinking' || !data?.linked) return;
-    setPair((p) => (p?.stays ? { stays: true, says: '', for: '' } : nikoMayKnow(mind?.notes ?? [], n.line) ? { stays: false, says: '', for: '' } : null));
+    setPair((p) => (p?.stays ? { stays: true, for: '' } : nikoMayKnow(mind?.notes ?? [], n.line) ? { stays: false, for: '' } : null));
   }, [n.mode, n.line]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!pair || pair.stays || n.mode === 'thinking' || n.mode === 'speaking') return;
@@ -357,9 +357,9 @@ export function Frame() {
   const more = (app ? apps.filter((x) => x.on && x.slug !== app.slug && x.group === app.group) : apps.filter((x) => x.on)).slice(0, 2).map((x) => `Open ${x.name}`);
   const chips = pathname === '/goals' && !big ? ['What are my bots doing?', 'Home'] : home ? ['Brief me', ...(apps.some((x) => x.on && x.stories) ? ['Bedtime story'] : []), 'What can you do?', 'What have you learned?', 'What can you open?', ...more] : app ? [...more, 'Home'] : ['Brief me', 'What can you do?', 'Home'];
   // A phone keeps its suggestions for Home: on a page they would cover it, and the menu goes to the same places.
-  const tries = phone && !home ? [] : chips;
-  const nikoDoes: CoreMode | null = !pair ? null : thinking ? 'thinking' : n.mode === 'listening' ? 'listening' : n.mode === 'speaking' && pair.says ? 'speaking' : 'idle';
-  const beside = <><div className="sn-at" />{!inside && !stage && <Beside orbit={orbit} does={nikoDoes} says={pair?.says ?? ''} />}</>;
+  const tries = phone && (!home || talk) ? [] : chips; // an answer on a phone stands alone
+  const nikoDoes: CoreMode | null = !pair ? null : thinking ? 'thinking' : n.mode === 'listening' ? 'listening' : n.mode === 'speaking' && pair.for ? 'speaking' : 'idle';
+  const beside = <><div className="sn-at" />{!inside && !stage && <Beside orbit={orbit} does={nikoDoes} />}</>;
   const shared: Shared = { beside: nikoDoes, apps, linked: !!data?.linked, ready: !!data, mind, mindError, reload, loadMind, open, asking: over, ask: askInside, tell: (t) => { n.dismissReply(); setAsked(''); setTold(t); } };
   const tone = app ? { '--h': hue(app.hex).toFixed(0), '--s': `${Math.max(30, Math.min(95, sat(app.hex))).toFixed(0)}%` } as CSSProperties : undefined;
   return (
@@ -393,7 +393,7 @@ export function Frame() {
                 {mineNow && found.rows.length > 0 && <div className="sn-card"><Rows items={found.rows} /></div>}
                 {mineNow && found.more && <More key={found.for} m={found.more} app={apps.find((x) => x.on && x.slug === found.more!.slug)} said={<Said text={said} />} back={back} onDrawn={(d) => { setFound({ for: d.say, rows: d.rows, more: d.more }); n.answer(asked, d.say, !n.me?.permissions?.appsToAi); }} />}
                 {(mineNow || pending) && (found.change || found.back) && <ChangeCard key={found.for + (found.back ?? '')} f={found} show={showChange} />}
-                {n.reply && n.voiceProblem && <p className="sn-you sn-s">Your first voice couldn’t speak, so I used the next one. <Link to="/voice">Voice settings</Link></p>}
+                {n.reply && n.voiceProblem && !n.resumable && <p className="sn-you sn-s">Your first voice couldn’t speak, so I used the next one. <Link to="/voice">Voice settings</Link></p>}
                 {n.reply && !((mineNow || pending) && found.change) && <ResumeRow />}
                 {onward && !early && <div className="sn-row"><button className="sn-b" onClick={onward.go}>{onward.label}</button></div>}
                 {back && !card && <div className="sn-row sn-under">{back}</div>}
@@ -414,7 +414,7 @@ export function Frame() {
           {tries.map((t) => <button key={t} className="sn-b" onClick={() => void n.ask(t)}>{t}</button>)}
           {home && (n.sight || sights.length > 0) && <button className="sn-b" onClick={() => (n.sight ? n.stopShowing() : setShow(!show))} aria-expanded={n.sight ? undefined : show}>{n.sight ? 'Stop showing Niko' : 'Show Niko something'}</button>}
         </div>{tries.length > 0 && <button className="sn-b sn-moreb" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Less' : 'More'}</button>}</div>}
-        {hint ? <p className={'sn-hint' + (hint.kind ? ` sn-${hint.kind}` : '')} role="status">{hint.text}</p>
+        {n.resumable && n.reply && (n.mode === 'idle' || n.line.startsWith('The voice stopped')) ? null /* its buttons stand under the answer */ : hint ? <p className={'sn-hint' + (hint.kind ? ` sn-${hint.kind}` : '')} role="status">{hint.text}</p>
           : n.mode === 'listening' && (!home || talk) ? <p className="sn-hint" role="status">{n.line}</p>
           : deaf && n.mode === 'idle' ? <p className={'sn-hint sn-stop' + (brief ? ' sn-brief' : '')} role="status">{brief && !why ? 'Niko can’t hear you.' : deaf}{brief && <button type="button" aria-expanded={why} onClick={() => setWhy(!why)}>{why ? 'Hide' : 'How to fix it'}</button>}</p> : null}
         <div className="sn-askw" ref={askw}><i className="sn-glow" aria-hidden="true"><i /></i>

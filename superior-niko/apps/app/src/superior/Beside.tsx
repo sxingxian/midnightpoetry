@@ -18,13 +18,13 @@ export function Sphere({ does, particles, className, at }: { does: CoreMode; par
 }
 
 /** `does`: what it is doing, or null while it isn't here. */
-export function Beside({ orbit, does, says }: { orbit: Orbit | null; does: CoreMode | null; says: string }) {
+export function Beside({ orbit, does }: { orbit: Orbit | null; does: CoreMode | null }) {
   const here = !!does, [up, setUp] = useState(here), [shown, setShown] = useState(false), last = useRef<CoreMode>('idle');
   if (does) last.current = does;
   const ball = useRef<HTMLCanvasElement>(null), air = useRef<HTMLCanvasElement>(null);
   const flow = useRef({ on: 0, way: 1 }), fly = useRef<{ out: boolean; p: number; from: Spot | null; then: () => void; done: boolean } | null>(null);
-  // Asked: light runs to it. It knows something: light runs back, a little of it for as long as it stays.
-  flow.current = !shown ? { on: 0, way: 1 } : does === 'thinking' ? { on: .8, way: -1 } : says ? { on: does === 'speaking' ? 1 : .25, way: 1 } : { on: .15, way: 1 };
+  // Asked: light runs to it. It knew something: light runs back while that is said. Else it stands still beside.
+  flow.current = !shown ? { on: 0, way: 1 } : does === 'thinking' ? { on: .8, way: -1 } : { on: does === 'speaking' ? .8 : 0, way: 1 };
   useEffect(() => {
     if (!orbit || (!here && !up)) return;
     orbit.away('linked-niko', here);
@@ -71,7 +71,7 @@ export function Beside({ orbit, does, says }: { orbit: Orbit | null; does: CoreM
   }, [up, orbit]);
   if (!up) return null;
   return <>
-    <div className={'sn-beside' + (shown ? ' sn-here' : '')}><Sphere at={ball} className="sn-sphere" does={does ?? last.current} particles={innerWidth < 700 ? 700 : 1100} /><div className="sn-who"><b>NIKO</b><p>{says}</p></div></div>
+    <div className={'sn-beside' + (shown ? ' sn-here' : '')}><Sphere at={ball} className="sn-sphere" does={does ?? last.current} particles={innerWidth < 700 ? 700 : 1100} /><b className="sn-who">NIKO</b></div>
     <canvas ref={air} className="sn-air" aria-hidden="true" />
   </>;
 }

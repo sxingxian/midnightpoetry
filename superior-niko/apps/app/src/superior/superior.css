@@ -129,14 +129,14 @@ header>.sn-mark{width:38px;margin-right:10px;flex:none}
   &.sn-pair .sn-at { margin-left: 38%; }
   .sn-beside { width: 38%; display: grid; align-content: center; justify-items: center; pointer-events: none; }
   .sn-sphere { width: auto; height: min(300px, 36vw); aspect-ratio: 1; margin: 0 -40%; filter: saturate(1.9) brightness(1.3) drop-shadow(0 0 16px rgba(70,215,240,.4)); opacity: 0; transform: scale(.3); transition: transform .55s cubic-bezier(.3,1.5,.5,1), opacity .3s; }
-  .sn-who { margin-top: -34px; text-align: center; opacity: 0; transition: opacity .4s .25s; b { display: block; font-weight: 500; font-size: 14px; letter-spacing: .3em; padding-left: .3em; color: #a5ecf7; } p { margin-top: 2px; line-height: 1.35; color: #d5dcec; text-wrap: balance; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } }
+  .sn-who { margin-top: -30px; font-weight: 500; font-size: 14px; letter-spacing: .3em; padding-left: .3em; color: #a5ecf7; opacity: 0; transition: opacity .4s .25s; }
   .sn-here { .sn-sphere { opacity: 1; transform: none; } .sn-who { opacity: 1; } }
   .sn-air { position: fixed; inset: 0; z-index: -1; width: 100%; height: 100%; pointer-events: none; }
   .sn-knew { display: inline-flex; align-items: center; gap: 8px; width: fit-content; min-height: 28px; font-size: 14px; color: #a5ecf7; text-decoration: none; &::before { content: ""; width: 9px; height: 9px; border-radius: 9px; background: #6fe3f5; box-shadow: 0 0 12px #6fe3f5; } }
   .sn-mini { flex: none; width: 44px; height: 44px; margin: 0 -2px; animation: sn-up .5s var(--out); transform: scale(1.35); filter: saturate(1.6) brightness(1.3); }
-  &.sn-pair main:not(.sn-home) .sn-slot { width: 100%; } main:not(.sn-home) :is(.sn-who p) { display: none; } main:not(.sn-home) .sn-sphere { height: 150px; } main:not(.sn-home) .sn-who { margin-top: -18px; } main.sn-live .sn-beside, main.sn-live .sn-air { display: none; } &.sn-pair main.sn-live .sn-at { margin-left: 0; }
+  &.sn-pair main:not(.sn-home) .sn-slot { width: 100%; } main:not(.sn-home) .sn-sphere { height: 150px; } main:not(.sn-home) .sn-who { margin-top: -18px; } main.sn-live .sn-beside, main.sn-live .sn-air { display: none; } &.sn-pair main.sn-live .sn-at { margin-left: 0; }
   @media (max-width: 960px) { &.sn-pair main:not(.sn-home, .sn-live) .sn-slot { width: 190px; } &.sn-pair main:not(.sn-home, .sn-inapp, .sn-live) .sn-panel > :first-child { margin-right: 180px; } main:not(.sn-home) .sn-sphere { height: 92px; } main:not(.sn-home) .sn-who { display: none; } }
-  @media (max-width: 640px) { &.sn-pair main.sn-home.sn-talk .sn-well { height: 240px; } .sn-sphere { height: 44vw; max-height: 190px; } .sn-who { margin-top: -26px; p { font-size: 14px; } } }
+  @media (max-width: 640px) { &.sn-pair main.sn-home.sn-talk .sn-well { height: 200px; } .sn-sphere { height: 42vw; max-height: 170px; } .sn-who { display: none; } }
   /* A page comes up from the deep as Niko bursts or lands. After light speed it waits until the dark lifts. */
   &.sn-jump .sn-view { animation-delay: .6s; } &.sn-jump .sn-panel { animation: sn-up .7s var(--out) .75s backwards; }
   .sn-moreb, .sn-under { display: none; }
@@ -147,7 +147,7 @@ header>.sn-mark{width:38px;margin-right:10px;flex:none}
     header { padding: 16px 16px 10px 22px; } .sn-long { display: none; } main { padding-left: 22px; padding-right: 22px; }
     main.sn-home.sn-talk .sn-well { height: 176px; }
     .sn-drawn { gap: 18px; } .sn-flip { width: min(146px, 40vw); } .sn-panel .sn-drawn #sn-said { font-size: 18px; line-height: 1.42; }
-    @media (max-height: 660px) { main.sn-home.sn-talk .sn-well { height: 112px; } &.sn-pair main.sn-home.sn-talk .sn-well { height: 128px; } .sn-sphere { height: 120px; } .sn-who { display: none; } }
+    @media (max-height: 660px) { main.sn-home.sn-talk .sn-well { height: 112px; } &.sn-pair main.sn-home.sn-talk .sn-well { height: 128px; } .sn-sphere { height: 120px; } }
     /* A page lies straight on the dark, without a card around it, and ends just above the ask bar. Its title stands beside Niko; what
        Niko has to say takes that place when there is something, and what holds on the page comes after it. */
     main { padding-bottom: calc(var(--bar, 150px) + 8px); } main:not(.sn-home) .sn-side { display: contents; } main:not(.sn-home) .sn-slot { right: 8px; top: -4px; } main:not(.sn-home) .sn-panel { order: -1; }
