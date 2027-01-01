@@ -387,7 +387,7 @@ export function Frame() {
         </div>{tries.length > 0 && <button className="sn-b sn-moreb" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Less' : 'More'}</button>}</div>}
         {hint ? <p className={'sn-hint' + (hint.kind ? ` sn-${hint.kind}` : '')} role="status">{hint.text}</p>
           : n.mode === 'listening' && (!home || talk) ? <p className="sn-hint" role="status">{n.line}</p>
-          : deaf && n.mode === 'idle' ? <p className={'sn-hint sn-stop' + (brief ? ' sn-brief' : '')} role="status">{brief && !why ? 'Niko can’t hear you.' : deaf}{brief && <button type="button" aria-expanded={why} onClick={() => setWhy(!why)}>{why ? 'Hide' : 'Why?'}</button>}</p> : null}
+          : deaf && n.mode === 'idle' ? <p className={'sn-hint sn-stop' + (brief ? ' sn-brief' : '')} role="status">{brief && !why ? 'Niko can’t hear you.' : deaf}{brief && <button type="button" aria-expanded={why} onClick={() => setWhy(!why)}>{why ? 'Hide' : 'How to fix it'}</button>}</p> : null}
         <div className="sn-askw" ref={askw}><i className="sn-glow" aria-hidden="true"><i /></i>
           <form className="sn-ask" onSubmit={submit}>
             <button type="button" className="sn-orb" aria-label="Superior Niko. Go home" onClick={() => goTo('/')}><Mark /></button>

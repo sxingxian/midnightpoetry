@@ -2,6 +2,7 @@
 // whole sections switched off, and brains, pictures and speech in skipping what is off (keys go by their service).
 import assert from 'node:assert/strict';
 import { aiAllowed, aiHasBrain, aiOff, brainOption, cleanAiAccess, defaultOn, hearOption, imageOption, voiceOption, AI_OPTION_KEYS } from '../packages/shared/src/index.ts';
+import { aiDefaults, forgetAiDefaults } from '../apps/api/src/access.ts';
 import { think } from '../apps/api/src/brains.ts';
 import { paint } from '../apps/api/src/images.ts';
 import { hear } from '../apps/api/src/hears.ts';
@@ -20,6 +21,15 @@ await ok('the default, then one account’s changes on top; missing means on; ad
   assert.deepEqual(aiOff(defaults, { 'ai:anthropic': true, 'v:kokoro': false }), ['img:fal', 'v:kokoro', ...startOff]);
   assert.deepEqual(aiOff(defaults, { 'v:kokoro': false }, true), []);
   assert.deepEqual(aiOff({}, {}), ['h:only-me', 'ag:agent', 'ag:mcp:own', 'ag:mail', 'ag:workbench', 'kn:files', 'kn:learning', 'kn:study', 'kn:study:follow', 'kn:study:apps', 'kn:study:finds']);
+});
+await ok('a failed read of the default is never taken for an empty one', async () => {
+  let answer = async () => [{ value: { 'kn:learning': true } }];
+  const db = { select: () => ({ from: () => ({ where: () => ({ limit: () => answer() }) }) }) }, now = Date.now;
+  forgetAiDefaults(); assert.deepEqual(await aiDefaults(db), { 'kn:learning': true });
+  answer = async () => { throw new Error('database away'); };
+  try { Date.now = () => now() + 60_000; assert.deepEqual(await aiDefaults(db), { 'kn:learning': true }, 'the last known one holds'); } finally { Date.now = now; }
+  await assert.rejects(aiDefaults(db, true), /away/, 'before a change is saved, it must be read');
+  forgetAiDefaults(); await assert.rejects(aiDefaults(db), /away/);
 });
 await ok('options that start off stay off until the admin turns them on, for everyone or one person', () => {
   assert.equal(defaultOn({}, 'kn:files'), false);

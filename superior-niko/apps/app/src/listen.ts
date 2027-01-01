@@ -9,6 +9,25 @@ export interface Capture {
   finish(): void;
   /** Throws it away. */
   cancel(): void;
+  /** Why the mic couldn't be opened, once `done` is null for that reason. */
+  failed?: unknown;
+}
+
+/** What keeps the mic shut: the browser wants a tap ("ask"), blocks this site ("site"), or the device blocks the browser ("system"). */
+export async function micShut(e?: unknown): Promise<'ask' | 'site' | 'system' | 'missing'> {
+  const { name, message } = (e ?? {}) as { name?: string; message?: string };
+  if (name === 'NotFoundError') return 'missing';
+  if (/by system/i.test(message ?? '') || name === 'NotReadableError') return 'system';
+  const state = await navigator.permissions?.query({ name: 'microphone' as PermissionName }).then((p) => p.state, () => undefined); // not every browser can say
+  return state === 'denied' ? 'site' : state === 'granted' ? 'system' : 'ask';
+}
+/** The same, as what to do about it here. */
+export function micHelp(why: 'ask' | 'site' | 'system' | 'missing'): string {
+  const phone = /Android|iP(hone|ad|od)/.test(navigator.userAgent);
+  if (why === 'missing') return 'Niko can’t find a microphone on this device.';
+  if (why === 'ask') return 'Tap the mic once so Niko can listen for its name.';
+  if (why === 'system') return phone ? 'Your phone is keeping the mic from this browser. In the phone’s settings, open Apps, then this browser, then Permissions, and allow the microphone.' : 'Your computer is keeping the mic from this browser, or another app is using it. Allow this browser under Microphone in the computer’s privacy settings.';
+  return phone ? 'The mic is blocked for this site. Tap the icon to the left of the address, then Permissions, and allow the microphone.' : 'The mic is blocked for this site. Click the icon to the left of the address, and switch Microphone on.';
 }
 
 const RATE = 16000;
@@ -73,11 +92,12 @@ export function createVad(opts: { strict?: boolean } = {}): Vad {
 export function captureUtterance(opts: { waitMs: number; maxMs?: number; strict?: boolean; onSpeech?: () => void; onLevel?: (v: number) => void }): Capture {
   const maxMs = opts.maxMs ?? 15_000;
   let stopNow: (keep: boolean) => void = () => undefined;
+  const cap: Capture = { done: Promise.resolve(null), finish: () => stopNow(true), cancel: () => stopNow(false) };
   // Made and resumed now, while the tap that started listening still counts: Safari (iPhone, iPad) otherwise keeps
   // an audio engine made later paused, and nothing is heard.
   let ctx: AudioContext | null = null;
   try { ctx = new AudioContext(); void ctx.resume().catch(() => undefined); } catch { ctx = null; }
-  const done = new Promise<Blob | null>((resolve) => {
+  cap.done = new Promise<Blob | null>((resolve) => {
     let ended = false, stream: MediaStream | null = null;
     const chunks: Float32Array[] = [], before: Float32Array[] = [];
     let heard = false;
@@ -126,9 +146,9 @@ export function captureUtterance(opts: { waitMs: number; maxMs?: number; strict?
         else if (now - t0 > maxMs) end(true);
       };
       src.connect(node); node.connect(ctx.destination);
-    }).catch(() => end(false));
+    }).catch((e) => { if (!ended) cap.failed = e; end(false); });
   });
-  return { done, finish: () => stopNow(true), cancel: () => stopNow(false) };
+  return cap;
 }
 
 /** Joins frames recorded at `rate` and brings them down to 16 kHz (averaging over each step, a simple low-pass). */

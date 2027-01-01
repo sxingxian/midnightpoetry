@@ -4,9 +4,12 @@
 /** "Niko" as speech recognisers write it: Niko, Nico, Nikko, Nicko, Neko, Neeko, Nicco, optionally after "hey"/"ok".
  * Returns what was said after the name (empty if the name was said alone), or null if the name wasn't heard. */
 const WAKE = /(?:^|[^a-z])(?:(?:hey|hi|ok|okay)[\s,]+)?n(?:i|ee|e|y)(?:k|c|ck|kk|cc|q)h?o[h]?(?![a-z])[\s,.!?:;-]*(.*)$/i;
+/** What recognisers often make of the name said by itself, with no sentence around it to help them. Taken only when it is all that was said. */
+const ALONE = /^(?:(?:hey|hi|ok|okay|superior)[\s,]+)*(?:nik+[iy]|nik+a|n[ie]g+o|mik+o|mico|nick(?:y|o| oh?)|(?:knee|need|nee|ni) ?(?:co|ko)|nikos|niko['’]s|nicole|nikol|ニコ|にこ|尼可|尼科|妮可|니코|нико)[\s.,!?。]*$/iu;
 export function matchWake(text: string): { command: string } | null {
   const m = WAKE.exec(text);
-  return m ? { command: (m[1] ?? '').trim() } : null;
+  if (m) return { command: (m[1] ?? '').trim() };
+  return ALONE.test(text.trim()) ? { command: '' } : null;
 }
 
 /** Words of a phrase, for comparing what the mic heard with what Niko said. */

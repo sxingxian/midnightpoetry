@@ -14,6 +14,10 @@ ok(matchWake('Nico')?.command === '', 'the name alone');
 ok(matchWake('Superior NIKO')?.command === '' && matchWake('hey superior Niko, brief me')?.command === 'brief me', 'its full name');
 ok(matchWake('Nikon camera') === null, 'Nikon is not Niko');
 
+// The name said alone, as recognisers often write it
+for (const h of ['Nikki', 'Miko.', 'hey Nika', 'Nick oh', 'knee co', 'Nicole', 'ニコ', '尼可', 'Superior Nikki']) ok(matchWake(h)?.command === '', `taken as the name when said alone: "${h}"`);
+for (const h of ['Nicole is coming over', 'I saw Nikki', 'nickel and dime', 'need coffee', 'Nick', 'Mexico', 'Monaco']) ok(matchWake(h) === null, `not the name: "${h}"`);
+
 // ---- Changing screen by voice
 import { screenFor, takeScreenTag } from '../apps/app/src/speech.ts';
 const go = {
