@@ -6,6 +6,7 @@ import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '@niko/ui';
 import { INSIDE } from '@niko/shared';
 import { Logo, useShared } from './Frame';
+import { Mark } from './Mark';
 
 /** What the apps may use while they are open here. The person is still asked, as in a tab of its own. */
 const MAY = ['camera', 'microphone', 'geolocation', 'fullscreen', 'clipboard-read', 'clipboard-write', 'web-share', 'screen-wake-lock', 'publickey-credentials-get', 'publickey-credentials-create'].join('; ');
@@ -46,7 +47,7 @@ export function Inside() {
         {key('back', 'Back', 'M15 5l-7 7 7 7')}{key('forward', 'Forward', 'M9 5l7 7-7 7')}
         <div className="sn-addr"><Logo app={a} /><span className="sn-url" title={here}><b>{new URL(base).hostname}</b>{path.replace(/[?#].*/, '').replace(/^\/$/, '')}</span>{key('reload', 'Reload', 'M19 12a7 7 0 1 1-2.2-5.1M19 4v4h-4')}</div>
         <a className="sn-ib" href={here} target="_blank" rel="noopener noreferrer" aria-label={`Open ${a.name} in its own tab`}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg></a>
-        <button className="sn-orb" aria-label="Ask Niko" aria-expanded={asking} onClick={() => ask(!asking)} />
+        <button className="sn-orb" aria-label="Ask Niko" aria-expanded={asking} onClick={() => ask(!asking)}><Mark /></button>
       </div>
       <div className="sn-iapp">
         {!lost && <iframe key={`${slug}${round}`} ref={frame} src={src} title={a.name} allow={MAY.replace(/;/g, ` ${base};`) + ` ${base}`} sandbox={BOX} />}

@@ -16,3 +16,5 @@ export interface Orbit {
   stop(): void;
 }
 export declare function createOrbit(o: { /** Whether Home is on screen. */ home?: () => boolean; canvas: HTMLCanvasElement; wires: SVGSVGElement; slot: () => Element | null | undefined; onLost?: () => void; /** Drawn again after being lost. */ onBack?: () => void; scrollTop?: () => number; sats?: boolean }): Orbit;
+export declare function where(): { x: number; y: number; sc: number } | null;
+export declare function hush(on: boolean): void;

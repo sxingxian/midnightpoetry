@@ -2,18 +2,20 @@
 // Superior Niko's orbit, drawn with plain WebGL (no library). Only Niko, the rings and light: no app icons. Each app is a fixed
 // point of light on a ring, so a beam always leaves Niko for the same place, and its name shows only while it is in use.
 import { lightOver } from './fx.js';
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const R = 3.7, CORE = 1.36, D = 13, TAU = Math.PI * 2, MODES = ['idle', 'listening', 'thinking', 'speaking'];
-const HEAD = '#version 300 es\nprecision highp float;';
-const NOISE = `float h(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+export const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const R = 3.7, CORE = 1.36, D = 13, TAU = Math.PI * 2;
+const MODES = ['idle', 'listening', 'thinking', 'speaking'];
+export const HEAD = '#version 300 es\nprecision highp float;';
+export const NOISE = `float h(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float n(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z);}`;
-const QUAD_V = `${HEAD}in vec2 a;out vec2 v;uniform vec2 c,s,res;uniform float k;void main(){v=a*k;vec2 p=c+a*k*s;gl_Position=vec4(p.x/res.x*2.-1.,1.-p.y/res.y*2.,0,1);}`;
+export const QUAD_V = `${HEAD}in vec2 a;out vec2 v;uniform vec2 c,s,res;uniform float k;void main(){v=a*k;vec2 p=c+a*k*s;gl_Position=vec4(p.x/res.x*2.-1.,1.-p.y/res.y*2.,0,1);}`;
 const BG_F = `${HEAD}in vec2 v;out vec4 o;uniform vec2 res,cc;uniform float cr,dpr;uniform vec3 tint;uniform float ta,e;
 void main(){vec2 p=vec2(gl_FragCoord.x,res.y*dpr-gl_FragCoord.y)/dpr;float d=length((p-cc)/vec2(1.35,1.))/cr;
 vec3 cool=mix(vec3(.12,.19,.46),tint*.42,ta),warm=mix(vec3(.30,.12,.26),tint*.22,ta);
 vec3 c=vec3(.012,.012,.02)+cool*.62*exp(-d*.62)*(1.+e*.5)+warm*.32*exp(-length(p-cc-vec2(-cr*2.6,cr*1.7))/cr*.62)+cool*.2*exp(-length(p-cc-vec2(cr*3.,-cr*1.4))/cr*.7);
 c+=(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/160.;o=vec4(c,1);}`;
-const CORE_F = `${HEAD}in vec2 v;out vec4 o;uniform float t,lv,wI,wL,wT,wS,ta,px,dial;uniform vec3 tint;uniform vec2 eye;${NOISE}
+// `rest`: as the standby screen draws it (rest.js), with a calmer light, and able to go dark but for one lit edge.
+export const coreF = (rest) => `${HEAD}in vec2 v;out vec4 o;uniform float ${rest ? 'ec,dm,bd0,' : ''}t,lv,wI,wL,wT,wS,ta,px,dial;uniform vec3 tint;uniform vec2 eye;${NOISE}
 // Ice, violet, rose and peach, round and round; tinted by the app in use.
 vec3 pal(float x){x=fract(x)*4.;float f=fract(x);f=f*f*(3.-2.*f);vec3 A=vec3(.40,.82,1.),B=vec3(.47,.42,1.),C=vec3(1.,.47,.79),E=vec3(1.,.73,.52);
 vec3 c=x<1.?mix(A,B,f):x<2.?mix(B,C,f):x<3.?mix(C,E,f):mix(E,A,f);return mix(c,mix(tint,c,.28)*1.05,ta*.85);}
@@ -31,18 +33,20 @@ if(r<Rr+px){float z=sqrt(max(0.,1.-r*r/(Rr*Rr)));vec3 N=vec3(v/Rr,z);float sp=.5
  c+=mix(vec3(.75,.88,1.),tint,ta*.5)*exp(-r*r*5.)*(.16+.34*lv*wS+.26*wT);
  float s1=max(dot(N,normalize(vec3(-.42+eye.x*.5,.56-eye.y*.4,.62))),0.),s2=max(dot(N,normalize(vec3(.6,-.66,.45))),0.);c+=vec3(1.)*pow(s1,90.)*.85+pal(.2)*pow(s1,9.)*.13+pal(.7)*pow(s2,16.)*.2;
  if(wL>.01){float rp=pow(.5+.5*sin(r*17.+t*6.),8.);c+=pal(r*.5)*rp*wL*(.18+.6*lv)*(1.-r*.5);}
- al=smoothstep(Rr+px,Rr-px,r)*(.62+.36*fr);c*=smoothstep(Rr+px,Rr-px,r);}
-float od=max(0.,r-Rr);vec3 gl=pal(an*.16+t*.03)*exp(-od*5.2)*(.24+.3*lv*wS+.12*wT+.1*wL*lv)*step(Rr-.02,r);c+=gl;
+ ${rest ? `vec2 bv=vec2(cos(bd0),sin(bd0));float lim=max(dot(dir,bv),0.);c*=1.-.45*dm*(1.-smoothstep(-.9,.9,N.y));
+ vec3 e0=pal(an*.16+t*.03)*(pow(1.-z,7.)*.9)*(.10+1.5*pow(lim,3.))+vec3(.95,.97,1.)*pow(1.-z,16.)*pow(lim,8.)*2.2;c=mix(c,e0,ec);` : ''}
+ al=smoothstep(Rr+px,Rr-px,r)*${rest ? 'mix(.62+.36*fr,1.,ec)' : '(.62+.36*fr)'};c*=smoothstep(Rr+px,Rr-px,r);}
+float od=max(0.,r-Rr);vec3 gl=pal(an*.16+t*.03)*exp(-od*5.2)*(.24+.3*lv*wS+.12*wT+.1*wL*lv)*step(Rr-.02,r)${rest ? '*(1.-ec*.9)' : ''};c+=gl;
 if(wS>.01&&r>Rr){float e=pow(.5+.5*sin(r*11.-t*7.),14.)*exp(-od*2.6);c+=pal(r*.4)*e*wS*lv*.55;}
-if(dial<.5){c=1.-exp(-c*1.35);o=vec4(c*smoothstep(1.9,1.5,r),al);return;}
+${rest ? 'vec3 keep=c;' : 'if(dial<.5){c=1.-exp(-c*1.35);o=vec4(c*smoothstep(1.9,1.5,r),al);return;}'}
 float A=an+t*.05*(1.+3.*wT),tk=abs(fract(A*120./6.2832)-.5)*2.,mt=.5+.5*sin(A*17.+t*7.)*sin(A*5.-t*3.);float ln=.022+(.1*wL+.075*wS)*lv*mt;
 float bd=smoothstep(px,-px,abs(r-1.36-ln*.5)-ln*.5);float hd=wT*exp(-mod(t*2.4-an,6.2832)*1.6);
 c+=pal(an*.16)*bd*smoothstep(.34,.2,tk)*(.34+.8*(wL+wS)*lv+hd);
 float sg=fract(an/6.2832*3.-t*.018*(1.+5.*wT));c+=pal(an*.16+.3)*line(r-1.53,px*.6)*smoothstep(0.,.02,sg)*smoothstep(.36,.3,sg)*(.55+hd);
 c+=vec3(.7,.8,1.)*line(r-1.27,px*.45)*.12;
-c=1.-exp(-c*1.35);o=vec4(c,al);}`;
-const LINE_V = `${HEAD}in vec2 p;in float s;in vec4 q;out float u;out vec4 c;uniform vec2 res;void main(){u=s;c=q;gl_Position=vec4(p.x/res.x*2.-1.,1.-p.y/res.y*2.,0,1);}`;
-const LINE_F = `${HEAD}in float u;in vec4 c;out vec4 o;void main(){float g=exp(-u*u*34.)+exp(-u*u*4.)*.2*c.a;o=vec4(c.rgb*g*c.a,0);}`;
+${rest ? 'c=mix(keep,c,dial);c=1.-exp(-c*1.35);o=vec4(c*smoothstep(2.28,1.6,r),al);' : 'c=1.-exp(-c*1.35);o=vec4(c,al);'}}`;
+export const LINE_V = `${HEAD}in vec2 p;in float s;in vec4 q;out float u;out vec4 c;uniform vec2 res;void main(){u=s;c=q;gl_Position=vec4(p.x/res.x*2.-1.,1.-p.y/res.y*2.,0,1);}`;
+export const LINE_F = `${HEAD}in float u;in vec4 c;out vec4 o;void main(){float g=exp(-u*u*34.)+exp(-u*u*4.)*.2*c.a;o=vec4(c.rgb*g*c.a,0);}`;
 const DUST_V = `${HEAD}in vec4 p;out float b;uniform vec2 res,cc,par;uniform float t,sc,dpr;void main(){float z=p.z,f=${D}./(${D}.-z);vec2 q=p.xy+vec2(sin(t*.05+p.w*9.),cos(t*.04+p.w*7.))*.12+par*z*.12;vec2 s=cc+vec2(q.x,-q.y)*sc*f;
 b=(.25+.75*pow(.5+.5*sin(t*(.4+p.w)+p.w*40.),3.))*clamp(f*.8,.2,1.);gl_PointSize=(1.+1.7*p.w*f)*dpr;gl_Position=vec4(s.x/res.x*2.-1.,1.-s.y/res.y*2.,0,1);}`;
 const DUST_F = `${HEAD}in float b;out vec4 o;void main(){float d=length(gl_PointCoord-.5);o=vec4(vec3(.74,.84,1.)*smoothstep(.5,.1,d)*b*.55,0);}`;
@@ -62,7 +66,11 @@ const mix = (a, b, k) => a + (b - a) * k;
 
 const span = (p, a, b) => Math.max(0, Math.min(1, (p - a) / (b - a))), LAND = (x) => 1 - (1 - x) ** 4;
 // Where Niko was last, on this screen or the one before, so the next one carries on from there. With none, the app has just opened.
-let left = null;
+let left = null, here = 0, hushed = false;
+/** Where Niko is on screen now, for the standby screen to take it from there; null when no orbit is up. */
+export const where = () => (here ? left : null);
+/** The standby screen covers everything: nothing is drawn underneath until it lifts. */
+export const hush = (on) => { hushed = on; };
 
 export function createOrbit({ home = () => false, canvas, wires, slot, onLost, onBack, scrollTop = () => 0, sats: showSats = true }) {
   const g = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
@@ -73,7 +81,7 @@ export function createOrbit({ home = () => false, canvas, wires, slot, onLost, o
   const build = () => {
     const prog = (v, f) => { const p = g.createProgram(); for (const [k, s] of [[g.VERTEX_SHADER, v], [g.FRAGMENT_SHADER, f]]) { const o = g.createShader(k); g.shaderSource(o, s); g.compileShader(o); if (!g.getShaderParameter(o, g.COMPILE_STATUS)) throw new Error(g.getShaderInfoLog(o)); g.attachShader(p, o); } g.linkProgram(p); const u = {}; return { p, u: (n) => u[n] ??= g.getUniformLocation(p, n), a: (n) => g.getAttribLocation(p, n) }; };
     try {
-      P = { bg: prog(QUAD_V, BG_F), core: prog(QUAD_V, CORE_F), line: prog(LINE_V, LINE_F), dust: prog(DUST_V, DUST_F), q: g.createBuffer(), l: g.createBuffer(), d: g.createBuffer() };
+      P = { bg: prog(QUAD_V, BG_F), core: prog(QUAD_V, coreF(false)), line: prog(LINE_V, LINE_F), dust: prog(DUST_V, DUST_F), q: g.createBuffer(), l: g.createBuffer(), d: g.createBuffer() };
       g.bindBuffer(g.ARRAY_BUFFER, P.q); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), g.STATIC_DRAW);
       const N = 620, a = new Float32Array(N * 4); for (let i = 0; i < N; i++) { const th = Math.random() * TAU, rr = 1.6 + Math.random() ** .7 * 9; a.set([Math.cos(th) * rr * 1.3, Math.sin(th) * rr * .8, (Math.random() - .5) * 11, Math.random() ** 2], i * 4); }
       g.bindBuffer(g.ARRAY_BUFFER, P.d); g.bufferData(g.ARRAY_BUFFER, a, g.STATIC_DRAW); P.n = N;
@@ -143,7 +151,7 @@ export function createOrbit({ home = () => false, canvas, wires, slot, onLost, o
   function frame(now) {
     raf = requestAnimationFrame(frame);
     // Leaving the page: its place is gone a moment before stop() runs.
-    if (!slot()) return;
+    if (hushed || !slot()) return;
     const raw = (now - last) / 1000, dt = Math.max(0, Math.min(.05, raw)); last = now;
     // On a slow device, draw fewer pixels rather than fewer frames.
     if (raw > .034 && raw < .3) { if (++slow > 45 && cap > .75) { cap = Math.max(.75, cap - .35); slow = 0; } } else slow = Math.max(0, slow - .5);
@@ -207,11 +215,11 @@ export function createOrbit({ home = () => false, canvas, wires, slot, onLost, o
     if (h !== wire.h) { wires.innerHTML = h; wire.h = h; }
   }
   const S0 = () => pos.sc / 104;
-  raf = requestAnimationFrame(frame);
+  raf = requestAnimationFrame(frame); here++;
   return {
     set(list) { const old = Object.fromEntries(nodes.map((x) => [x.id, x.on])); nodes = list.map((a) => ({ ...a, on: old[a.id] ?? 0, rgb: rgb(a.hex) })); shape = ''; },
     view: start, light(ids) { lit = ids; }, links(l) { links = l; }, mode(m) { mode = m; }, peek(id) { peek = id; }, linked(id, on) { const q = sats.find((x) => x.id === id); if (q) q.linked = on; },
     tint(c) { tint.ta = c ? 1 : 0; if (c) tint.to = c; },
-    stop() { if (fly) land(pos.tilt); cancelAnimationFrame(raf); removeEventListener('pointermove', move); canvas.removeEventListener('webglcontextlost', lost); canvas.removeEventListener('webglcontextrestored', back); },
+    stop() { here--; if (fly) land(pos.tilt); cancelAnimationFrame(raf); removeEventListener('pointermove', move); canvas.removeEventListener('webglcontextlost', lost); canvas.removeEventListener('webglcontextrestored', back); },
   };
 }
