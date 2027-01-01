@@ -1300,6 +1300,26 @@ await ok('your model server’s key: never shown back, kept when left blank, dro
   assert.equal(await key(), ''); assert.equal((await shown()).hasKey, false);
   assert.equal((await new Browser().del(at + '/key')).status, 401);
 });
+await ok('your voice server behind Cloudflare Access: the service token is sent there only, never shown back, needs both parts, and goes with the address', async () => {
+  const at = '/connections/self-hosted-voice', one = { baseUrl: 'https://voice.example.com/v1', voice: 'af_heart', model: 'kokoro' }, real = globalThis.fetch, sent = [];
+  const row = async () => (await sup.q(`select c.secret_enc, u.id, u.engine from connections c join users u on u.id = c.user_id where u.email = 'mei@example.com' and c.provider = 'self-hosted-voice'`))[0];
+  const kept = async () => { const s = await unseal(SUP.ENCRYPTION_KEY, (await row()).secret_enc); return [s.accessId, s.accessSecret]; };
+  const shown = async () => { const r = await mei.get('/connections?all=1'); assert.doesNotMatch(JSON.stringify(r.data), /svc-/); return r.data.providers.find((p) => p.id === 'self-hosted-voice').hasAccess; };
+  assert.equal((await mei.post(at, { ...one, accessId: 'svc-id.access' })).status, 400);
+  assert.equal((await mei.post(at, one)).status, 200); assert.equal(await shown(), false);
+  await sup.q(`update users set engine = jsonb_set(coalesce(engine, '{}'::jsonb), '{voiceRest}', '{"self-hosted":{"until":9999999999999,"why":"refused"}}'::jsonb) where id = $1`, [(await row()).id]);
+  assert.equal((await mei.post(at, { ...one, accessId: 'svc-id.access', accessSecret: 'svc-secret-1' })).status, 200);
+  assert.equal(await shown(), true); assert.equal((await row()).engine.voiceRest?.['self-hosted'], undefined, 'tried again at once');
+  assert.equal((await mei.post(at, { ...one, voice: 'af_nicole' })).status, 200); assert.deepEqual(await kept(), ['svc-id.access', 'svc-secret-1'], 'kept when left blank');
+  globalThis.fetch = async (url, init) => { if (!/example\.(com|org)\/v1\/audio/.test(String(url))) return real(url, init); sent.push([String(url), init.headers['cf-access-client-id'], init.headers['cf-access-client-secret']]); return new Response(new Uint8Array([1, 2]), { headers: { 'content-type': 'audio/mpeg' } }); };
+  try {
+    assert.equal((await mei.post('/voice/tts', { text: 'Hi', source: 'self-hosted' })).status, 200);
+    assert.equal((await mei.post('/voice/tts', { text: 'Hi', source: 'self-hosted', preview: true, baseUrl: 'https://other.example.org/v1' })).status, 200);
+  } finally { globalThis.fetch = real; }
+  assert.deepEqual(sent, [['https://voice.example.com/v1/audio/speech', 'svc-id.access', 'svc-secret-1'], ['https://other.example.org/v1/audio/speech', undefined, undefined]]);
+  assert.equal((await mei.post(at, { ...one, baseUrl: 'https://new.example.com/v1' })).status, 200); assert.deepEqual(await kept(), ['', '']); assert.equal(await shown(), false);
+  await mei.del(at);
+});
 await ok('news from the apps: only when switched on, never a private question, changes once, and no names unless chosen', async () => {
   for (const [slug, a] of LOOKS) if (a.tell) assert.ok(a.asks.some((x) => x.key === a.tell.ask && !x.private), `${slug}: what goes to Telegram is on the list, and not private`);
   const id = await uidOf('mei@example.com'); await sup.q('delete from auth_attempts');

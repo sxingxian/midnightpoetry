@@ -1,6 +1,6 @@
 // Voice keys: each service is called the way it expects, failures are sorted into rests, and older keys still work.
 import assert from 'node:assert/strict';
-import { speakWithKey, listVoices, loadVoiceKeys, voiceKeyProblem, noteVoice } from '../apps/api/src/voices.ts';
+import { speakWithKey, listVoices, loadVoiceKeys, voiceKeyProblem, noteVoice, accessProblem } from '../apps/api/src/voices.ts';
 import { voiceOrder } from '../packages/shared/src/index.ts';
 import { store, fakeDb } from './brains-stubs.mjs';
 
@@ -15,6 +15,19 @@ await ok('OpenAI: speech endpoint, bearer key, mp3', async () => {
   assert.equal(last.url, 'https://api.openai.com/v1/audio/speech'); assert.equal(last.init.headers.authorization, 'Bearer KEY');
   assert.deepEqual(JSON.parse(last.body), { model: 'gpt-4o-mini-tts', voice: 'nova', input: 'Hello', response_format: 'mp3' });
   assert.equal(last.init.redirect, 'manual'); assert.equal(a.bytes.length, 3);
+});
+await ok('Your own server behind Cloudflare Access: the service token goes along, and is named when Access stops the request', async () => {
+  const own = { ...base, id: 'self', provider: 'openai', baseUrl: 'https://voice.example.com/v1', voice: 'af_heart', model: 'kokoro', accessId: 'svc.access', accessSecret: 'svc-secret-1' }, was = reply;
+  await speakWithKey(own, 'Hi');
+  assert.equal(last.init.headers['cf-access-client-id'], 'svc.access'); assert.equal(last.init.headers['cf-access-client-secret'], 'svc-secret-1');
+  await speakWithKey({ ...own, accessId: '', accessSecret: '' }, 'Hi'); assert.ok(!('cf-access-client-id' in last.init.headers));
+  reply = () => new Response(null, { status: 302, headers: { location: 'https://team.cloudflareaccess.com/cdn-cgi/access/login/x' } });
+  await assert.rejects(() => speakWithKey(own, 'Hi'), (e) => /Cloudflare Access stopped/.test(e.detail) && !e.detail.includes('svc-secret'));
+  reply = () => new Response('<title>Forbidden ・ Cloudflare Access</title>', { status: 403 });
+  await assert.rejects(() => speakWithKey(own, 'Hi'), (e) => /Cloudflare Access stopped/.test(e.detail));
+  reply = was;
+  assert.equal(accessProblem('', ''), null); assert.equal(accessProblem('svc.access', 'svc-secret-1'), null);
+  assert.match(accessProblem('svc.access', ''), /both/); assert.match(accessProblem('svc.access', 'bad\nsecret-1'), /valid/);
 });
 await ok('ElevenLabs: voice in the path, xi-api-key', async () => {
   await speakWithKey({ ...base, id: 'b', provider: 'elevenlabs', voice: 'abc123' }, 'Hi');

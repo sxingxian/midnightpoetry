@@ -29,7 +29,7 @@ function useMedia(q: string) {
   return on;
 }
 
-type Prov = ProviderDef & { linked: boolean; configured: boolean; label: string | null; values?: Record<string, string> | null; hasKey?: boolean; readsGroups?: boolean | null };
+type Prov = ProviderDef & { linked: boolean; configured: boolean; label: string | null; values?: Record<string, string> | null; hasKey?: boolean; hasAccess?: boolean; readsGroups?: boolean | null };
 type MyApp = AppDef & { configured: boolean; hint: string | null; uses: string[]; eventsUrl: string | null };
 type Note = { ok: boolean; text: string } | null;
 
@@ -99,15 +99,17 @@ function useLinks() {
   const [linked, setLinked] = useState<Record<string, boolean>>({});
   const [values, setValues] = useState<Record<string, Record<string, string>>>({});
   const [serverKey, setServerKey] = useState(false);
+  const [voiceAccess, setVoiceAccess] = useState(false);
   const [ready, setReady] = useState(false);
   const load = useCallback(() => api<{ providers: Prov[] }>('/connections?all=1').then((r) => {
     setLinked(Object.fromEntries(r.providers.map((p) => [p.id, p.linked])));
     setValues(Object.fromEntries(r.providers.filter((p) => p.linked && p.values).map((p) => [p.id, p.values!])));
     setServerKey(r.providers.some((p) => p.id === 'self-hosted-ai' && p.hasKey));
+    setVoiceAccess(r.providers.some((p) => p.id === 'self-hosted-voice' && p.hasAccess));
     setReady(true);
   }).catch(() => undefined), []);
   useEffect(() => { void load(); }, [load]);
-  return { linked, values, serverKey, ready, reload: load };
+  return { linked, values, serverKey, voiceAccess, ready, reload: load };
 }
 
 // ---------------------------------------------------------------- connections
@@ -1151,12 +1153,12 @@ function voiceRestLine(r: BrainRest | undefined): string {
 export function Voice() {
   const { me, refreshMe } = useNiko();
   const { usage, reload: reloadUsage } = useUsage();
-  const { linked, values, ready, reload } = useLinks();
+  const { linked, values, voiceAccess, ready, reload } = useLinks();
   const [e, setE] = useState<EnginePrefs | null>(null);
   const [order, setOrder] = useState<VoiceSource[]>([]);
   const [keys, setKeys] = useState<VoiceDraft[]>([]);
   const [open, setOpen] = useState<VoiceSource | null>(null);
-  const [sh, setSh] = useState({ baseUrl: '', voice: '', model: '', apiKey: '' });
+  const [sh, setSh] = useState({ baseUrl: '', voice: '', model: '', apiKey: '', accessId: '', accessSecret: '' });
   const [lists, setLists] = useState<Record<string, { list: { id: string; name: string }[]; err: string; busy: boolean }>>({});
   const [note, setNote] = useState<Note>(null);
   const [busy, setBusy] = useState('');
@@ -1269,7 +1271,7 @@ export function Voice() {
       if (next.includes('self-hosted') && okVoice('self-hosted') && !linked['self-hosted-voice'] && !sh.baseUrl.trim()) throw new Error('Add your voice server’s address, or switch it off.');
       await api('/me', { method: 'PATCH', body: { engine: { voices: next, hears: hNext, workersVoice: e.workersVoice ?? 'melo', kokoroVoice: e.kokoroVoice ?? 'af_heart', wake: e.wake } } });
       await Promise.all([refreshMe(), reload(), reloadUsage()]);
-      setSh((v) => ({ ...v, apiKey: '' })); setHSelf((v) => ({ ...v, apiKey: '' })); setDirty({});
+      setSh((v) => ({ ...v, apiKey: '', accessId: '', accessSecret: '' })); setHSelf((v) => ({ ...v, apiKey: '' })); setDirty({});
       setNote({ ok: true, text: next.includes('kokoro') && !kReady ? 'Saved. The on-device voice is skipped on this device until it is downloaded here.' : 'Saved.' });
     } catch (x: any) { setNote({ ok: false, text: x.message }); } finally { setBusy(''); }
   };
@@ -1287,7 +1289,7 @@ export function Voice() {
       }
       const body: Record<string, unknown> = { text: line, source: v, preview: true };
       if (v === 'workers') body.workersVoice = e.workersVoice ?? 'melo';
-      if (v === 'self-hosted') Object.assign(body, { baseUrl: sh.baseUrl || undefined, voice: sh.voice || undefined, model: sh.model || undefined, apiKey: sh.apiKey || undefined });
+      if (v === 'self-hosted') Object.assign(body, { baseUrl: sh.baseUrl || undefined, voice: sh.voice || undefined, model: sh.model || undefined, apiKey: sh.apiKey || undefined, accessId: sh.accessId || undefined, accessSecret: sh.accessSecret || undefined });
       const k = keyOf(v);
       if (k) body.key = { ...k, apiKey: k.apiKey || undefined };
       const res = await fetch('/api/voice/tts', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -1542,6 +1544,14 @@ export function Voice() {
           <label className="fld"><span className="k">API key · optional</span><input className="in" type="password" autoComplete="off" placeholder={linked['self-hosted-voice'] ? 'Saved · type to replace' : 'Only if your server asks for one'} value={sh.apiKey} onChange={(x) => editSh({ apiKey: x.target.value })} /></label>
           {previewBtn('self-hosted', !sh.baseUrl && !linked['self-hosted-voice'])}
         </div>
+        <details className="kn-details" open={voiceAccess || undefined}>
+          <summary>Behind Cloudflare Access (optional)</summary>
+          <div className="eng-fields">
+            <label className="fld"><span className="k">Client ID</span><input className="in" type="text" autoComplete="off" spellCheck={false} maxLength={128} placeholder={voiceAccess ? 'Saved · type to replace' : 'Ends in .access'} value={sh.accessId} onChange={(x) => editSh({ accessId: x.target.value })} /></label>
+            <label className="fld"><span className="k">Client secret</span><input className="in" type="password" autoComplete="off" maxLength={256} placeholder={voiceAccess ? 'Saved · type to replace' : ''} value={sh.accessSecret} onChange={(x) => editSh({ accessSecret: x.target.value })} /></label>
+          </div>
+          <p className="hint" style={{ marginTop: 10 }}>A service token from Cloudflare Zero Trust. Your Access application needs a policy with the action Service Auth for it. Changing the server address clears the token.</p>
+        </details>
         <p className="hint">Any server with an OpenAI-compatible speech API works, such as Kokoro-FastAPI, or Chatterbox TTS Server, which can clone a voice from a few seconds of recording. It needs a public https address; Cloudflare Tunnel is a free way to give one to a NAS.</p>
       </div>
     );
