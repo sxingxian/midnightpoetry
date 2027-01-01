@@ -2,7 +2,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '@niko/ui';
-import { INSIDE, LOOK } from '@niko/shared';
+import { LOOK, opensInside } from '@niko/shared';
 import { AppLink } from './Bots';
 import { Stories } from './Stories';
 import { line, Logo, Orb, Rows, usePhone, useShared, type App } from './Frame';
@@ -31,7 +31,7 @@ export function Apps() {
     <View title="Your apps">
       {ready && !on.length && <p className="sn-m sn-lead">{apps.length ? 'All apps are switched off. Turn them on in Access.' : 'No apps to show right now. Check again in a few minutes.'}</p>}
       <div className="sn-apps">{groups.map(([k, name]) => { const list = on.filter((a) => a.group === k); return list.length ? (
-        <section key={k}><h3>{name}</h3>{list.map((a) => <div key={a.slug} className="sn-app"><button onClick={() => open(a)}><Logo app={a} /><span>{a.name}<small>{a.kind}</small></span></button>{INSIDE[a.slug] && <Link className="sn-ib" to={`/apps/${a.slug}`} aria-label={`About ${a.name}, and what Niko may do there`}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 7.6v.1" /></svg></Link>}</div>)}</section>
+        <section key={k}><h3>{name}</h3>{list.map((a) => <div key={a.slug} className="sn-app"><button onClick={() => open(a)}><Logo app={a} /><span>{a.name}<small>{a.kind}</small></span></button>{opensInside(a) && <Link className="sn-ib" to={`/apps/${a.slug}`} aria-label={`About ${a.name}, and what Niko may do there`}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 7.6v.1" /></svg></Link>}</div>)}</section>
       ) : null; })}</div>
     </View>
   );
@@ -183,7 +183,7 @@ export function AppPage() {
   // Retired, switched off or never existed: back to the list.
   if (!a) return ready ? <Navigate to="/apps" replace /> : <div className="sn-view" />;
   const opened = () => void api(`/superior/opened/${a.slug}`, { method: 'POST' }).catch(() => undefined);
-  const go = (label: string, url: string, first = false) => INSIDE[a.slug] ? <Link key={label} className={'sn-b' + (first ? ' sn-p' : '')} to={`/open/${a.slug}${url === a.url ? '' : `?to=${a.screens.find((s) => at(s) === url)?.key ?? ''}`}`}>{label}</Link> : <a key={label} className={'sn-b' + (first ? ' sn-p' : '')} href={url} target="_blank" rel="noopener noreferrer" onClick={opened}>{label}</a>;
+  const go = (label: string, url: string, first = false) => opensInside(a) ? <Link key={label} className={'sn-b' + (first ? ' sn-p' : '')} to={`/open/${a.slug}${url === a.url ? '' : `?to=${a.screens.find((s) => at(s) === url)?.key ?? ''}`}`}>{label}</Link> : <a key={label} className={'sn-b' + (first ? ' sn-p' : '')} href={url} target="_blank" rel="noopener noreferrer" onClick={opened}>{label}</a>;
   const at = (s: { path: string }) => new URL(s.path, a.url).href, full = go(`Open ${a.name}`, a.url);
   // The screen Niko was asked for takes the top button, ready to press.
   const want = a.screens.find((s) => s.key === q.get('to')), rest = a.screens.filter((s) => s !== want);

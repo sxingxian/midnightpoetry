@@ -17,7 +17,7 @@ import { cleanApp } from '../apps/api/src/studio.ts';
 import { overLimits } from '../apps/api/src/zyraChange.ts';
 import { forgetStories, newStory, readFeed, storyLines, toLines } from '../apps/api/src/stories.ts';
 import { readScenes } from '../apps/api/src/storyPictures.ts';
-import { botView, cleanPlan, cleanVerdict, forBots, forGoal, GOAL_LIMITS, goalIn, HEAR, LINK, LOOK, ownWords, pickAsks } from '@niko/shared';
+import { botView, cleanPlan, cleanVerdict, forBots, forGoal, GOAL_LIMITS, goalIn, HEAR, INSIDE, INSIDE_APPS, LINK, LOOK, opensInside, ownWords, pickAsks } from '@niko/shared';
 import { createDb } from '@niko/db';
 import { createECDH } from 'node:crypto';
 import { appNews, botsToday } from '../apps/api/src/appNews.ts';
@@ -989,10 +989,11 @@ await ok('a card’s picture comes through Niko’s own address, from Astro only
   assert.equal(page.headers.get('document-isolation-policy'), 'isolate-and-require-corp'); assert.equal(page.headers.get('cross-origin-embedder-policy'), null, 'it would bind the apps open inside too'); assert.match(page.headers.get('permissions-policy'), /^display-capture=\(self\), microphone=\(self "https:\/\/\w+app\.midnightpoetry\.studio"/); assert.match(page.headers.get('content-security-policy'), /img-src 'self' data: blob:;/);
 });
 await ok('every app that links by code has its own page to link in here, and only those apps may be framed', async () => {
+  assert.equal(opensInside({ slug: 'zora', label: 'Live' }), true); assert.equal(opensInside({ slug: 'zia', label: 'Coming soon' }), false); assert.equal(opensInside({ slug: 'seahs', label: '' }), false); assert.equal(INSIDE_APPS.includes('https://sxingxian.com'), false, 'a page to read asks for no camera');
   assert.deepEqual(Object.keys(LINK).sort(), [...Object.keys(LOOK), 'zia'].sort());
   for (const [slug, url] of Object.entries(LINK)) assert.match(url, new RegExp(`^https://${slug}app\\.midnightpoetry\\.studio/(niko-)?link$`));
   const page = await worker.fetch(new Request('https://app.midnightpoetry.studio/'), SUP, { waitUntil() {}, passThroughOnException() {} }), csp = page.headers.get('content-security-policy');
-  assert.deepEqual(/frame-src ([^;]+)/.exec(csp)[1].split(' ').sort(), ["'self'", ...Object.values(LINK).map((u) => new URL(u).origin)].sort()); assert.match(csp, /frame-ancestors 'none'/);
+  assert.deepEqual(/frame-src ([^;]+)/.exec(csp)[1].split(' ').sort(), ["'self'", ...Object.values(INSIDE)].sort()); for (const u of Object.values(LINK)) assert.ok(Object.values(INSIDE).includes(new URL(u).origin)); assert.match(csp, /frame-ancestors 'none'/);
 });
 await ok('look-only apps: names can’t pass as tags, no AI reads the answer while that is off, and it is never kept', async () => {
   const [slug, a] = LOOKS[0], tag = `[[${slug}:${a.asks[0].key}]]`; await sup.q('delete from auth_attempts'); await sup.q('delete from chat_turns');
