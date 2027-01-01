@@ -85,7 +85,7 @@ function Reader({ tale, onClose }: { tale: Tale; onClose: () => void }) {
     reading('on');
     voice.current = lineReader(n.me?.engine, n.me?.aiOff ?? []);
     tale.load().then((s) => { if (!gone) setStory(s); }).catch((e) => { if (!gone) setErr((e as Error).message); });
-    return () => { gone = true; voice.current?.stop(); reading('off'); };
+    return () => { gone = true; voice.current?.close(); reading('off'); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // One line at a time: said, or shown for as long as it takes to read. Pausing stops it; carrying on starts the line again.
   useEffect(() => {
@@ -93,7 +93,7 @@ function Reader({ tale, onClose }: { tale: Tale; onClose: () => void }) {
     let gone = false;
     const next = () => { if (gone) return; if (i + 1 < lines.length) setI(i + 1); else setOver(true); };
     const t = aloud ? 0 : window.setTimeout(next, pace(line));
-    if (aloud) void voice.current!.read(line).then((r) => { if (gone) return; if (r === 'none') { setAloud(false); setNote('No voice is available right now, so the words turn by themselves.'); } else next(); });
+    if (aloud) void voice.current!.read(line, lines[i + 1]).then((r) => { if (gone) return; if (r === 'none') { setAloud(false); setNote('No voice is available right now, so the words turn by themselves.'); } else next(); });
     return () => { gone = true; window.clearTimeout(t); voice.current?.stop(); };
   }, [going, i, aloud, story]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {

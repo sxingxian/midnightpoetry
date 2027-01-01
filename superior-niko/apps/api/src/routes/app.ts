@@ -2259,7 +2259,7 @@ async function workersTts(c: any, text: string, voiceId: string | undefined): Pr
 }
 
 /** An OpenAI-compatible speech server (for example Kokoro-FastAPI or Chatterbox TTS Server) at a public https address. */
-const selfHostedTts = async (c: any, text: string, b: TtsBody) => speakWithKey(await voiceServer(c, b), text);
+const selfHostedTts = async (c: any, text: string, b: TtsBody) => speakWithKey(await voiceServer(c, b), text, c.req.raw.signal);
 /** That server as set on the screen, or as saved. */
 async function voiceServer(c: any, b: TtsBody): Promise<VoiceKey> {
   const saved = (await credentials(c.env, c.get('db'), c.get('user').id, 'self-hosted-voice')) as Record<string, string> | null;
